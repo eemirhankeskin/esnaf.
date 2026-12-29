@@ -53,7 +53,7 @@ Test kapsamı: içerik ve başlangıç bilançosu, defter ve komutlar, fiyat esn
 
 Bu proje yalnızca iOS hedeflidir (`ios/`), iPhone’a özeldir ve dikey kilitlidir.
 
-- Windows’ta iOS derlemesi yapılamaz. Depodaki `.github/workflows/ios-ipa.yml` iş akışı `macos-latest` üzerinde `flutter build ios --release --no-codesign` çalıştırır ve **imzasız** `is-simulasyonu-unsigned.ipa` dosyasını artifact olarak yükler.
+- Windows’ta iOS derlemesi yapılamaz. Depodaki `.github/workflows/ios-ipa.yml` iş akışı `macos-15-intel` (Intel) üzerinde `flutter build ios --release --no-codesign` çalıştırır ve **imzasız** `is-simulasyonu-unsigned.ipa` dosyasını artifact olarak yükler. Intel runner, arm64 macOS kuyruğundaki kapasite sorununu aşmak için seçilmiştir.
 - `main`/`master` dalına yapılan her push iş akışını tetikler. `v*` etiketi push edilirse IPA ayrıca GitHub Release’e eklenir.
 - İmzasız IPA doğrudan kurulamaz. Windows’ta **Sideloadly** (veya AltStore) ile kendi Apple ID’ni kullanarak imzalayıp iPhone’a yükleyebilirsin. Ücretsiz Apple ID imzaları genellikle 7 gün geçerlidir.
 - İmzalı dağıtım için Apple Developer sertifikası ve provisioning profile GitHub Secrets ile eklenmelidir; bu depo şu an yalnızca imzasız paket üretir.
