@@ -4,6 +4,7 @@ import '../../core/game_exception.dart';
 import '../../domain/commands/bank_commands.dart';
 import '../../domain/commands/banking_commands.dart';
 import '../../domain/commands/command_outcome.dart';
+import '../../domain/commands/contract_commands.dart';
 import '../../domain/commands/inbox_commands.dart';
 import '../../domain/commands/market_commands.dart';
 import '../../domain/commands/social_commands.dart';
@@ -214,6 +215,33 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
 
   Future<CommandResult> renameStore(String storeId, String newName) => _mutate(
         (s, c, _) => StoreCommands.renameStore(base: s, content: c, storeId: storeId, newName: newName),
+      );
+
+  Future<CommandResult> signLease({
+    required String propertyId,
+    required int offeredRentKurus,
+    required int termMonths,
+    required int annualIncreaseBps,
+    required int depositMonths,
+    required String maintenanceResponsible,
+    required int earlyTerminationPenaltyMonths,
+  }) =>
+      _mutate(
+        (s, c, _) => ContractCommands.signLease(
+          base: s,
+          content: c,
+          propertyId: propertyId,
+          offeredRentKurus: offeredRentKurus,
+          termMonths: termMonths,
+          annualIncreaseBps: annualIncreaseBps,
+          depositMonths: depositMonths,
+          maintenanceResponsible: maintenanceResponsible,
+          earlyTerminationPenaltyMonths: earlyTerminationPenaltyMonths,
+        ),
+      );
+
+  Future<CommandResult> buyCurrentProperty() => _mutate(
+        (s, c, _) => ContractCommands.buyCurrentProperty(base: s, content: c),
       );
 
   Future<CommandResult> sendChatMessage(String npcId, String optionId) => _mutate(

@@ -274,6 +274,7 @@ class _MessageCard extends StatelessWidget {
       'personnel': 'Personele git',
       'reports': 'Raporları aç',
       'saves': 'Kayıtları aç',
+      'contracts': 'Sözleşmeleri aç',
       'inbox': 'Gelen kutusu',
     };
     return labels[target] ?? 'Aç';

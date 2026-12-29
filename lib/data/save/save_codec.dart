@@ -6,7 +6,7 @@ import '../../domain/repositories/game_repositories.dart';
 
 /// Kayıt başlıklarını kodlar, kontrol toplamını doğrular ve sürüm migrasyonlarını yönetir.
 abstract final class SaveCodec {
-  static const int currentFormatVersion = 3;
+  static const int currentFormatVersion = 4;
 
   static const Map<String, String> _legacyBankIds = {
     'bank_guven': 'bank_tarim',
@@ -17,6 +17,7 @@ abstract final class SaveCodec {
   static Map<int, Map<String, dynamic> Function(Map<String, dynamic>)> _builtInMigrations() => {
         2: _migrateV1ToV2,
         3: _migrateV2ToV3,
+        4: _migrateV3ToV4,
       };
 
   static Map<int, Map<String, dynamic> Function(Map<String, dynamic>)> _migrations = _builtInMigrations();
@@ -203,6 +204,73 @@ abstract final class SaveCodec {
       },
       'npcs': <String, dynamic>{},
       'messages': <dynamic>[],
+    };
+    return {...head, 'state': state};
+  }
+
+  static Map<String, dynamic> _migrateV3ToV4(Map<String, dynamic> head) {
+    final state = Map<String, dynamic>.from(head['state'] as Map);
+    state['stateVersion'] = 4;
+
+    final finance = Map<String, dynamic>.from(state['finance'] as Map);
+    final accounts = Map<String, dynamic>.from(finance['accounts'] as Map);
+    accounts.putIfAbsent('asset.rentDeposit', () => 0);
+    accounts.putIfAbsent('asset.property', () => 0);
+    accounts.putIfAbsent('expense.contractPenalty', () => 0);
+    finance['accounts'] = accounts;
+    final baseline = Map<String, dynamic>.from(
+      (finance['reportPnlBaseline'] as Map?) ?? const <String, dynamic>{},
+    );
+    baseline.putIfAbsent('expense.contractPenalty', () => 0);
+    finance['reportPnlBaseline'] = baseline;
+    state['finance'] = finance;
+
+    // Eski kayıtlarda dükkân kiralıktı: mevcut kira düzeni devralınan bir kira sözleşmesiyle temsil edilir.
+    final store = Map<String, dynamic>.from(state['store'] as Map);
+    store['propertyId'] = (store['propertyId'] as String?)?.isNotEmpty == true ? store['propertyId'] : 'prop_merkez';
+    store['owned'] = store['owned'] == true;
+    state['store'] = store;
+
+    final nextId = (state['nextId'] as num?)?.round() ?? 1;
+    final contractId = 'contract_${nextId.toString().padLeft(5, '0')}';
+    state['nextId'] = nextId + 1;
+    state['contracts'] = {
+      'contracts': [
+        {
+          'id': contractId,
+          'kind': 'kira',
+          'propertyId': store['propertyId'],
+          'propertyName': 'Merkez Mahallesi Dükkânı',
+          'title': 'Devralınan Kira Sözleşmesi',
+          'landlordName': 'Mülk Sahibi',
+          'startDay': 1,
+          'endDay': 0,
+          'termMonths': 0,
+          'monthlyRentKurus': 3000000,
+          'depositKurus': 0,
+          'annualIncreaseBps': 0,
+          'earlyTerminationPenaltyMonths': 1,
+          'maintenanceResponsible': 'malik',
+          'status': 'active',
+          'nextIncreaseDay': 0,
+          'clauses': [
+            {
+              'id': 'rent',
+              'kind': 'rent',
+              'title': 'Kira bedeli',
+              'description': 'Aylık kira, enflasyon endeksine göre ödenir.',
+              'params': {'monthlyRentKurus': 3000000},
+            },
+            {
+              'id': 'termination',
+              'kind': 'termination',
+              'title': 'Erken fesih',
+              'description': 'Erken çıkışta 1 aylık kira tazminatı ödenir.',
+              'params': {'penaltyMonths': 1},
+            },
+          ],
+        }
+      ],
     };
     return {...head, 'state': state};
   }

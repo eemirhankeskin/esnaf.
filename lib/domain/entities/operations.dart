@@ -39,6 +39,8 @@ class Store {
     required this.name,
     required this.locationId,
     required this.capacityUnits,
+    this.propertyId = '',
+    this.owned = false,
   });
 
   String id;
@@ -47,12 +49,20 @@ class Store {
   String locationId;
   int capacityUnits;
 
+  /// İşletmenin bulunduğu gayrimenkul ilanı (properties.json kimliği).
+  String propertyId;
+
+  /// Dükkân satın alındıysa true; bu durumda kira gideri işlemez.
+  bool owned;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'companyId': companyId,
         'name': name,
         'locationId': locationId,
         'capacityUnits': capacityUnits,
+        'propertyId': propertyId,
+        'owned': owned,
       };
 
   factory Store.fromJson(Map<String, dynamic> j) => Store(
@@ -61,6 +71,8 @@ class Store {
         name: j['name'] as String,
         locationId: j['locationId'] as String,
         capacityUnits: _int(j, 'capacityUnits'),
+        propertyId: j['propertyId'] as String? ?? '',
+        owned: j['owned'] as bool? ?? false,
       );
 }
 

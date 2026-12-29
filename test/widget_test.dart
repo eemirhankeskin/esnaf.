@@ -363,4 +363,58 @@ void main() {
     expect(find.textContaining('40 adet (2 koli)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('sözleşmeler ekranından dükkân kiralanır ve taşınılır', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Yeni Oyun').first);
+    await tester.pumpAndSettle();
+
+    // Depozito ve fesih tazminatı için kuruluş kredisi çek.
+    await tester.tap(find.byKey(const Key('nav_3')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kredi Al'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Krediyi Kullan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Krediyi Kullan'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('nav_1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Modüller').first);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Sözleşmeler'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sözleşmeler'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dükkân ilanları'), findsOneWidget);
+    expect(find.text('Mevcut dükkânın'), findsOneWidget);
+    expect(find.textContaining('Devralınan Kira Sözleşmesi'), findsWidgets);
+
+    final leaseButton = find.byKey(const Key('lease_property_prop_semt'));
+    await tester.ensureVisible(leaseButton);
+    await tester.pumpAndSettle();
+    await tester.tap(leaseButton);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Kira Sözleşmesi · Sakin Sokak Dükkânı'), findsOneWidget);
+
+    final signButton = find.byKey(const Key('lease_sign_button'));
+    await tester.ensureVisible(signButton);
+    await tester.pumpAndSettle();
+    await tester.tap(signButton);
+    await tester.pumpAndSettle();
+
+    final s = repo.slots[1]!.state;
+    expect(s.store.propertyId, 'prop_semt');
+    expect(s.store.locationId, 'loc_semt');
+    expect(s.store.capacityUnits, 800);
+    expect(s.contracts.activeLease!.propertyId, 'prop_semt');
+    expect(s.finance.accounts[Accounts.rentDeposit], 1950000);
+    expect(s.finance.accounts[Accounts.contractPenalty], 3000000);
+    expect(find.text('Sözleşmeler'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

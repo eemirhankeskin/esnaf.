@@ -30,7 +30,7 @@ abstract final class ReportEngine {
         expenseDelta(Accounts.bankFees);
     final severance = expenseDelta(Accounts.severance);
     final interestExpense = expenseDelta(Accounts.interest);
-    final feeExpense = expenseDelta(Accounts.fees);
+    final feeExpense = expenseDelta(Accounts.fees) + expenseDelta(Accounts.contractPenalty);
 
     final netProfit = revenue + interestIncome - cogs - salary - rent - utilities - other - severance - interestExpense - feeExpense;
 

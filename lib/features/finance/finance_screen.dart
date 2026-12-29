@@ -149,6 +149,14 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               const SoftRowDivider(vertical: 0),
               ValueRow(label: 'POS tahsilat alacağı', value: formatMoney(fin.balance(Accounts.posReceivable), whole: true)),
             ],
+            if (fin.balance(Accounts.rentDeposit) > 0) ...[
+              const SoftRowDivider(vertical: 0),
+              ValueRow(label: 'Kira depozitosu', value: formatMoney(fin.balance(Accounts.rentDeposit), whole: true)),
+            ],
+            if (fin.balance(Accounts.property) > 0) ...[
+              const SoftRowDivider(vertical: 0),
+              ValueRow(label: 'Gayrimenkul', value: formatMoney(fin.balance(Accounts.property), whole: true)),
+            ],
             const SoftRowDivider(vertical: 0),
             ValueRow(label: 'Vadeli mevduat', value: formatMoney(depositBalance, whole: true)),
             const SoftRowDivider(vertical: 0),
@@ -303,6 +311,8 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
           ('POS tahsilat alacağı', fin.balance(Accounts.posReceivable)),
           ('Vadeli mevduat', fin.balance(Accounts.deposits)),
           ('Faiz alacağı', fin.balance(Accounts.interestReceivable)),
+          ('Kira depozitosu', fin.balance(Accounts.rentDeposit)),
+          ('Gayrimenkul', fin.balance(Accounts.property)),
         ],
       ),
       const SizedBox(height: 12),
@@ -593,6 +603,7 @@ class _TxRow extends StatelessWidget {
     if (type.startsWith('loan') || type == 'late_fee') return Icons.account_balance_outlined;
     if (type.startsWith('salary') || type == 'severance') return Icons.badge_outlined;
     if (type == 'payment') return Icons.payments_outlined;
+    if (type.startsWith('lease') || type.startsWith('property')) return Icons.home_work_outlined;
     return Icons.receipt_long_outlined;
   }
 
@@ -620,6 +631,11 @@ class _TxRow extends StatelessWidget {
       'pos_settlement': 'POS tahsilatı',
       'pos_fee': 'POS aylık ücreti',
       'bank_transfer_fee': 'Transfer ücreti',
+      'lease_start': 'Kira depozitosu',
+      'lease_deposit_refund': 'Depozito iadesi',
+      'lease_penalty': 'Erken fesih tazminatı',
+      'property_purchase': 'Gayrimenkul alımı',
+      'maintenance_accrual': 'Bakım tahakkuku',
     };
     return labels[type] ?? type;
   }

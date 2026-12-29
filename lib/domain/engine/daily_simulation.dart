@@ -3,6 +3,7 @@ import '../content/content_models.dart';
 import '../entities/finance.dart';
 import '../entities/game_state.dart';
 import '../finance/ledger.dart';
+import 'contract_engine.dart';
 import 'economy_engine.dart';
 import 'event_engine.dart';
 import 'expense_engine.dart';
@@ -66,6 +67,9 @@ abstract final class DailySimulation {
         target: 'finance',
       );
     }
+
+    // 1.5) Kira sözleşmeleri: yıllık artış ve süre sonu yenilemesi
+    ContractEngine.run(state: state, content: content, targetDay: targetDay);
 
     // 2) Teslimatlar
     OperationsEngine.receiveOrders(

@@ -40,6 +40,13 @@ abstract final class ExpenseEngine {
         tx.credit(Accounts.otherPayable, other);
       });
     }
+    final maintenance = MarketMath.dailyMaintenance(state, daysInMonth);
+    if (maintenance > 0) {
+      ledger.post('maintenance_accrual', 'Kira sözleşmesi bakım tahakkuku', (tx) {
+        tx.debit(Accounts.other, maintenance);
+        tx.credit(Accounts.otherPayable, maintenance);
+      });
+    }
 
     if (date.day < b.payDay) return;
 

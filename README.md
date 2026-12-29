@@ -15,7 +15,8 @@ iPhone 13 hedefli, dikey ve çevrimdışı çalışan bir işletme, yaşam ve so
 - **Tarih gösterimi:** Ekranlarda “Gün N” sayacı yerine oyun takvimindeki tarih gösterilir (ör. “1 Ocak 2026 tamamlandı”, sipariş teslim tarihi, kredi vadesi, mevduat vadesi, işlem tarihleri, kayıt özetleri).
 - **Raporlar:** Günlük rapor, haftalık ve aylık özetler; gelen kutusu; hedefler.
 - **Yaşam ve sosyal katman (yeni vizyon – ilk dilim):** 15 NPC (aile, arkadaşlar, çalışan, banka temsilcileri, tedarikçiler, müşteriler) kişilik, güven, ilişki, sadakat, hafıza ve konu bekleme süresiyle tutulur. Oyuncunun enerji, moral, sosyal ihtiyaç ve günlük 4 zaman bloğu vardır; sohbet/vakit geçirme/dinlenme zaman harcar, sipariş/fiyat/kredi işlemleri harcamaz. Kural/template tabanlı deterministik diyalog motoru (banka faiz/POS, tedarikçi teklifleri, çalışan memnuniyeti, müşteri fiyat/deneyim yorumları gibi güncel oyun verisini kullanır) çalışır; yerel LLM sonradan aynı arayüze adaptör olarak bağlanacak. İhmal edilen yakın ilişkiler gün geçtikçe zayıflar. Müşteri sohbetlerinde bozuk ürün şikâyetini çözmek gibi seçenekler şirket itibarını ve segment memnuniyetini etkiler.
-- **Kayıt:** Hive CE üzerinde 3 yuva, her işlemde otomatik kayıt, yedek başlık, kontrol toplamı ve **v1 → v2 → v3 kayıt migrasyonu** (v2: banka kimlikleri, 0–1000 kredi notu → 0–1900, yeni bankacılık alanları; v3: sosyal/yaşam durumu).
+- **Sözleşmeler ve dükkân kiralama/satın alma:** 4 mülk ilanı (Merkez, Cumhuriyet Caddesi, Sakin Sokak, Şehir AVM) ve 4 konum (farklı yaya trafiği, kapasite ve kira). Mevcut dükkân devralınan sözleşmeyle başlar; `Sözleşmeler` ekranından başka bir dükkâna taşınılabilir (eski sözleşme erken fesih tazminatıyla kapatılır, yeni depozito ödenir, stok/sipariş kapasitesi kontrol edilir) veya mevcut dükkân peşin satın alınarak kiradan kurtulunur. Kira sözleşmesi maddeleri: süre (6/12/24/36 ay), yıllık kira artışı (%10–40), depozito (1–3 ay), erken fesih tazminatı (0–3 ay) ve bakım sorumluluğu (kiracı ise aylık kiranın %3’ü gider yazılır). Ev sahibi kabulü deterministik pazarlık kurallarıyla hesaplanır; yıllık artış ve süre sonu yenilemesi günlük simülasyonda işler.
+- **Kayıt:** Hive CE üzerinde 3 yuva, her işlemde otomatik kayıt, yedek başlık, kontrol toplamı ve **v1 → v2 → v3 → v4 kayıt migrasyonu** (v2: banka kimlikleri, 0–1000 kredi notu → 0–1900, yeni bankacılık alanları; v3: sosyal/yaşam durumu; v4: sözleşmeler, mülk alanları, kira depozitosu/gayrimenkul varlıkları ve fesih tazminatı hesabı).
 - **Arayüz:** Referans tasarıma uygun açık pastel, yumuşak kartlar; mobil öncelikli 390×844 (iPhone 13) düzeni; Yaşam / Şirket / Pazar / Finans / Sohbet sekmeleri; sağ altta “Devam Et”.
 
 ## Ekran görüntüsü düzeni
@@ -23,7 +24,7 @@ iPhone 13 hedefli, dikey ve çevrimdışı çalışan bir işletme, yaşam ve so
 | Sekme | İçerik |
 |---|---|
 | Yaşam | Oyuncu profili, günlük zaman blokları (4), enerji/moral/sosyal ihtiyaç, “Evde dinlen”, yakınlar listesi ve ilişki durumları |
-| Şirket | “Özet” (şirket nabzı, şirket değeri + 7 günlük grafik, günlük özet, öncelikli işler, gelen kutusu önizlemesi, kasa ve depo) ve “Modüller” (Şirketlerim, Personel, Binalar, Yönetim, Raporlar, Kayıtlar) |
+| Şirket | “Özet” (şirket nabzı, şirket değeri + 7 günlük grafik, günlük özet, öncelikli işler, gelen kutusu önizlemesi, kasa ve depo) ve “Modüller” (Şirketlerim, Personel, Binalar, Yönetim, Raporlar, Kayıtlar, Sözleşmeler) |
 | Pazar | Ürün listesi, kategori filtresi, fiyat ve sipariş alt kartı (adet/koli modu, klavyeyle miktar girişi), tedarikçiler, açık siparişler, Hızlı Sipariş |
 | Finans | Net varlık, grafik, kasa/stok/borç kartları, yaklaşan ödemeler, kredi/mevduat pozisyonları, gelir tablosu, bilanço, işlemler |
 | Sohbet | “Sohbet” (Aile, Sosyal, Şirket, Banka, Ticaret, Müşteriler kategorileri; kişi kartları; birebir sohbet, cevap seçenekleri, hafıza, aile/arkadaşlarla vakit geçirme) ve “Bildirimler” (eski Gelen Kutusu: kategori filtreli mesajlar, okundu işaretleme, ilgili ekrana gitme) |
@@ -35,7 +36,7 @@ iPhone 13 hedefli, dikey ve çevrimdışı çalışan bir işletme, yaşam ve so
 - `lib/application`: Riverpod oturum denetleyicisi; tüm mutasyonlar tek kuyruktan geçer.
 - `lib/data`: JSON içerik yükleyici, Hive CE kayıt deposu, kodlayıcı ve migrasyonlar.
 - `lib/features`: yalnızca arayüz, ekranlar, ortak soft/pixel bileşenleri.
-- `assets/data`: denge ayarları, ürünler, tedarikçiler, segmentler, bankalar, olaylar, yeni oyun senaryosu, NPC tanımları (`npcs.json`).
+- `assets/data`: denge ayarları, ürünler, tedarikçiler, segmentler, konumlar, mülk ilanları (`properties.json`), bankalar, olaylar, yeni oyun senaryosu, NPC tanımları (`npcs.json`).
 - `assets/images`: pixel-art görseller için ayrılmış klasör.
 
 Muhasebe, satış geliri ile satılan malın maliyetini ayırır; stok alımı gider değildir. Her işlem borç = alacak ve kasa ≥ 0 koşulundan geçer. Güncelleme önce çalışma kopyasında hesaplanır, başarılıysa `journal → backup → head` sırasıyla Hive’a yazılır; hata halinde yayınlanan durum değişmez.

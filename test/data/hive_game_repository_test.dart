@@ -138,7 +138,7 @@ void main() {
     expect(() => SaveCodec.decodeHead(box.get('head')!), throwsA(isA<SaveException>()));
   });
 
-  test('ileri sürüm kaydı açılmaz; eski v1 kaydı v3e migrate edilir', () {
+  test('ileri sürüm kaydı açılmaz; eski v1 kaydı v4e migrate edilir', () {
     final futureHead = jsonEncode({'formatVersion': 999, 'revision': 0, 'state': <String, dynamic>{}});
     expect(() => SaveCodec.decodeHead(futureHead), throwsA(isA<SaveException>()));
 
@@ -161,10 +161,14 @@ void main() {
     accounts.remove('asset.posReceivable');
     accounts.remove('expense.posCommission');
     accounts.remove('expense.bankFees');
+    accounts.remove('asset.rentDeposit');
+    accounts.remove('asset.property');
+    accounts.remove('expense.contractPenalty');
     fin['accounts'] = accounts;
     final baseline = Map<String, dynamic>.from(fin['reportPnlBaseline'] as Map);
     baseline.remove('expense.posCommission');
     baseline.remove('expense.bankFees');
+    baseline.remove('expense.contractPenalty');
     fin['reportPnlBaseline'] = baseline;
     fin['loans'] = [
       {
@@ -181,6 +185,11 @@ void main() {
     ];
     v1['finance'] = fin;
     v1.remove('banking');
+    v1.remove('contracts');
+    final v1Store = Map<String, dynamic>.from(v1['store'] as Map);
+    v1Store.remove('propertyId');
+    v1Store.remove('owned');
+    v1['store'] = v1Store;
     final v1Head = jsonEncode({
       'formatVersion': 1,
       'revision': 0,
@@ -189,9 +198,17 @@ void main() {
     });
 
     final migrated = SaveCodec.decodeHead(v1Head);
-    expect(migrated.toJson()['stateVersion'], 3);
+    expect(migrated.toJson()['stateVersion'], 4);
     expect(migrated.social.player.timeSlotsLeft, 4);
     expect(migrated.social.messages, isEmpty);
+    expect(migrated.finance.accounts['asset.rentDeposit'], 0);
+    expect(migrated.finance.accounts['asset.property'], 0);
+    expect(migrated.finance.accounts['expense.contractPenalty'], 0);
+    expect(migrated.store.propertyId, 'prop_merkez');
+    expect(migrated.store.owned, isFalse);
+    expect(migrated.contracts.activeLease, isNotNull);
+    expect(migrated.contracts.activeLease!.monthlyRentKurus, 3000000);
+    expect(migrated.contracts.activeLease!.kind, 'kira');
     expect(migrated.finance.creditScore, 1235, reason: '650 / 1000 → 1235 / 1900');
     expect(migrated.finance.loans.single.bankId, 'bank_tarim');
     expect(migrated.finance.deposits.single.bankId, 'bank_emek');

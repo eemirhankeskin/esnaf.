@@ -1,0 +1,56 @@
+{
+  "properties": [
+    {
+      "id": "prop_merkez",
+      "name": "Merkez Mahallesi Dükkânı",
+      "type": "dukkan",
+      "locationId": "loc_merkez",
+      "description": "Mevcut dükkânın. Yaya trafiği yüksek, kira dengeli; satın alarak kiradan kurtulabilirsin.",
+      "sizeM2": 120,
+      "capacityUnits": 1000,
+      "monthlyRentKurus": 3000000,
+      "depositMonths": 2,
+      "salePriceKurus": 90000000,
+      "landlordName": "Hasan Bey"
+    },
+    {
+      "id": "prop_cadde",
+      "name": "Cumhuriyet Caddesi Dükkânı",
+      "type": "dukkan",
+      "locationId": "loc_cadde",
+      "description": "Yoğun yaya ve araç trafiği. Yüksek kira, yüksek ciro ve daha geniş depo.",
+      "sizeM2": 160,
+      "capacityUnits": 1200,
+      "monthlyRentKurus": 4800000,
+      "depositMonths": 2,
+      "salePriceKurus": 0,
+      "landlordName": "Selin Hanım"
+    },
+    {
+      "id": "prop_semt",
+      "name": "Sakin Sokak Dükkânı",
+      "type": "dukkan",
+      "locationId": "loc_semt",
+      "description": "Düşük kira ve düşük depozito; daha az müşteri, daha küçük depo.",
+      "sizeM2": 85,
+      "capacityUnits": 800,
+      "monthlyRentKurus": 1950000,
+      "depositMonths": 1,
+      "salePriceKurus": 0,
+      "landlordName": "Nuri Bey"
+    },
+    {
+      "id": "prop_avm",
+      "name": "Şehir AVM Mağazası",
+      "type": "dukkan",
+      "locationId": "loc_avm",
+      "description": "Çok yüksek müşteri trafiği; yüksek kira ve 3 aylık depozito ister.",
+      "sizeM2": 140,
+      "capacityUnits": 1400,
+      "monthlyRentKurus": 7500000,
+      "depositMonths": 3,
+      "salePriceKurus": 0,
+      "landlordName": "AVM Yönetimi"
+    }
+  ]
+}

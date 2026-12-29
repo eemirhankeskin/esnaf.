@@ -246,6 +246,39 @@ class LocationDef {
   final int rentMultiplierBps;
 }
 
+class PropertyDef {
+  PropertyDef.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        type = j['type'] as String,
+        locationId = j['locationId'] as String,
+        description = j['description'] as String,
+        sizeM2 = _i(j, 'sizeM2'),
+        capacityUnits = _i(j, 'capacityUnits'),
+        monthlyRentKurus = _i(j, 'monthlyRentKurus'),
+        depositMonths = _i(j, 'depositMonths', 1),
+        salePriceKurus = _i(j, 'salePriceKurus'),
+        landlordName = j['landlordName'] as String? ?? 'Mülk Sahibi',
+        imageAsset = j['imageAsset'] as String?;
+
+  final String id;
+  final String name;
+  final String type;
+  final String locationId;
+  final String description;
+  final int sizeM2;
+  final int capacityUnits;
+  final int monthlyRentKurus;
+  final int depositMonths;
+
+  /// 0 ise mülk satılık değildir.
+  final int salePriceKurus;
+  final String landlordName;
+  final String? imageAsset;
+
+  bool get isForSale => salePriceKurus > 0;
+}
+
 class BankDef {
   BankDef.fromJson(Map<String, dynamic> j)
       : id = j['id'] as String,
@@ -360,6 +393,7 @@ class NewGameConfig {
       : companyName = j['companyName'] as String,
         storeName = j['storeName'] as String,
         locationId = j['locationId'] as String,
+        propertyId = j['propertyId'] as String? ?? '',
         startingCashKurus = _i(j, 'startingCashKurus'),
         capacityUnits = _i(j, 'capacityUnits'),
         startYear = _i(j['startDate'] as Map<String, dynamic>, 'year'),
@@ -385,6 +419,7 @@ class NewGameConfig {
   final String companyName;
   final String storeName;
   final String locationId;
+  final String propertyId;
   final int startingCashKurus;
   final int capacityUnits;
   final int startYear;
@@ -403,6 +438,7 @@ class GameContent {
     required this.offers,
     required this.segments,
     required this.locations,
+    required this.properties,
     required this.banks,
     required this.competitors,
     required this.shocks,
@@ -415,6 +451,7 @@ class GameContent {
         offersById = {for (final o in offers) o.id: o},
         segmentsById = {for (final s in segments) s.id: s},
         locationsById = {for (final l in locations) l.id: l},
+        propertiesById = {for (final p in properties) p.id: p},
         banksById = {for (final b in banks) b.id: b},
         shocksByKind = {for (final s in shocks) s.kind: s},
         npcsById = {for (final n in npcs) n.id: n},
@@ -427,6 +464,7 @@ class GameContent {
   final List<SupplierOfferDef> offers;
   final List<SegmentDef> segments;
   final List<LocationDef> locations;
+  final List<PropertyDef> properties;
   final List<BankDef> banks;
   final List<CompetitorDef> competitors;
   final List<EventTemplate> shocks;
@@ -440,6 +478,7 @@ class GameContent {
   final Map<String, SupplierOfferDef> offersById;
   final Map<String, SegmentDef> segmentsById;
   final Map<String, LocationDef> locationsById;
+  final Map<String, PropertyDef> propertiesById;
   final Map<String, BankDef> banksById;
   final Map<String, EventTemplate> shocksByKind;
   final Map<String, NpcDef> npcsById;
@@ -464,6 +503,7 @@ class GameContent {
   BankDef bank(String id) => banksById[id]!;
   NpcDef npc(String id) => npcsById[id]!;
   LocationDef location(String id) => locationsById[id]!;
+  PropertyDef property(String id) => propertiesById[id]!;
 
   String categoryName(String id) => categoriesById[id]?.name ?? id;
   String productName(String id) => productsById[id]?.name ?? id;
@@ -493,6 +533,18 @@ class GameContent {
         throw FormatException('Ürün için tedarikçi teklifi yok: ${p.id}');
       }
     }
+    for (final p in properties) {
+      if (!locationsById.containsKey(p.locationId)) {
+        throw FormatException('Mülk konumu bulunamadı: ${p.id} -> ${p.locationId}');
+      }
+      if (p.capacityUnits <= 0 || p.monthlyRentKurus < 0) {
+        throw FormatException('Mülk tanımı geçersiz: ${p.id}');
+      }
+    }
+    if (properties.isEmpty) throw const FormatException('Mülk ilanı tanımlı değil.');
+    if (newGame.propertyId.isNotEmpty && !propertiesById.containsKey(newGame.propertyId)) {
+      throw FormatException('Başlangıç dükkânı bulunamadı: ${newGame.propertyId}');
+    }
     if (!locationsById.containsKey(newGame.locationId)) {
       throw FormatException('Başlangıç konumu bulunamadı: ${newGame.locationId}');
     }
@@ -511,6 +563,7 @@ class GameContent {
     required Map<String, dynamic> offerGroups,
     required Map<String, dynamic> segments,
     required Map<String, dynamic> locations,
+    required Map<String, dynamic> properties,
     required Map<String, dynamic> competitors,
     required Map<String, dynamic> banks,
     required Map<String, dynamic> events,
@@ -568,6 +621,9 @@ class GameContent {
     final locationList = (locations['locations'] as List)
         .map((e) => LocationDef.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
+    final propertyList = (properties['properties'] as List)
+        .map((e) => PropertyDef.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
     final bankList = (banks['banks'] as List)
         .map((e) => BankDef.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
@@ -592,6 +648,7 @@ class GameContent {
       offers: expandedOffers,
       segments: segmentList,
       locations: locationList,
+      properties: propertyList,
       banks: bankList,
       competitors: competitorList,
       shocks: shockList,

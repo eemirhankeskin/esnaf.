@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../content/content_models.dart';
 import '../entities/game_state.dart';
+import '../realestate/contract_math.dart';
 
 abstract final class MarketMath {
   /// Ürünün piyasa referans fiyatı: taban fiyat × enflasyon × rakip fiyat düzeyi.
@@ -18,9 +19,28 @@ abstract final class MarketMath {
   }
 
   static int monthlyRent(GameState state, GameContent content) {
+    // Satın alınan dükkânda kira işlemez.
+    if (state.store.owned) return 0;
+    final lease = state.contracts.activeLease;
+    if (lease != null) {
+      return ContractMath.effectiveMonthlyRent(lease.monthlyRentKurus, state.economy.cpiIndexMicros);
+    }
+    // Aktif sözleşmesi olmayan eski kayıtlar için piyasa kirası.
     final location = content.location(state.store.locationId);
     final cpi = state.economy.cpiIndexMicros / 1000000;
     return (content.balance.monthlyRentKurus * location.rentMultiplierBps / 10000 * cpi).round();
+  }
+
+  /// Kira sözleşmesi kiracıya bakım sorumluluğu yüklediyse günlük bakım gideri.
+  static int dailyMaintenance(GameState state, int daysInMonth) {
+    final lease = state.contracts.activeLease;
+    if (lease == null || state.store.owned) return 0;
+    final monthly = ContractMath.monthlyMaintenanceKurus(
+      monthlyRentKurus: lease.monthlyRentKurus,
+      cpiIndexMicros: state.economy.cpiIndexMicros,
+      maintenanceResponsible: lease.maintenanceResponsible,
+    );
+    return daysInMonth <= 0 ? 0 : (monthly / daysInMonth).round();
   }
 
   static int dailyRent(GameState state, GameContent content, int daysInMonth) {

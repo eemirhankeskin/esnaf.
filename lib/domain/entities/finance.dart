@@ -7,6 +7,8 @@ abstract final class Accounts {
   static const posReceivable = 'asset.posReceivable';
   static const deposits = 'asset.deposits';
   static const interestReceivable = 'asset.interestReceivable';
+  static const rentDeposit = 'asset.rentDeposit';
+  static const property = 'asset.property';
 
   static const loanPrincipal = 'liability.loanPrincipal';
   static const lateFees = 'liability.lateFees';
@@ -30,12 +32,13 @@ abstract final class Accounts {
   static const fees = 'expense.fees';
   static const posCommission = 'expense.posCommission';
   static const bankFees = 'expense.bankFees';
+  static const contractPenalty = 'expense.contractPenalty';
 
-  static const assetAccounts = [cash, inventory, goodsInTransit, posReceivable, deposits, interestReceivable];
+  static const assetAccounts = [cash, inventory, goodsInTransit, posReceivable, deposits, interestReceivable, rentDeposit, property];
   static const liabilityAccounts = [loanPrincipal, lateFees, wagesPayable, rentPayable, utilitiesPayable, otherPayable];
   static const equityAccounts = [capital];
   static const incomeAccounts = [sales, interestIncome];
-  static const expenseAccounts = [cogs, salary, rent, utilities, other, severance, interest, fees, posCommission, bankFees];
+  static const expenseAccounts = [cogs, salary, rent, utilities, other, severance, interest, fees, posCommission, bankFees, contractPenalty];
 
   static const all = [
     ...assetAccounts,
@@ -52,6 +55,8 @@ abstract final class Accounts {
     posReceivable: 'POS tahsilat alacağı',
     deposits: 'Vadeli mevduat',
     interestReceivable: 'Faiz alacağı',
+    rentDeposit: 'Kira depozitosu',
+    property: 'Gayrimenkul',
     loanPrincipal: 'Kredi anaparası',
     lateFees: 'Gecikme ücretleri',
     wagesPayable: 'Ödenecek maaşlar',
@@ -71,6 +76,7 @@ abstract final class Accounts {
     fees: 'Gecikme / ücret gideri',
     posCommission: 'POS komisyon gideri',
     bankFees: 'Banka işlem giderleri',
+    contractPenalty: 'Sözleşme fesih tazminatı',
   };
 
   static Map<String, int> initialBalances(int startingCashKurus) => {

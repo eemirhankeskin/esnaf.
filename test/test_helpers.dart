@@ -24,6 +24,7 @@ GameContent loadTestContent() {
     offerGroups: read('supplier_offers'),
     segments: read('segments'),
     locations: read('locations'),
+    properties: read('properties'),
     competitors: read('competitors'),
     banks: read('banks'),
     events: read('events'),

@@ -31,7 +31,7 @@ bağlantılar doğurur.
 | Güncelleme 1 | NPC yüzleri, sosyal ilişkiler, sohbet | **Kısmen tamam** — NPC çekirdeği, kural tabanlı sohbet, hafıza, ilişki puanları, zaman blokları ve 5 sekmeli yapı çalışıyor. NPC/çalışan yüz portreleri henüz yok. |
 | Güncelleme 2 | Aile, ev, kişisel yaşam | Planlandı — aile büyütme, ev, kişisel ihtiyaç ve günlük program derinleşecek. |
 | Güncelleme 3 | Araçlar ve araç galerisi | Planlandı — kişisel/ticari araç sahipliği, ikinci el piyasa, galeri sektörü. |
-| Güncelleme 4 | Dükkân kiralama, satın alma, sözleşmeler | Planlandı — iş yeri ilanları, pazarlık, sözleşme şablonları ve maddeleri, ihlal/hukuki sonuçlar. |
+| Güncelleme 4 | Dükkân kiralama, satın alma, sözleşmeler | **Kısmen tamam** — 4 dükkân ilanı, kira sözleşmesi maddeleri (süre, artış, depozito, erken fesih, bakım), deterministik pazarlık, taşınma, mevcut dükkânı satın alma, yıllık artış/yenileme, kayıt v4. İlan pazarına ilan verme, başkasına kiraya verme ve ihlal hukuku henüz yok. |
 | Güncelleme 5 | Arazi ve gayrimenkul | Planlandı — arsa/tarla/konut/ticari mülk alım-satımı, kira geliri, tadilat, portföy; gayrimenkul şirketi. |
 | Güncelleme 6 | Kafe ve restoran | Planlandı — menü/reçete, malzeme tedariki, mutfak/servis personeli. |
 | Güncelleme 7 | Yeni sektörler ve çoklu şirket yönetimi | Planlandı — galeri, giyim, elektronik, inşaat, lojistik, tarım, üretim, turizm, akaryakıt; müdür atama ve holding yapısı. |

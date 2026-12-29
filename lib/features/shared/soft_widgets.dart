@@ -719,11 +719,18 @@ class ValueRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Text(
-            value,
-            style: bold
-                ? AppText.numberSmall.copyWith(color: valueColor ?? AppColors.text)
-                : AppText.bodyStrong.copyWith(color: valueColor ?? AppColors.text),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: bold
+                    ? AppText.numberSmall.copyWith(color: valueColor ?? AppColors.text)
+                    : AppText.bodyStrong.copyWith(color: valueColor ?? AppColors.text),
+              ),
+            ),
           ),
         ],
       ),

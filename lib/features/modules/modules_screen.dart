@@ -36,6 +36,12 @@ class _ModulesScreenState extends State<ModulesScreen> {
       _ModuleData(key: 'management', title: 'Yönetim', subtitle: '$goalsDone / ${buildGoals(widget.session).length} hedef', icon: Icons.flag_rounded),
       _ModuleData(key: 'reports', title: 'Raporlar', subtitle: s.day == 0 ? 'Henüz rapor yok' : 'Haftalık · Aylık', icon: Icons.insert_chart_outlined_rounded),
       _ModuleData(key: 'saves', title: 'Kayıtlar', subtitle: '${widget.session.name} · ${widget.session.clock.upcomingShortDate(s.day)}', icon: Icons.folder_open_rounded),
+      _ModuleData(
+        key: 'contracts',
+        title: 'Sözleşmeler',
+        subtitle: s.store.owned ? 'Dükkân sahibi · kira yok' : 'Kira · satın alma · taşınma',
+        icon: Icons.description_outlined,
+      ),
     ];
     final q = _query.trim().toLowerCase();
     final visible = q.isEmpty

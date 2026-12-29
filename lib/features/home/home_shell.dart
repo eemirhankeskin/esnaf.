@@ -6,6 +6,7 @@ import '../../application/session/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../chat/chat_screen.dart';
 import '../company/company_screen.dart';
+import '../contracts/contracts_screen.dart';
 import '../finance/finance_screen.dart';
 import '../life/life_screen.dart';
 import '../market/market_screen.dart';
@@ -70,6 +71,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         _push(const EmployeesScreen());
       case 'buildings':
         _push(const BuildingsScreen());
+      case 'contracts':
+        _push(const ContractsScreen());
       case 'management':
         _push(const ManagementScreen());
       case 'reports':

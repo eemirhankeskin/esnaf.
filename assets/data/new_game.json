@@ -2,6 +2,7 @@
   "companyName": "Yeni İşletme",
   "storeName": "Merkez Mağaza",
   "locationId": "loc_merkez",
+  "propertyId": "prop_merkez",
   "startingCashKurus": 0,
   "capacityUnits": 1000,
   "startDate": {"year": 2026, "month": 1, "day": 1},
