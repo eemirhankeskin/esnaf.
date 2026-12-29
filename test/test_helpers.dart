@@ -69,7 +69,7 @@ GameState takeLoanForTest(GameContent content, GameState state, {int amount = 30
   final out = BankCommands.takeLoan(
     base: state,
     content: content,
-    bankId: 'bank_guven',
+    bankId: 'bank_tarim',
     amountKurus: amount,
     termMonths: 12,
   );

@@ -1,4 +1,5 @@
 import '../content/content_models.dart';
+import '../entities/banking.dart';
 import '../entities/economy.dart';
 import '../entities/finance.dart';
 import '../entities/game_state.dart';
@@ -72,6 +73,14 @@ abstract final class NewGameFactory {
         reportPnlBaseline: {
           for (final a in [...Accounts.incomeAccounts, ...Accounts.expenseAccounts]) a: 0,
         },
+      ),
+      banking: BankingState(
+        demandBalances: {},
+        relationships: {for (final bank in content.banks) bank.id: BankRelationship(bankId: bank.id)},
+        posBankId: null,
+        posStartedDay: 0,
+        posNextFeeDay: 0,
+        pendingCardSettlements: [],
       ),
       inbox: [],
       reports: [],

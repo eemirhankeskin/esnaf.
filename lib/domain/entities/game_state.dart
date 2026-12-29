@@ -1,4 +1,5 @@
 import '../../core/game_clock.dart';
+import 'banking.dart';
 import 'economy.dart';
 import 'finance.dart';
 import 'operations.dart';
@@ -21,13 +22,14 @@ class GameState {
     required this.employees,
     required this.customers,
     required this.finance,
+    required this.banking,
     required this.inbox,
     required this.reports,
     required this.lastShockDay,
     required this.eventCooldowns,
   });
 
-  static const int stateVersion = 1;
+  static const int stateVersion = 2;
   static const int contentVersion = 1;
 
   int revision;
@@ -49,6 +51,7 @@ class GameState {
   List<Employee> employees;
   CustomerState customers;
   FinanceState finance;
+  BankingState banking;
   List<InboxMessage> inbox;
   List<DailyReport> reports;
   int lastShockDay;
@@ -91,6 +94,7 @@ class GameState {
         'employees': employees.map((e) => e.toJson()).toList(),
         'customers': customers.toJson(),
         'finance': finance.toJson(),
+        'banking': banking.toJson(),
         'inbox': inbox.map((e) => e.toJson()).toList(),
         'reports': reports.map((e) => e.toJson()).toList(),
         'lastShockDay': lastShockDay,
@@ -124,6 +128,7 @@ class GameState {
           .toList(),
       customers: CustomerState.fromJson(Map<String, dynamic>.from(j['customers'] as Map)),
       finance: FinanceState.fromJson(Map<String, dynamic>.from(j['finance'] as Map)),
+      banking: BankingState.fromJson(j['banking'] is Map ? Map<String, dynamic>.from(j['banking'] as Map) : null),
       inbox: (j['inbox'] as List)
           .map((e) => InboxMessage.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),

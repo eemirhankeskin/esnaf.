@@ -42,7 +42,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         final list = entry.value;
         final summary = buildPeriodSummary(reports: reports, fromDay: list.first.day, toDay: list.last.day);
         if (summary != null) {
-          result.add(_PeriodData(label: '${entry.key}. Hafta', rangeLabel: 'Gün ${list.first.day}–${list.last.day}', summary: summary));
+          result.add(_PeriodData(
+            label: '${entry.key}. Hafta',
+            rangeLabel: '${clock.shortDateForDayNumber(list.first.day)} – ${clock.shortDateForDayNumber(list.last.day)}',
+            summary: summary,
+          ));
         }
       }
     } else {
@@ -59,7 +63,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         final d = dates[entry.key]!;
         final summary = buildPeriodSummary(reports: reports, fromDay: list.first.day, toDay: list.last.day);
         if (summary != null) {
-          result.add(_PeriodData(label: '${GameClock.monthNames[d.month - 1]} ${d.year}', rangeLabel: 'Gün ${list.first.day}–${list.last.day}', summary: summary));
+          result.add(_PeriodData(
+            label: '${GameClock.monthNames[d.month - 1]} ${d.year}',
+            rangeLabel: '${clock.shortDateForDayNumber(list.first.day)} – ${clock.shortDateForDayNumber(list.last.day)}',
+            summary: summary,
+          ));
         }
       }
     }

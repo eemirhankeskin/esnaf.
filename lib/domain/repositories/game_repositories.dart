@@ -15,6 +15,7 @@ class SaveSlotSummary {
     required this.revision,
     required this.cashKurus,
     required this.updatedAtMillis,
+    this.dateLabel = '',
   });
 
   final int slotId;
@@ -25,6 +26,9 @@ class SaveSlotSummary {
   final int cashKurus;
   final int updatedAtMillis;
 
+  /// Kaydın açıldığı andaki oyun tarihi (ör. "8 Ocak"). Eski özetlerde boş olabilir.
+  final String dateLabel;
+
   Map<String, dynamic> toJson() => {
         'slotId': slotId,
         'name': name,
@@ -33,6 +37,7 @@ class SaveSlotSummary {
         'revision': revision,
         'cashKurus': cashKurus,
         'updatedAtMillis': updatedAtMillis,
+        'dateLabel': dateLabel,
       };
 
   factory SaveSlotSummary.fromJson(Map<String, dynamic> j) => SaveSlotSummary(
@@ -43,6 +48,7 @@ class SaveSlotSummary {
         revision: (j['revision'] as num).round(),
         cashKurus: (j['cashKurus'] as num).round(),
         updatedAtMillis: (j['updatedAtMillis'] as num).round(),
+        dateLabel: j['dateLabel'] as String? ?? '',
       );
 }
 

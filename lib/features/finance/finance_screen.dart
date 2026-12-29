@@ -12,6 +12,8 @@ import '../shared/charts.dart';
 import '../shared/report_utils.dart';
 import '../shared/soft_widgets.dart';
 import 'bank_sheets.dart';
+import 'banking_sheets.dart';
+import 'banking_tab.dart';
 
 class FinanceScreen extends ConsumerStatefulWidget {
   const FinanceScreen({super.key, required this.session});
@@ -44,7 +46,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SegmentedPills(
-                labels: const ['Özet', 'Gelir Tablosu', 'Bilanço'],
+                labels: const ['Özet', 'Gelir', 'Bilanço', 'Banka'],
                 selectedIndex: _tab,
                 onChanged: (i) => setState(() => _tab = i),
               ),
@@ -52,6 +54,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               if (_tab == 0) ..._overview(session),
               if (_tab == 1) ..._incomeStatement(session),
               if (_tab == 2) ..._balanceSheet(session),
+              if (_tab == 3) ..._bankingTab(session),
             ],
           ),
         ),
@@ -133,11 +136,19 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
         child: Column(
           children: [
-            ValueRow(label: 'Kasa', value: formatMoney(fin.balance(Accounts.cash), whole: true)),
+            ValueRow(label: 'Serbest nakit (kasa)', value: formatMoney(LedgerMath.freeCash(state), whole: true)),
+            const SoftRowDivider(vertical: 0),
+            ValueRow(label: 'Bankalarda vadesiz', value: formatMoney(state.banking.totalDemand, whole: true)),
+            const SoftRowDivider(vertical: 0),
+            ValueRow(label: 'Toplam likit (kasa + banka)', value: formatMoney(fin.balance(Accounts.cash), whole: true), bold: true),
             const SoftRowDivider(vertical: 0),
             ValueRow(label: 'Stok değeri', value: formatMoney(fin.balance(Accounts.inventory), whole: true)),
             const SoftRowDivider(vertical: 0),
             ValueRow(label: 'Yoldaki mal', value: formatMoney(fin.balance(Accounts.goodsInTransit), whole: true)),
+            if (fin.balance(Accounts.posReceivable) > 0) ...[
+              const SoftRowDivider(vertical: 0),
+              ValueRow(label: 'POS tahsilat alacağı', value: formatMoney(fin.balance(Accounts.posReceivable), whole: true)),
+            ],
             const SoftRowDivider(vertical: 0),
             ValueRow(label: 'Vadeli mevduat', value: formatMoney(depositBalance, whole: true)),
             const SoftRowDivider(vertical: 0),
@@ -175,11 +186,6 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       ),
       const SectionHeader(title: 'Yaklaşan ödemeler'),
       _upcomingPayments(session),
-      if (fin.loans.isNotEmpty || fin.deposits.isNotEmpty) ...[
-        const SectionHeader(title: 'Kredi ve mevduat pozisyonları'),
-        for (final loan in fin.loans) ...[_LoanCard(loan: loan, session: session, onRepay: () => _repay(loan)), const SizedBox(height: 10)],
-        for (final dep in fin.deposits) ...[_DepositCard(deposit: dep, session: session, onWithdraw: () => _withdraw(dep))],
-      ],
       const SectionHeader(title: 'Son işlemler'),
       _recentTransactions(session),
     ];
@@ -235,7 +241,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             const SoftRowDivider(vertical: 0),
             ValueRow(label: 'Fatura gideri', value: '−${formatMoney(value(summary?.utilitiesKurus), whole: true)}'),
             const SoftRowDivider(vertical: 0),
-            ValueRow(label: 'Diğer işletme gideri', value: '−${formatMoney(value(summary?.otherExpenseKurus), whole: true)}'),
+            ValueRow(label: 'Diğer giderler (POS, banka, işlem)', value: '−${formatMoney(value(summary?.otherExpenseKurus), whole: true)}'),
             const SoftRowDivider(vertical: 0),
             ValueRow(label: 'Kıdem tazminatı', value: '−${formatMoney(value(summary?.severanceKurus), whole: true)}'),
             const SoftRowDivider(vertical: 0),
@@ -294,6 +300,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
           ('Kasa', fin.balance(Accounts.cash)),
           ('Stok değeri', fin.balance(Accounts.inventory)),
           ('Yoldaki mal', fin.balance(Accounts.goodsInTransit)),
+          ('POS tahsilat alacağı', fin.balance(Accounts.posReceivable)),
           ('Vadeli mevduat', fin.balance(Accounts.deposits)),
           ('Faiz alacağı', fin.balance(Accounts.interestReceivable)),
         ],
@@ -350,7 +357,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       final days = loan.nextDueDay - state.day;
       final overdue = days <= 0;
       items.add(_UpcomingItem(
-        dateLabel: 'Gün ${loan.nextDueDay}',
+        dateLabel: clock.shortDateForDayNumber(loan.nextDueDay),
         title: '${content.bankName(loan.bankId)} taksiti',
         subtitle: overdue ? 'Gecikmiş taksit' : 'Kalan ${loan.remainingInstallments} taksit',
         amountKurus: overdue ? loan.totalOutstandingKurus : loan.installmentKurus,
@@ -434,10 +441,28 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
         children: [
           for (var i = 0; i < txs.length; i++) ...[
             if (i > 0) const SoftRowDivider(vertical: 0),
-            _TxRow(tx: txs[i]),
+            _TxRow(tx: txs[i], dateLabel: session.clock.shortDateForDayNumber(txs[i].day)),
           ],
         ],
       ),
+    );
+  }
+
+  List<Widget> _bankingTab(GameSession session) => buildBankingTab(
+        session: session,
+        onOpenBank: _openBankDetail,
+        onRepayLoan: _repay,
+        onWithdrawDeposit: _withdraw,
+      );
+
+  void _openBankDetail(String bankId) {
+    showBankDetailSheet(
+      context,
+      bankId: bankId,
+      onOpenLoan: (id) => showLoanSheet(context, bankId: id),
+      onOpenDeposit: (id) => showDepositSheet(context, bankId: id),
+      onOpenTransfer: (id) => showTransferSheet(context, fromBankId: id),
+      onOpenCash: (id, depositToBank) => showCashSheet(context, bankId: id, depositToBank: depositToBank),
     );
   }
 
@@ -515,152 +540,11 @@ class _BalanceGroup extends StatelessWidget {
   }
 }
 
-class _LoanCard extends StatelessWidget {
-  const _LoanCard({required this.loan, required this.session, required this.onRepay});
-
-  final Loan loan;
-  final GameSession session;
-  final VoidCallback onRepay;
-
-  @override
-  Widget build(BuildContext context) {
-    final progress = loan.principalKurus <= 0 ? 1.0 : 1 - (loan.outstandingPrincipalKurus / loan.principalKurus);
-    final days = loan.nextDueDay - session.state.day;
-    final overdue = days <= 0;
-    return SoftCard(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(color: AppColors.dangerSoft, borderRadius: BorderRadius.circular(14)),
-                child: const Icon(Icons.account_balance_outlined, color: AppColors.danger, size: 21),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${session.content.bankName(loan.bankId)} kredisi', style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 2),
-                    Text('${formatRateBps(loan.annualRateBps)} yıllık  ·  ${loan.termMonths} ay', style: AppText.small),
-                  ],
-                ),
-              ),
-              SoftPill(
-                overdue ? 'Gecikmiş' : 'Gün ${loan.nextDueDay}',
-                background: overdue ? AppColors.dangerSoft : AppColors.primarySoft,
-                foreground: overdue ? AppColors.danger : AppColors.primary,
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          ProgressStat(
-            label: 'Kalan anapara',
-            progress: progress,
-            valueText: '%${(progress * 100).clamp(0, 100).round()} ödendi',
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(child: _TinyStat(label: 'Kalan borç', value: formatMoney(loan.totalOutstandingKurus, whole: true))),
-              const SizedBox(width: 8),
-              Expanded(child: _TinyStat(label: 'Aylık taksit', value: formatMoney(loan.installmentKurus, whole: true))),
-              const SizedBox(width: 8),
-              Expanded(child: _TinyStat(label: 'Kalan taksit', value: '${loan.remainingInstallments}')),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SoftButton(label: 'Erken Kapat', variant: SoftButtonVariant.danger, dense: true, onPressed: onRepay),
-        ],
-      ),
-    );
-  }
-}
-
-class _DepositCard extends StatelessWidget {
-  const _DepositCard({required this.deposit, required this.session, required this.onWithdraw});
-
-  final Deposit deposit;
-  final GameSession session;
-  final VoidCallback onWithdraw;
-
-  @override
-  Widget build(BuildContext context) {
-    final daysLeft = deposit.maturityDay - session.state.day;
-    return SoftCard(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(14)),
-                child: const Icon(Icons.savings_outlined, color: AppColors.primary, size: 21),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${session.content.bankName(deposit.bankId)} mevduatı', style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 2),
-                    Text('${formatRateBps(deposit.annualRateBps)} yıllık  ·  ${formatMoney(deposit.principalKurus, whole: true)}', style: AppText.small),
-                  ],
-                ),
-              ),
-              SoftPill(daysLeft <= 0 ? 'Bugün döner' : '$daysLeft gün'),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: _TinyStat(label: 'Tahakkuk eden faiz', value: '+${formatMoney(deposit.accruedInterestKurus, whole: true)}')),
-              const SizedBox(width: 8),
-              Expanded(child: _TinyStat(label: 'Vade günü', value: 'Gün ${deposit.maturityDay}')),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SoftButton(label: 'Erken Bozdur', variant: SoftButtonVariant.danger, dense: true, onPressed: onWithdraw),
-        ],
-      ),
-    );
-  }
-}
-
-class _TinyStat extends StatelessWidget {
-  const _TinyStat({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-      decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(14)),
-      child: Column(
-        children: [
-          FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: AppText.numberSmall.copyWith(fontSize: 14))),
-          const SizedBox(height: 3),
-          Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: AppColors.textSecondary), maxLines: 1, overflow: TextOverflow.ellipsis),
-        ],
-      ),
-    );
-  }
-}
-
 class _TxRow extends StatelessWidget {
-  const _TxRow({required this.tx});
+  const _TxRow({required this.tx, required this.dateLabel});
 
   final LedgerTx tx;
+  final String dateLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -684,7 +568,7 @@ class _TxRow extends StatelessWidget {
               children: [
                 Text(tx.description, style: AppText.body.copyWith(fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 2),
-                Text('Gün ${tx.day}  ·  ${_labelFor(tx.type)}', style: AppText.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text('$dateLabel  ·  ${_labelFor(tx.type)}', style: AppText.small, maxLines: 1, overflow: TextOverflow.ellipsis),
               ],
             ),
           ),
@@ -702,9 +586,10 @@ class _TxRow extends StatelessWidget {
   }
 
   static IconData _iconFor(String type) {
-    if (type.startsWith('sale') || type == 'cogs') return Icons.point_of_sale_rounded;
+    if (type.startsWith('pos_') || type.startsWith('sale') || type == 'cogs') return Icons.point_of_sale_rounded;
     if (type.startsWith('purchase') || type.startsWith('goods')) return Icons.local_shipping_outlined;
     if (type.startsWith('deposit')) return Icons.savings_outlined;
+    if (type.startsWith('bank_')) return Icons.swap_horiz_rounded;
     if (type.startsWith('loan') || type == 'late_fee') return Icons.account_balance_outlined;
     if (type.startsWith('salary') || type == 'severance') return Icons.badge_outlined;
     if (type == 'payment') return Icons.payments_outlined;
@@ -731,6 +616,10 @@ class _TxRow extends StatelessWidget {
       'deposit_interest': 'Faiz tahakkuku',
       'deposit_maturity': 'Mevduat dönüşü',
       'deposit_withdraw': 'Mevduat bozdurma',
+      'pos_sale': 'Kartlı satış',
+      'pos_settlement': 'POS tahsilatı',
+      'pos_fee': 'POS aylık ücreti',
+      'bank_transfer_fee': 'Transfer ücreti',
     };
     return labels[type] ?? type;
   }

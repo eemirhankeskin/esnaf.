@@ -65,7 +65,7 @@ void main() {
     // Günü ilerlet -> günlük rapor kartı
     await tester.tap(find.byKey(const Key('advance_day_button')));
     await tester.pumpAndSettle();
-    expect(find.text('Gün 1 tamamlandı'), findsOneWidget);
+    expect(find.text('1 Ocak 2026 tamamlandı'), findsOneWidget);
     await tester.tap(find.text('Tamam'));
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.day, 1);
@@ -79,9 +79,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bilanço eşitliği'), findsOneWidget);
     expect(find.text('Dengeli'), findsOneWidget);
-    await tester.tap(find.text('Gelir Tablosu'));
+    await tester.tap(find.text('Gelir'));
     await tester.pumpAndSettle();
     expect(find.text('Net kâr'), findsOneWidget);
+
+    await tester.tap(find.text('Banka'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kredi notun'), findsOneWidget);
+    expect(find.text('Bankalarım'), findsOneWidget);
+    await tester.ensureVisible(find.text('Tarım Bankası'));
+    await tester.tap(find.text('Tarım Bankası'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vadesiz Hesap Aç'), findsOneWidget);
+    await tester.tap(find.text('Vadesiz Hesap Aç'));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.banking.hasAccount('bank_tarim'), isTrue);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
 
     // Gelen kutusu
     await tester.tap(find.byKey(const Key('nav_3')));
@@ -146,6 +160,8 @@ void main() {
     await tester.tap(find.text('Kredi Al'));
     await tester.pumpAndSettle();
     expect(find.text('Krediyi Kullan'), findsOneWidget);
+    await tester.ensureVisible(find.text('Krediyi Kullan'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Krediyi Kullan'));
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.finance.loans.length, 1);

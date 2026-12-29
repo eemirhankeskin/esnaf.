@@ -50,6 +50,16 @@
 9. Günlük rapor
 10. Bütünlük kontrolü ve kayıt
 
+## Bankacılık kuralları (v1.1)
+- Banka kimlikleri `bank_tarim`, `bank_netpara`, `bank_emek`; eski `bank_guven`/`bank_anadolu`/`bank_halk` yalnızca migrasyonda eşlenir.
+- `BankingState.demandBalances` vadesiz hesap kırılımıdır; `toplam vadesiz ≤ asset.cash` ve `serbest nakit = asset.cash − toplam vadesiz` değişmezleri her commit’te doğrulanır. Vadesiz hesaplar genel defterde ayrı hesap değildir; toplam likit `asset.cash` altında izlenir.
+- `LedgerWriter` nakit azalışında önce serbest nakdi, sonra sıralı vadesiz hesapları kullanır; transfer ücreti `cashFromBankId` ile kaynak bankadan düşülür. POS tahsilatı, kredi kullanımı ve mevduat dönüşü ilgili bankanın vadesiz hesabına `BankingOps.creditDemand` ile yazılır.
+- Kredi notu 0–1900’dür; `FinanceEngine` her gün `BankMath.creditScoreTarget` hedefine doğru 1 puan yaklaşır. Zamanında taksit +4, ilk gecikme −30, erken kapatma +8 puandır. Banka ilişkisi ayrı `BankRelationship.points` ile tutulur (20 puan = 1 seviye, en fazla 5).
+- Kredi faizi = politika faizi + banka marjı + risk primi − ilişki indirimi; mevduat faizi = politika faizi + banka marjı + vade primi. Oranlar `banks.json` ve `balance.json` içinden yönetilir.
+- POS: kartlı satışta brüt gelir `income.sales`, net alacak `asset.posReceivable`, komisyon `expense.posCommission` olarak kaydedilir; tahsilat `posReceivable` → `asset.cash` + vadesiz hesap olarak `posSettlementDays` sonra gerçekleşir. POS aylık ücreti `expense.bankFees`’tir.
+- Transfer ücreti `expense.bankFees`; transferin kendisi toplam nakdi değiştirmez. `assertBalanced` ayrıca `asset.posReceivable = bekleyen net POS tahsilatları` eşitliğini doğrular.
+- Kayıt biçimi v2’dir; v1 kayıtları `SaveCodec._migrateV1ToV2` ile yüklenir. Eski kayıtların kredi notu 1.9 ile ölçeklenir, banka kimlikleri eşlenir, bankacılık alanları sıfırdan eklenir.
+
 ## Kayıt
 - Hive CE; `slot_<id>` kutularında `head`, `backup` ve `journal_<revision>`.
 - Commit sırası: journal → backup → head. `head` kontrol toplamı ve şema doğrulaması ile yüklenir; bozuksa `backup`'a dönülür.

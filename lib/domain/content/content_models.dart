@@ -59,6 +59,14 @@ class BalanceConfig {
         depositMinKurus = _i(j, 'depositMinKurus'),
         depositStepKurus = _i(j, 'depositStepKurus'),
         depositTermsDays = _ints(j['depositTermsDays']),
+        depositTermBonusesBps = (j['depositTermBonusesBps'] as Map).map(
+          (k, v) => MapEntry(int.parse(k.toString()), (v as num).round()),
+        ),
+        loanRateFloorBps = _i(j, 'loanRateFloorBps'),
+        loanRateCeilBps = _i(j, 'loanRateCeilBps'),
+        depositRateFloorBps = _i(j, 'depositRateFloorBps'),
+        depositRateCeilBps = _i(j, 'depositRateCeilBps'),
+        posCardBoostBps = _i(j, 'posCardBoostBps'),
         seasonProfiles = (j['seasonProfiles'] as Map).map(
           (k, v) => MapEntry(k as String, _ints(v)),
         );
@@ -112,6 +120,12 @@ class BalanceConfig {
   final int depositStepKurus;
   final List<int> loanTermsMonths;
   final List<int> depositTermsDays;
+  final Map<int, int> depositTermBonusesBps;
+  final int loanRateFloorBps;
+  final int loanRateCeilBps;
+  final int depositRateFloorBps;
+  final int depositRateCeilBps;
+  final int posCardBoostBps;
   final Map<String, List<int>> seasonProfiles;
 }
 
@@ -187,12 +201,14 @@ class SegmentDef {
         ),
         satisfactionWeightsBps = (j['satisfactionWeightsBps'] as Map).map(
           (k, v) => MapEntry(k as String, (v as num).round()),
-        );
+        ),
+        cardShareBps = _i(j, 'cardShareBps', 0);
 
   final String id;
   final String name;
   final String description;
   final int shareBps;
+  final int cardShareBps;
   final int priceSensitivityBps;
   final int qualitySensitivityBps;
   final int brandSensitivityBps;
@@ -221,14 +237,41 @@ class BankDef {
   BankDef.fromJson(Map<String, dynamic> j)
       : id = j['id'] as String,
         name = j['name'] as String,
+        shortName = j['shortName'] as String,
         description = j['description'] as String,
-        depositRateBps = _i(j, 'depositRateBps'),
-        loanRateBps = _i(j, 'loanRateBps');
+        primaryColorHex = j['primaryColorHex'] as String,
+        secondaryColorHex = j['secondaryColorHex'] as String,
+        logoKey = j['logoKey'] as String,
+        depositSpreadBps = _i(j, 'depositSpreadBps'),
+        loanSpreadBps = _i(j, 'loanSpreadBps'),
+        loanMinScore = _i(j, 'loanMinScore'),
+        loanLimitMultiplierBps = _i(j, 'loanLimitMultiplierBps'),
+        largeLoanThresholdKurus = _i(j, 'largeLoanThresholdKurus'),
+        largeLoanMinScore = _i(j, 'largeLoanMinScore'),
+        relationshipRateDiscountBps = _i(j, 'relationshipRateDiscountBps'),
+        posCommissionBps = _i(j, 'posCommissionBps'),
+        posMonthlyFeeKurus = _i(j, 'posMonthlyFeeKurus'),
+        posSettlementDays = _i(j, 'posSettlementDays'),
+        transferFeeKurus = _i(j, 'transferFeeKurus');
+
   final String id;
   final String name;
+  final String shortName;
   final String description;
-  final int depositRateBps;
-  final int loanRateBps;
+  final String primaryColorHex;
+  final String secondaryColorHex;
+  final String logoKey;
+  final int depositSpreadBps;
+  final int loanSpreadBps;
+  final int loanMinScore;
+  final int loanLimitMultiplierBps;
+  final int largeLoanThresholdKurus;
+  final int largeLoanMinScore;
+  final int relationshipRateDiscountBps;
+  final int posCommissionBps;
+  final int posMonthlyFeeKurus;
+  final int posSettlementDays;
+  final int transferFeeKurus;
 }
 
 class CompetitorDef {

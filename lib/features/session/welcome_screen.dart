@@ -244,7 +244,9 @@ class _SlotCard extends StatelessWidget {
                 Text(s?.name ?? 'Boş kayıt yuvası', style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 3),
                 Text(
-                  s != null ? 'Gün ${s.day + 1}  ·  ${formatMoney(s.cashKurus, whole: true)} kasa' : 'Yeni bir işletme kur',
+                  s != null
+                      ? '${s.dateLabel.isNotEmpty ? s.dateLabel : 'Gün ${s.day + 1}'}  ·  ${formatMoney(s.cashKurus, whole: true)} kasa'
+                      : 'Yeni bir işletme kur',
                   style: AppText.small,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

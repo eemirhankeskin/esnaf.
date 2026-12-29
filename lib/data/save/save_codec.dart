@@ -6,13 +6,27 @@ import '../../domain/repositories/game_repositories.dart';
 
 /// Kayıt başlıklarını kodlar, kontrol toplamını doğrular ve sürüm migrasyonlarını yönetir.
 abstract final class SaveCodec {
-  static const int currentFormatVersion = 1;
+  static const int currentFormatVersion = 2;
 
-  static Map<int, Map<String, dynamic> Function(Map<String, dynamic>)> _migrations = {};
+  static const Map<String, String> _legacyBankIds = {
+    'bank_guven': 'bank_tarim',
+    'bank_anadolu': 'bank_netpara',
+    'bank_halk': 'bank_emek',
+  };
+
+  static Map<int, Map<String, dynamic> Function(Map<String, dynamic>)> _builtInMigrations() => {
+        2: _migrateV1ToV2,
+      };
+
+  static Map<int, Map<String, dynamic> Function(Map<String, dynamic>)> _migrations = _builtInMigrations();
 
   /// Testlerde migrasyon akışını doğrulamak için kullanılabilir.
   static set testMigrations(Map<int, Map<String, dynamic> Function(Map<String, dynamic>)> value) {
     _migrations = value;
+  }
+
+  static void resetMigrations() {
+    _migrations = _builtInMigrations();
   }
 
   static String canonicalJson(Object? value) {
@@ -54,7 +68,18 @@ abstract final class SaveCodec {
     var head = Map<String, dynamic>.from(decoded);
     final version = (head['formatVersion'] as num?)?.round() ?? 0;
     if (version != currentFormatVersion) {
+      // Migrasyondan önce eski sürümün kendi kontrol toplamı doğrulanır;
+      // böylece bozuk bir eski kayıt migrasyonla geçerli hale gelmez.
+      final preStateRaw = head['state'];
+      if (preStateRaw is! Map) throw const SaveException('Kayıt durumu eksik.');
+      final preChecksum = head['checksum'];
+      if (preChecksum is! String || preChecksum != checksumOf(Map<String, dynamic>.from(preStateRaw))) {
+        throw const SaveException('Kayıt bütünlüğü doğrulanamadı (kontrol toplamı uyuşmuyor).');
+      }
       head = _migrate(head, from: version, to: currentFormatVersion);
+      final migratedRaw = head['state'];
+      if (migratedRaw is! Map) throw const SaveException('Kayıt durumu eksik.');
+      head['checksum'] = checksumOf(Map<String, dynamic>.from(migratedRaw));
     }
 
     final stateRaw = head['state'];
@@ -104,6 +129,61 @@ abstract final class SaveCodec {
       current = next;
     }
     return result;
+  }
+
+  static Map<String, dynamic> _migrateV1ToV2(Map<String, dynamic> head) {
+    final state = Map<String, dynamic>.from(head['state'] as Map);
+    state['stateVersion'] = 2;
+
+    final finance = Map<String, dynamic>.from(state['finance'] as Map);
+    final accounts = Map<String, dynamic>.from(finance['accounts'] as Map);
+    accounts['asset.posReceivable'] = 0;
+    accounts['expense.posCommission'] = 0;
+    accounts['expense.bankFees'] = 0;
+    finance['accounts'] = accounts;
+
+    final baseline = Map<String, dynamic>.from(
+      (finance['reportPnlBaseline'] as Map?) ?? const <String, dynamic>{},
+    );
+    baseline['expense.posCommission'] = 0;
+    baseline['expense.bankFees'] = 0;
+    finance['reportPnlBaseline'] = baseline;
+
+    // Eski 0–1000 kredi notu 0–1900 ölçeğine taşınır.
+    final oldScore = (finance['creditScore'] as num?)?.round() ?? 1000;
+    finance['creditScore'] = (oldScore * 1900 / 1000).round().clamp(0, 1900);
+
+    List<dynamic> remapBanks(dynamic list) {
+      if (list is! List) return [];
+      return list.map((raw) {
+        final item = Map<String, dynamic>.from(raw as Map);
+        final oldId = item['bankId'];
+        if (oldId is String && _legacyBankIds.containsKey(oldId)) {
+          item['bankId'] = _legacyBankIds[oldId];
+        }
+        return item;
+      }).toList();
+    }
+
+    finance['loans'] = remapBanks(finance['loans']);
+    finance['deposits'] = remapBanks(finance['deposits']);
+    state['finance'] = finance;
+
+    // Eski kayıtlarda bankacılık durumu yoktur: üç bankada ilişki sıfırdan başlar,
+    // mevcut likit nakit serbest nakit olarak kalır; oyuncu istediğinde hesap açar.
+    state['banking'] = {
+      'demandBalances': <String, dynamic>{},
+      'relationships': {
+        'bank_tarim': {'bankId': 'bank_tarim', 'points': 0},
+        'bank_netpara': {'bankId': 'bank_netpara', 'points': 0},
+        'bank_emek': {'bankId': 'bank_emek', 'points': 0},
+      },
+      'posBankId': null,
+      'posStartedDay': 0,
+      'posNextFeeDay': 0,
+      'pendingCardSettlements': <dynamic>[],
+    };
+    return {...head, 'state': state};
   }
 
   static int? peekRevision(String raw) {

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 
+import '../../core/game_clock.dart';
 import '../../domain/entities/finance.dart';
 import '../../domain/entities/game_state.dart';
 import '../../domain/repositories/game_repositories.dart';
@@ -44,6 +45,8 @@ class HiveGameRepository implements GameRepository {
         revision: state.revision,
         cashKurus: state.finance.balance(Accounts.cash),
         updatedAtMillis: DateTime.now().millisecondsSinceEpoch,
+        dateLabel: GameClock(startYear: state.startYear, startMonth: state.startMonth, startDay: state.startDay)
+            .upcomingShortDate(state.day),
       );
 
   Future<void> _writeSummary(int slotId, String name, GameState state) async {

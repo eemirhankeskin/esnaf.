@@ -3,10 +3,13 @@ import '../../core/money.dart';
 import '../content/content_models.dart';
 import '../entities/finance.dart';
 import '../entities/game_state.dart';
+import '../finance/bank_math.dart';
+import '../finance/banking_ops.dart';
 import '../finance/ledger.dart';
 import 'command_outcome.dart';
 
-/// Kredi ve vadeli mevduat komutları.
+/// Kredi ve vadeli mevduat komutları. Banka bazlı değerlendirme, kredi notu,
+/// müşteri ilişkisi ve banka hesapları burada yönetilir.
 abstract final class BankCommands {
   static CommandOutcome takeLoan({
     required GameState base,
@@ -27,36 +30,48 @@ abstract final class BankCommands {
     if (amountKurus % b.loanStepKurus != 0) {
       throw GameException('Kredi tutarı ${formatMoney(b.loanStepKurus, whole: true)} katı olmalı.');
     }
-    final limit = LedgerMath.availableLoanLimit(base, content);
-    if (amountKurus > limit) {
-      throw GameException('Kredi limitin yetersiz. Kullanılabilir limit: ${formatMoney(limit, whole: true)}.');
+
+    final assessment = BankMath.assessLoan(
+      state: base,
+      content: content,
+      bank: bank,
+      amountKurus: amountKurus,
+      termMonths: termMonths,
+    );
+    if (!assessment.approved) {
+      throw GameException(assessment.rejectionReason ?? 'Kredi başvurusu reddedildi.');
     }
-    final installment = LedgerMath.monthlyInstallment(amountKurus, bank.loanRateBps, termMonths);
-    if (installment <= 0) throw const GameException('Kredi planı hesaplanamadı.');
 
     final state = nextRevisionState(base);
     final ledger = LedgerWriter(state, txDay: state.currentDayNumber, maxRecentTransactions: b.maxRecentTransactions);
+    BankingOps.ensureAccount(state, bankId);
+    final relationship = BankingOps.relationship(state, bankId);
     final loan = Loan(
       id: state.allocateId('loan'),
       bankId: bankId,
       principalKurus: amountKurus,
-      annualRateBps: bank.loanRateBps,
+      annualRateBps: assessment.annualRateBps,
       termMonths: termMonths,
-      installmentKurus: installment,
+      installmentKurus: assessment.installmentKurus,
       outstandingPrincipalKurus: amountKurus,
       remainingInstallments: termMonths,
       nextDueDay: state.day + b.monthlyDays,
     );
     state.finance.loans.add(loan);
+    relationship.totalLoansTaken++;
+    BankingOps.addPoints(state, bankId, 8);
     ledger.post('loan_draw', '${bank.name} kredisi kullanıldı', (tx) {
       tx.debit(Accounts.cash, amountKurus);
       tx.credit(Accounts.loanPrincipal, amountKurus);
     }, relatedId: loan.id);
+    // Kredi tutarı doğrudan seçilen bankanın vadesiz hesabına yatırılır.
+    BankingOps.creditDemand(state, bankId, amountKurus);
     LedgerMath.assertBalanced(state);
     return CommandOutcome(
       state: state,
       journal: List.unmodifiable(ledger.journal),
-      message: '${formatMoney(amountKurus, whole: true)} kredi hesabına aktarıldı. Aylık taksit: ${formatMoney(installment, whole: true)}.',
+      message: '${bank.name} kredisi onaylandı: ${formatMoney(amountKurus, whole: true)} hesabına yatırıldı. '
+          'Aylık faiz ${formatRateBps(assessment.annualRateBps)} · taksit ${formatMoney(assessment.installmentKurus, whole: true)}.',
     );
   }
 
@@ -72,7 +87,7 @@ abstract final class BankCommands {
     final total = loan.totalOutstandingKurus;
     final ledger = LedgerWriter(state, txDay: state.currentDayNumber, maxRecentTransactions: b.maxRecentTransactions);
     if (!ledger.canAfford(total)) {
-      throw GameException('Krediyi kapatmak için yeterli nakit yok. Gereken: ${formatMoney(total, whole: true)}.');
+      throw GameException('Krediyi kapatmak için yeterli likit yok. Gereken: ${formatMoney(total, whole: true)}.');
     }
     final bankName = content.bankName(loan.bankId);
     ledger.post('loan_repay', '$bankName kredisi erken kapatıldı', (tx) {
@@ -81,7 +96,12 @@ abstract final class BankCommands {
       tx.credit(Accounts.cash, total);
     }, relatedId: loan.id);
     state.finance.loans.removeWhere((l) => l.id == loanId);
-    state.finance.creditScore = (state.finance.creditScore + 3).clamp(b.creditScoreMin, b.creditScoreMax);
+    state.finance.creditScore = (state.finance.creditScore + 8).clamp(b.creditScoreMin, b.creditScoreMax);
+    if (content.banksById.containsKey(loan.bankId)) {
+      final rel = BankingOps.relationship(state, loan.bankId);
+      rel.onTimePayments++;
+      BankingOps.addPoints(state, loan.bankId, 6);
+    }
     LedgerMath.assertBalanced(state);
     return CommandOutcome(
       state: state,
@@ -113,13 +133,15 @@ abstract final class BankCommands {
     final state = nextRevisionState(base);
     final ledger = LedgerWriter(state, txDay: state.currentDayNumber, maxRecentTransactions: b.maxRecentTransactions);
     if (!ledger.canAfford(amountKurus)) {
-      throw GameException('Yeterli nakit yok. Kullanılabilir nakit: ${formatMoney(ledger.cash, whole: true)}.');
+      throw GameException('Yeterli likit yok. Kullanılabilir nakit: ${formatMoney(ledger.cash, whole: true)}.');
     }
+    BankingOps.ensureAccount(state, bankId);
+    final rateBps = BankMath.depositRateBps(state, content, bank, termDays);
     final deposit = Deposit(
       id: state.allocateId('dep'),
       bankId: bankId,
       principalKurus: amountKurus,
-      annualRateBps: bank.depositRateBps,
+      annualRateBps: rateBps,
       openDay: state.currentDayNumber,
       maturityDay: state.day + termDays,
     );
@@ -128,12 +150,16 @@ abstract final class BankCommands {
       tx.debit(Accounts.deposits, amountKurus);
       tx.credit(Accounts.cash, amountKurus);
     }, relatedId: deposit.id);
+    final rel = BankingOps.relationship(state, bankId);
+    rel.depositOpenings++;
+    BankingOps.addPoints(state, bankId, 3);
     LedgerMath.assertBalanced(state);
-    final interest = LedgerMath.depositInterest(amountKurus, bank.depositRateBps, termDays);
+    final interest = LedgerMath.depositInterest(amountKurus, rateBps, termDays);
     return CommandOutcome(
       state: state,
       journal: List.unmodifiable(ledger.journal),
-      message: '${formatMoney(amountKurus, whole: true)} vadeli mevduata bağlandı. Tahmini faiz: ${formatMoney(interest, whole: true)}.',
+      message: '${bank.name} $termDays günlük mevduat: ${formatMoney(amountKurus, whole: true)} · '
+          'yıllık ${formatRateBps(rateBps)} · tahmini faiz ${formatMoney(interest, whole: true)}.',
     );
   }
 
@@ -156,12 +182,14 @@ abstract final class BankCommands {
         tx.credit(Accounts.interestReceivable, accrued);
       }
     }, relatedId: deposit.id);
+    // Erken bozulan mevduatın anaparası aynı bankanın vadesiz hesabına döner.
+    BankingOps.creditDemand(state, deposit.bankId, deposit.principalKurus);
     state.finance.deposits.removeWhere((d) => d.id == depositId);
     LedgerMath.assertBalanced(state);
     return CommandOutcome(
       state: state,
       journal: List.unmodifiable(ledger.journal),
-      message: 'Mevduat erken bozuldu. Anapara kasaya döndü; tahakkuk etmiş faiz kaybedildi.',
+      message: 'Mevduat erken bozuldu. ${formatMoney(deposit.principalKurus, whole: true)} anapara banka hesabına döndü; tahakkuk etmiş faiz kaybedildi.',
     );
   }
 }

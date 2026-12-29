@@ -122,7 +122,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 )
               else
                 for (final message in visible) ...[
-                  _MessageCard(message: message, onTap: () => _markRead(message), onAction: () => _openTarget(message)),
+                  _MessageCard(
+                    message: message,
+                    dateLabel: widget.session.clock.shortDateForDayNumber(message.day),
+                    onTap: () => _markRead(message),
+                    onAction: () => _openTarget(message),
+                  ),
                   const SizedBox(height: 12),
                 ],
             ],
@@ -163,9 +168,10 @@ class _FilterChip extends StatelessWidget {
 }
 
 class _MessageCard extends StatelessWidget {
-  const _MessageCard({required this.message, required this.onTap, required this.onAction});
+  const _MessageCard({required this.message, required this.dateLabel, required this.onTap, required this.onAction});
 
   final InboxMessage message;
+  final String dateLabel;
   final VoidCallback onTap;
   final VoidCallback onAction;
 
@@ -200,7 +206,7 @@ class _MessageCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Text('Gün ${message.day}', style: AppText.small.copyWith(color: AppColors.textMuted)),
+              Text(dateLabel, style: AppText.small.copyWith(color: AppColors.textMuted)),
               if (!message.read) ...[
                 const SizedBox(width: 7),
                 Container(width: 8, height: 8, decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle)),

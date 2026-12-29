@@ -38,6 +38,15 @@ class GameClock {
 
   String monthLabel(DateTime date) => '${monthNames[date.month - 1]} ${date.year}';
 
+  /// 1 tabanlı oyun gününün kısa tarihi (ör. "7 Ocak").
+  String shortDateForDayNumber(int dayNumber) => shortDate(dateForDayNumber(dayNumber));
+
+  /// 1 tabanlı oyun gününün uzun tarihi (ör. "7 Ocak 2026").
+  String longDateForDayNumber(int dayNumber) => longDate(dateForDayNumber(dayNumber));
+
+  /// Henüz işlenmemiş sıradaki günün kısa tarihi (state.day işlenmiş gün sayısıdır).
+  String upcomingShortDate(int processedDays) => shortDate(dateForUpcoming(processedDays));
+
   /// Gün numarasına (1 tabanlı) göre haftalık rapor dönemi: 1-7, 8-14...
   static int weekNumber(int dayNumber) => ((dayNumber - 1) ~/ 7) + 1;
 

@@ -111,6 +111,7 @@ abstract final class DailySimulation {
       state: state,
       content: content,
       targetDay: targetDay,
+      date: date,
       ledger: ledger,
     );
 

@@ -28,7 +28,7 @@ class CompaniesScreen extends ConsumerWidget {
     return SubPageScaffold(
       title: 'Şirketlerim',
       eyebrow: 'Tek şirket · Tek mağaza',
-      trailing: SoftPill('Gün ${s.day + 1}'),
+      trailing: SoftPill(clock.upcomingShortDate(s.day)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

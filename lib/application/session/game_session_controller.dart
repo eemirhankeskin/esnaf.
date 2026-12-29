@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/game_exception.dart';
 import '../../domain/commands/bank_commands.dart';
+import '../../domain/commands/banking_commands.dart';
 import '../../domain/commands/command_outcome.dart';
 import '../../domain/commands/inbox_commands.dart';
 import '../../domain/commands/market_commands.dart';
@@ -119,7 +120,12 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
 
   Future<CommandResult> advanceDay() => _mutate((base, content, _) {
         final out = DailySimulation.advance(base: base, content: content, newRevision: base.revision + 1);
-        return CommandOutcome(state: out.state, journal: out.journal, message: 'Gün ${out.state.day} tamamlandı.');
+        final clock = out.state.clock;
+        return CommandOutcome(
+          state: out.state,
+          journal: out.journal,
+          message: '${clock.longDate(clock.dateForDayNumber(out.state.day))} tamamlandı.',
+        );
       });
 
   Future<CommandResult> setPrice(String productId, int priceKurus) => _mutate(
@@ -177,6 +183,32 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
 
   Future<CommandResult> withdrawDeposit(String depositId) => _mutate(
         (s, c, _) => BankCommands.withdrawDeposit(base: s, content: c, depositId: depositId),
+      );
+
+  Future<CommandResult> openDemandAccount(String bankId) => _mutate(
+        (s, c, _) => BankingCommands.openDemandAccount(base: s, content: c, bankId: bankId),
+      );
+
+  Future<CommandResult> depositToDemand(String bankId, int amountKurus) => _mutate(
+        (s, c, _) => BankingCommands.depositToDemand(base: s, content: c, bankId: bankId, amountKurus: amountKurus),
+      );
+
+  Future<CommandResult> withdrawFromDemand(String bankId, int amountKurus) => _mutate(
+        (s, c, _) => BankingCommands.withdrawFromDemand(base: s, content: c, bankId: bankId, amountKurus: amountKurus),
+      );
+
+  Future<CommandResult> transferBetweenBanks(String fromBankId, String toBankId, int amountKurus) => _mutate(
+        (s, c, _) => BankingCommands.transferBetweenBanks(
+          base: s,
+          content: c,
+          fromBankId: fromBankId,
+          toBankId: toBankId,
+          amountKurus: amountKurus,
+        ),
+      );
+
+  Future<CommandResult> applyPos(String bankId) => _mutate(
+        (s, c, _) => BankingCommands.applyPos(base: s, content: c, bankId: bankId),
       );
 
   Future<CommandResult> renameStore(String storeId, String newName) => _mutate(

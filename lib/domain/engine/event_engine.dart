@@ -66,6 +66,9 @@ abstract final class EventEngine {
 
     if (targetDay % 7 == 0) {
       final week = GameClock.weekNumber(targetDay);
+      final clock = state.clock;
+      final periodStart = clock.shortDateForDayNumber((week - 1) * 7 + 1);
+      final periodEnd = clock.shortDateForDayNumber(targetDay);
       emitOnce(
         state,
         currentDay: targetDay,
@@ -75,7 +78,7 @@ abstract final class EventEngine {
         category: 'rapor',
         severity: 'info',
         title: 'Haftalık rapor hazır',
-        body: '${GameClock.weekRangeLabel(week)} döneminin özeti Raporlar ekranında.',
+        body: '$periodStart – $periodEnd döneminin özeti Raporlar ekranında.',
         target: 'reports',
       );
     }

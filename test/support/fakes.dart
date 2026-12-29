@@ -34,6 +34,7 @@ class MemoryGameRepository implements GameRepository {
         revision: s.revision,
         cashKurus: s.finance.balance(Accounts.cash),
         updatedAtMillis: 0,
+        dateLabel: s.clock.upcomingShortDate(s.day),
       ));
     }
     result.sort((a, b) => a.slotId.compareTo(b.slotId));

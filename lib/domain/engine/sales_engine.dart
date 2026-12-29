@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import '../../core/game_random.dart';
 import '../content/content_models.dart';
+import '../entities/banking.dart';
 import '../entities/finance.dart';
 import '../entities/game_state.dart';
+import '../finance/bank_math.dart';
 import '../finance/ledger.dart';
 import 'market_math.dart';
 
@@ -48,6 +50,8 @@ abstract final class SalesEngine {
     final preStock = {for (final p in products) p.id: state.products[p.id]!.stockUnits};
     final inStockCount = products.where((p) => preStock[p.id]! > 0).length;
     final variety = products.isEmpty ? 0.0 : inStockCount / products.length;
+    final posBank = state.banking.posBankId == null ? null : content.banksById[state.banking.posBankId];
+    final posActive = posBank != null;
 
     final isWeekend = date.weekday >= DateTime.saturday;
     double traffic = location.baseTraffic *
@@ -68,6 +72,7 @@ abstract final class SalesEngine {
 
     final expectedUnits = <String, double>{for (final p in products) p.id: 0};
     final segmentAllocations = <String, _SegmentAllocation>{};
+    final buyersBySegment = <String, int>{};
     var totalSegVisitors = 0;
     var totalBuyers = 0;
 
@@ -90,10 +95,15 @@ abstract final class SalesEngine {
       conversion *= 0.72 + 0.28 * coverage;
       conversion *= 0.70 + 0.30 * variety;
       conversion *= 0.90 + 0.10 * (state.company.reputation / 50.0).clamp(0.7, 1.3);
+      // POS varsa kartlı ödeme kolaylığı segmentin kart kullanım oranına göre dönüşümü artırır.
+      if (posActive) {
+        conversion *= 1 + (b.posCardBoostBps / 10000.0) * (seg.cardShareBps / 10000.0);
+      }
       conversion = conversion.clamp(0.18, 0.94).toDouble();
 
       final buyers = (segVisitors * conversion).round();
       totalBuyers += buyers;
+      buyersBySegment[seg.id] = buyers;
       final basket = seg.basketUnitsMicros / 1000000.0 * (0.92 + metric.satisfaction / 100.0 * 0.12);
       final unitsBudget = buyers * basket;
 
@@ -133,6 +143,22 @@ abstract final class SalesEngine {
       segmentAllocations[seg.id] = _SegmentAllocation(expectedUnits: segUnits, qualityWeighted: qualityWeighted);
     }
 
+    var posCardShareBps = 0;
+    if (posActive && totalBuyers > 0) {
+      var weighted = 0;
+      var denominator = 0;
+      for (final seg in content.segments) {
+        final buyers = buyersBySegment[seg.id] ?? 0;
+        weighted += seg.cardShareBps * buyers;
+        denominator += buyers;
+      }
+      if (denominator > 0) posCardShareBps = (weighted / denominator).round();
+    }
+    final posCommissionBps = posBank != null ? BankMath.posCommissionBps(state, posBank) : 0;
+    var cardGrossTotal = 0;
+    var cardCommissionTotal = 0;
+    var cardNetTotal = 0;
+
     final sales = <String, _ProductSale>{};
     for (final p in products) {
       final ps = state.products[p.id]!;
@@ -163,10 +189,28 @@ abstract final class SalesEngine {
       ps.soldTotal += sold;
       ps.lastSoldDay = targetDay;
 
-      ledger.post('sale', '${p.name} satışı ($sold adet)', (tx) {
-        tx.debit(Accounts.cash, revenue);
-        tx.credit(Accounts.sales, revenue);
-      }, relatedId: p.id);
+      var cardGross = 0;
+      if (posActive && posCardShareBps > 0) {
+        cardGross = (revenue * posCardShareBps / 10000).round().clamp(0, revenue);
+        final commission = (cardGross * posCommissionBps / 10000).round().clamp(0, cardGross);
+        cardGrossTotal += cardGross;
+        cardCommissionTotal += commission;
+        cardNetTotal += cardGross - commission;
+      }
+      final cashRevenue = revenue - cardGross;
+      if (cashRevenue > 0) {
+        ledger.post(
+          'sale',
+          cardGross > 0
+              ? '${p.name} satışı ($sold adet, nakit kısım)'
+              : '${p.name} satışı ($sold adet)',
+          (tx) {
+            tx.debit(Accounts.cash, cashRevenue);
+            tx.credit(Accounts.sales, cashRevenue);
+          },
+          relatedId: p.id,
+        );
+      }
       if (cogs > 0) {
         ledger.post('cogs', '${p.name} satış maliyeti', (tx) {
           tx.debit(Accounts.cogs, cogs);
@@ -176,6 +220,28 @@ abstract final class SalesEngine {
 
       sales[p.id] = _ProductSale(units: sold, revenueKurus: revenue, cogsKurus: cogs);
       result.unitsSold += sold;
+    }
+
+    // Kartlı satışlar: brüt satış geliri, POS komisyonu (gider) ve bankaya
+    // geçecek net tahsilat alacağı ayrı kaydedilir. Net tutar, bankanın
+    // ödeme politikasına göre ileride vadesiz hesaba aktarılır.
+    if (posBank != null && cardGrossTotal > 0) {
+      ledger.post('pos_sale', 'Kartlı satışlar (${posBank.name} POS)', (tx) {
+        tx.debit(Accounts.posReceivable, cardNetTotal);
+        tx.debit(Accounts.posCommission, cardCommissionTotal);
+        tx.credit(Accounts.sales, cardGrossTotal);
+      }, relatedId: posBank.id);
+      if (cardNetTotal > 0) {
+        state.banking.pendingCardSettlements.add(CardSettlement(
+          id: state.allocateId('pos'),
+          bankId: posBank.id,
+          grossKurus: cardGrossTotal,
+          commissionKurus: cardCommissionTotal,
+          netKurus: cardNetTotal,
+          saleDay: targetDay,
+          settlementDay: targetDay + posBank.posSettlementDays,
+        ));
+      }
     }
 
     final soldSorted = sales.entries.toList()

@@ -3,20 +3,27 @@ import 'dart:math' as math;
 import '../content/content_models.dart';
 import '../entities/finance.dart';
 import '../entities/game_state.dart';
+import '../finance/bank_math.dart';
+import '../finance/banking_ops.dart';
 import '../finance/ledger.dart';
 import 'message_sink.dart';
 
-/// Kredi taksitleri, gecikme ücretleri, mevduat faizi ve vade dönüşleri.
+/// Kredi taksitleri, gecikme ücretleri, mevduat faizi, POS tahsilatları,
+/// banka ücretleri ve kredi notunun günlük güncellemesi.
 abstract final class FinanceEngine {
   static void run({
     required GameState state,
     required GameContent content,
     required int targetDay,
+    required DateTime date,
     required LedgerWriter ledger,
   }) {
     final b = content.balance;
     _processDeposits(state, content, targetDay, ledger);
+    _processPosSettlements(state, content, targetDay, ledger);
     _processLoans(state, content, targetDay, ledger, b);
+    _processPosFee(state, content, targetDay, date, ledger, b);
+    _driftCreditScore(state, content, b);
   }
 
   static void _processDeposits(
@@ -42,6 +49,8 @@ abstract final class FinanceEngine {
           tx.credit(Accounts.deposits, d.principalKurus);
           tx.credit(Accounts.interestReceivable, d.accruedInterestKurus);
         }, relatedId: d.id);
+        // Vade dönüşü aynı bankanın vadesiz hesabına aktarılır.
+        BankingOps.creditDemand(state, d.bankId, payout);
         matured.add(d.id);
         pushMessage(
           state,
@@ -50,12 +59,31 @@ abstract final class FinanceEngine {
           category: 'finans',
           severity: 'success',
           title: 'Mevduatınız vadesi doldu',
-          body: '${content.bankName(d.bankId)} mevduatının anaparası ve faizi kasaya aktarıldı.',
+          body: '${content.bankName(d.bankId)} mevduatının anaparası ve faizi vadesiz hesabına aktarıldı.',
           target: 'finance',
         );
       }
     }
     state.finance.deposits.removeWhere((d) => matured.contains(d.id));
+  }
+
+  static void _processPosSettlements(
+    GameState state,
+    GameContent content,
+    int targetDay,
+    LedgerWriter ledger,
+  ) {
+    final settled = <String>[];
+    for (final s in state.banking.pendingCardSettlements) {
+      if (s.settlementDay > targetDay) continue;
+      ledger.post('pos_settlement', '${content.bankName(s.bankId)} POS tahsilatı hesaba geçti', (tx) {
+        tx.debit(Accounts.cash, s.netKurus);
+        tx.credit(Accounts.posReceivable, s.netKurus);
+      }, relatedId: s.bankId);
+      BankingOps.creditDemand(state, s.bankId, s.netKurus);
+      settled.add(s.id);
+    }
+    state.banking.pendingCardSettlements.removeWhere((s) => settled.contains(s.id));
   }
 
   static void _processLoans(
@@ -67,6 +95,7 @@ abstract final class FinanceEngine {
   ) {
     final closed = <String>[];
     for (final loan in state.finance.loans) {
+      final hasBank = content.banksById.containsKey(loan.bankId);
       // Vadesi geçen taksit için günlük gecikme ücreti tahakkuk eder.
       if (targetDay > loan.nextDueDay) {
         final penalty = LedgerMath.latePenalty(loan.installmentKurus, b.latePenaltyAnnualBps);
@@ -92,7 +121,12 @@ abstract final class FinanceEngine {
           loan.wasLate = true;
           loan.lateCount++;
           state.finance.creditScore =
-              (state.finance.creditScore - 8).clamp(b.creditScoreMin, b.creditScoreMax);
+              (state.finance.creditScore - 30).clamp(b.creditScoreMin, b.creditScoreMax);
+          if (hasBank) {
+            final rel = BankingOps.relationship(state, loan.bankId);
+            rel.latePayments++;
+            BankingOps.addPoints(state, loan.bankId, -8);
+          }
           pushMessage(
             state,
             maxInbox: b.maxInbox,
@@ -100,7 +134,7 @@ abstract final class FinanceEngine {
             category: 'finans',
             severity: 'warning',
             title: 'Kredi taksiti ödenemedi',
-            body: '${content.bankName(loan.bankId)} taksidi için kasada yeterli nakit yok. Gecikme ücreti işliyor.',
+            body: '${content.bankName(loan.bankId)} taksidi için yeterli likit yok. Gecikme ücreti işliyor ve kredi notun düşüyor.',
             target: 'finance',
           );
         }
@@ -120,11 +154,21 @@ abstract final class FinanceEngine {
       final wasLate = loan.wasLate;
       loan.wasLate = false;
       loan.nextDueDay = targetDay + content.balance.monthlyDays;
-      state.finance.creditScore = (state.finance.creditScore + (wasLate ? 0 : 2))
+      state.finance.creditScore = (state.finance.creditScore + (wasLate ? 0 : 4))
           .clamp(b.creditScoreMin, b.creditScoreMax);
+      if (hasBank) {
+        final rel = BankingOps.relationship(state, loan.bankId);
+        if (wasLate) {
+          BankingOps.addPoints(state, loan.bankId, 1);
+        } else {
+          rel.onTimePayments++;
+          BankingOps.addPoints(state, loan.bankId, 4);
+        }
+      }
 
       if (loan.remainingInstallments <= 0 || loan.outstandingPrincipalKurus <= 0) {
         closed.add(loan.id);
+        if (hasBank) BankingOps.addPoints(state, loan.bankId, 2);
         pushMessage(
           state,
           maxInbox: b.maxInbox,
@@ -138,5 +182,64 @@ abstract final class FinanceEngine {
       }
     }
     state.finance.loans.removeWhere((l) => closed.contains(l.id));
+  }
+
+  static void _processPosFee(
+    GameState state,
+    GameContent content,
+    int targetDay,
+    DateTime date,
+    LedgerWriter ledger,
+    BalanceConfig b,
+  ) {
+    final bankId = state.banking.posBankId;
+    if (bankId == null) return;
+    final bank = content.banksById[bankId];
+    if (bank == null) {
+      state.banking.posBankId = null;
+      state.banking.posNextFeeDay = 0;
+      return;
+    }
+    if (targetDay < state.banking.posNextFeeDay) return;
+
+    final fee = bank.posMonthlyFeeKurus;
+    if (fee > 0 && !ledger.canAfford(fee)) {
+      emitOnce(
+        state,
+        currentDay: targetDay,
+        maxInbox: b.maxInbox,
+        key: 'pos_fee_unpaid',
+        cooldownDays: 3,
+        category: 'finans',
+        severity: 'warning',
+        title: 'POS aylık ücreti ödenemedi',
+        body: '${bank.name} POS kullanım ücreti için yeterli likit yok. Ücret tahsil edilene kadar tekrar denenecek.',
+        target: 'finance',
+      );
+      return;
+    }
+    if (fee > 0) {
+      ledger.post('pos_fee', '${bank.name} POS aylık kullanım ücreti', (tx) {
+        tx.debit(Accounts.bankFees, fee);
+        tx.credit(Accounts.cash, fee);
+      }, relatedId: bankId);
+    }
+    state.banking.posNextFeeDay = _nextMonthFirstDayNumber(state, date);
+  }
+
+  static void _driftCreditScore(GameState state, GameContent content, BalanceConfig b) {
+    final target = BankMath.creditScoreTarget(state, content);
+    final current = state.finance.creditScore;
+    if (current < target) {
+      state.finance.creditScore = math.min(target, current + 1).clamp(b.creditScoreMin, b.creditScoreMax);
+    } else if (current > target) {
+      state.finance.creditScore = math.max(target, current - 1).clamp(b.creditScoreMin, b.creditScoreMax);
+    }
+  }
+
+  static int _nextMonthFirstDayNumber(GameState state, DateTime date) {
+    final nextMonthFirst = DateTime.utc(date.year, date.month + 1, 1);
+    final start = DateTime.utc(state.startYear, state.startMonth, state.startDay);
+    return nextMonthFirst.difference(start).inDays + 1;
   }
 }

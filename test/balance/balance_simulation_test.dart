@@ -70,7 +70,7 @@ PolicyResult playBalancedPolicy(
         final amount = ((cash - depositKeepKurus) ~/ b.depositStepKurus) * b.depositStepKurus;
         if (amount >= b.depositMinKurus) {
           try {
-            s = BankCommands.openDeposit(base: s, content: content, bankId: 'bank_guven', amountKurus: amount, termDays: 30).state;
+            s = BankCommands.openDeposit(base: s, content: content, bankId: 'bank_netpara', amountKurus: amount, termDays: 30).state;
             depositEvents++;
           } on GameException {
             // atla
@@ -81,7 +81,7 @@ PolicyResult playBalancedPolicy(
 
     if (d == 45 && !loanTaken) {
       try {
-        s = BankCommands.takeLoan(base: s, content: content, bankId: 'bank_guven', amountKurus: 3000000, termMonths: 12).state;
+        s = BankCommands.takeLoan(base: s, content: content, bankId: 'bank_tarim', amountKurus: 3000000, termMonths: 12).state;
         loanTaken = true;
       } on GameException {
         // limit yoksa atla

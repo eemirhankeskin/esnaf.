@@ -25,7 +25,9 @@ abstract final class ReportEngine {
     final salary = expenseDelta(Accounts.salary);
     final rent = expenseDelta(Accounts.rent);
     final utilities = expenseDelta(Accounts.utilities);
-    final other = expenseDelta(Accounts.other);
+    final other = expenseDelta(Accounts.other) +
+        expenseDelta(Accounts.posCommission) +
+        expenseDelta(Accounts.bankFees);
     final severance = expenseDelta(Accounts.severance);
     final interestExpense = expenseDelta(Accounts.interest);
     final feeExpense = expenseDelta(Accounts.fees);

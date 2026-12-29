@@ -69,7 +69,7 @@ class DashboardScreen extends StatelessWidget {
                     Row(
                       children: [
                         const Expanded(child: Text('Şirket nabzı', style: AppText.cardTitle)),
-                        SoftPill('Gün ${s.day + 1}'),
+                        SoftPill(clock.upcomingShortDate(s.day)),
                       ],
                     ),
                     const SizedBox(height: 16),
@@ -132,7 +132,7 @@ class DashboardScreen extends StatelessWidget {
               Row(
                 children: [
                   const Expanded(child: Text('Günlük özet', style: AppText.cardTitle)),
-                  SoftPill.neutral(last != null ? 'Gün ${last.day}' : 'Henüz satış yok'),
+                  SoftPill.neutral(last != null ? clock.shortDateForDayNumber(last.day) : 'Henüz satış yok'),
                 ],
               ),
               const SizedBox(height: 10),
@@ -172,7 +172,11 @@ class DashboardScreen extends StatelessWidget {
                         children: [
                           for (var i = 0; i < s.inbox.length.clamp(0, 2); i++) ...[
                             if (i > 0) const SoftRowDivider(vertical: 2),
-                            _InboxPreviewRow(message: s.inbox[i], onTap: onOpenInbox),
+                            _InboxPreviewRow(
+                              message: s.inbox[i],
+                              dateLabel: clock.shortDateForDayNumber(s.inbox[i].day),
+                              onTap: onOpenInbox,
+                            ),
                           ],
                         ],
                       ),
@@ -327,9 +331,10 @@ class _PriorityData {
 }
 
 class _InboxPreviewRow extends StatelessWidget {
-  const _InboxPreviewRow({required this.message, required this.onTap});
+  const _InboxPreviewRow({required this.message, required this.dateLabel, required this.onTap});
 
   final InboxMessage message;
+  final String dateLabel;
   final VoidCallback onTap;
 
   @override
@@ -359,7 +364,7 @@ class _InboxPreviewRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text('Gün ${message.day}', style: AppText.small.copyWith(color: AppColors.textMuted)),
+            Text(dateLabel, style: AppText.small.copyWith(color: AppColors.textMuted)),
           ],
         ),
       ),

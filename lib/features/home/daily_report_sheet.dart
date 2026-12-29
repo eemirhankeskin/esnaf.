@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../application/session/game_session.dart';
-import '../../core/game_clock.dart';
 import '../../core/money.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/entities/finance.dart';
@@ -50,7 +49,7 @@ class _DailyReportFooter extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          '${GameClock.monthNames[date.month - 1]} ayı · Gün ${report.day} otomatik kaydedildi',
+          '${session.clock.longDate(date)} · otomatik kaydedildi',
           style: AppText.small.copyWith(color: AppColors.textMuted),
           textAlign: TextAlign.center,
         ),
@@ -70,8 +69,8 @@ class _DailyReportContent extends StatelessWidget {
     final date = session.clock.dateForDayNumber(report.day);
     final profitColor = report.netProfitKurus >= 0 ? AppColors.primary : AppColors.danger;
     return SoftSheetBody(
-      title: 'Gün ${report.day} tamamlandı',
-      subtitle: '${session.clock.dayWithWeekday(date)} ${date.year}  ·  ${formatMoney(report.cashEndKurus, whole: true)} kasa',
+      title: '${session.clock.longDate(date)} tamamlandı',
+      subtitle: '${session.clock.dayWithWeekday(date)}  ·  ${formatMoney(report.cashEndKurus, whole: true)} kasa',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

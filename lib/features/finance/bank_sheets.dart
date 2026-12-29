@@ -5,19 +5,22 @@ import '../../application/session/providers.dart';
 import '../../core/money.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/content/content_models.dart';
+import '../../domain/finance/bank_math.dart';
 import '../../domain/finance/ledger.dart';
 import '../shared/soft_widgets.dart';
+import 'bank_style.dart';
 
-Future<void> showLoanSheet(BuildContext context) {
-  return showSoftSheet<void>(context: context, builder: (_) => const _LoanSheet());
+Future<void> showLoanSheet(BuildContext context, {String? bankId}) {
+  return showSoftSheet<void>(context: context, builder: (_) => _LoanSheet(bankId: bankId));
 }
 
-Future<void> showDepositSheet(BuildContext context) {
-  return showSoftSheet<void>(context: context, builder: (_) => const _DepositSheet());
+Future<void> showDepositSheet(BuildContext context, {String? bankId}) {
+  return showSoftSheet<void>(context: context, builder: (_) => _DepositSheet(bankId: bankId));
 }
 
 class _LoanSheet extends ConsumerStatefulWidget {
-  const _LoanSheet();
+  const _LoanSheet({this.bankId});
+  final String? bankId;
 
   @override
   ConsumerState<_LoanSheet> createState() => _LoanSheetState();
@@ -30,120 +33,174 @@ class _LoanSheetState extends ConsumerState<_LoanSheet> {
   bool _busy = false;
 
   @override
+  void initState() {
+    super.initState();
+    _bankId = widget.bankId ?? ref.read(gameContentProvider).valueOrNull?.banks.first.id;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final session = ref.watch(gameSessionProvider).valueOrNull;
     if (session == null) return const SizedBox.shrink();
     final content = session.content;
     final b = content.balance;
     final state = session.state;
-    final limit = LedgerMath.availableLoanLimit(state, content);
     final bank = content.banksById[_bankId] ?? content.banks.first;
     final term = _term ?? (b.loanTermsMonths.length > 1 ? b.loanTermsMonths[1] : b.loanTermsMonths.first);
+    final score = state.finance.creditScore;
+    final limit = BankMath.bankLoanLimit(state, content, bank);
+    final minScoreFailed = score < bank.loanMinScore;
 
-    if (limit < b.loanMinKurus) {
-      return SoftSheetBody(
-        title: 'Kredi Al',
-        subtitle: 'Kullanılabilir kredi limitin şu an yetersiz.',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SoftCard(
-              padding: EdgeInsets.all(16),
-              child: SoftEmptyState(
-                icon: Icons.account_balance_outlined,
-                title: 'Kredi limiti yok',
-                body: 'Özkaynak ve kârlılık arttıkça kullanılabilir limit yükselir. Gecikmiş taksitler limiti azaltır.',
-              ),
-            ),
-            const SizedBox(height: 12),
-            ValueRow(label: 'Kullanılabilir limit', value: formatMoney(limit, whole: true), bold: true),
-            SoftButton(label: 'Kapat', variant: SoftButtonVariant.secondary, onPressed: () => Navigator.of(context).pop(), expand: true),
-          ],
-        ),
-      );
-    }
-
-    final step = b.loanStepKurus;
-    final int maxAmount = ((limit ~/ step) * step).toInt();
-    final int defaultAmount = maxAmount < (b.loanMinKurus * 2) ? maxAmount : (b.loanMinKurus * 2);
-    final int amount = (_amount ?? defaultAmount).clamp(b.loanMinKurus, maxAmount).toInt();
-    final monthly = LedgerMath.monthlyInstallment(amount, bank.loanRateBps, term);
-    final total = monthly * term;
-    final divisions = ((maxAmount - b.loanMinKurus) / step).round();
-
-    return SoftSheetBody(
-      title: 'Kredi Al',
-      subtitle: 'Taksitler vadesi geldiğinde kasadan otomatik tahsil edilir.',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final children = <Widget>[
+      Row(
         children: [
-          const Text('Banka', style: AppText.label),
-          const SizedBox(height: 8),
-          for (final item in content.banks) ...[
-            _BankOption(
-              bank: item,
-              selected: item.id == bank.id,
-              rateLabel: '${formatRateBps(item.loanRateBps)} yıllık faiz',
-              trailingIcon: Icons.credit_score_outlined,
-              onTap: () => setState(() => _bankId = item.id),
-            ),
-            const SizedBox(height: 8),
-          ],
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              const Expanded(child: Text('Kredi tutarı', style: AppText.label)),
-              Text('Limit ${formatMoney(maxAmount, whole: true)}', style: AppText.small),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(formatMoney(amount, whole: true), style: AppText.numberHero),
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              activeTrackColor: AppColors.primary,
-              inactiveTrackColor: AppColors.primarySoft,
-              thumbColor: AppColors.primary,
-              overlayColor: AppColors.primary.withValues(alpha: 0.12),
-              trackHeight: 6,
-            ),
-            child: Slider(
-              value: amount.toDouble(),
-              min: b.loanMinKurus.toDouble(),
-              max: maxAmount.toDouble(),
-              divisions: divisions == 0 ? null : divisions,
-              onChanged: divisions == 0
-                  ? null
-                  : (v) => setState(() => _amount = ((v / step).round() * step).clamp(b.loanMinKurus, maxAmount).toInt()),
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text('Vade', style: AppText.label),
-          const SizedBox(height: 8),
-          SegmentedPills(
-            labels: [for (final t in b.loanTermsMonths) '$t ay'],
-            selectedIndex: b.loanTermsMonths.indexOf(term),
-            onChanged: (i) => setState(() => _term = b.loanTermsMonths[i]),
-          ),
-          const SizedBox(height: 16),
-          _PreviewBox(
-            rows: [
-              ('Aylık taksit', formatMoney(monthly, whole: true)),
-              ('Toplam geri ödeme', '≈ ${formatMoney(total, whole: true)}'),
-              ('Toplam faiz', '≈ ${formatMoney(total - amount, whole: true)}'),
-            ],
-          ),
-          const SizedBox(height: 16),
-          SoftButton(
-            label: 'Krediyi Kullan',
-            icon: Icons.account_balance_wallet_outlined,
-            busy: _busy,
-            onPressed: _busy ? null : () => _submit(bank, amount, term),
-            expand: true,
-          ),
-          const SizedBox(height: 6),
-          const Text('Son taksit yuvarlama nedeniyle birkaç kuruş farklı olabilir.', style: AppText.small, textAlign: TextAlign.center),
+          const Expanded(child: Text('Banka', style: AppText.label)),
+          Text('Kredi notun: $score · ${BankMath.creditRatingLabel(score)}', style: AppText.small),
         ],
       ),
+      const SizedBox(height: 8),
+      for (final item in content.banks) ...[
+        _BankOption(
+          bank: item,
+          selected: item.id == bank.id,
+          rateLabel: '${formatRateBps(BankMath.loanRateBps(state, content, item))} yıllık',
+          onTap: () => setState(() {
+            _bankId = item.id;
+            _amount = null;
+          }),
+        ),
+        const SizedBox(height: 8),
+      ],
+      const SizedBox(height: 8),
+    ];
+
+    if (limit < b.loanMinKurus) {
+      children.addAll([
+        SoftCard(
+          padding: const EdgeInsets.all(16),
+          child: SoftEmptyState(
+            icon: Icons.gavel_rounded,
+            title: minScoreFailed ? 'Kredi notu yetersiz' : 'Kredi limiti yok',
+            body: minScoreFailed
+                ? '${bank.name} en az ${bank.loanMinScore} kredi notu ister. Şu anki notun: $score (${BankMath.creditRatingLabel(score)}).'
+                : '${bank.name} için kullanılabilir limitin şu an yetersiz. Borçlarını azaltmak veya kârlılığını artırmak limitini yükseltir.',
+          ),
+        ),
+        const SizedBox(height: 10),
+        _PreviewBox(rows: [
+          ('Kredi notu', '$score / 1900'),
+          ('Asgari not şartı', '${bank.loanMinScore}'),
+          ('Kullanılabilir limit', formatMoney(limit, whole: true)),
+        ]),
+        const SizedBox(height: 12),
+        SoftButton(label: 'Kapat', variant: SoftButtonVariant.secondary, onPressed: () => Navigator.of(context).pop(), expand: true),
+      ]);
+    } else {
+      final step = b.loanStepKurus;
+      final int maxAmount = ((limit ~/ step) * step).toInt();
+      final int defaultAmount = maxAmount < (b.loanMinKurus * 2) ? maxAmount : (b.loanMinKurus * 2);
+      final int amount = (_amount ?? defaultAmount).clamp(b.loanMinKurus, maxAmount).toInt();
+      final assessment = BankMath.assessLoan(state: state, content: content, bank: bank, amountKurus: amount, termMonths: term);
+      final divisions = ((maxAmount - b.loanMinKurus) / step).round();
+      final color = bankColor(bank.primaryColorHex);
+      final relationship = state.banking.relationships[bank.id];
+
+      children.addAll([
+        Row(
+          children: [
+            const Expanded(child: Text('Kredi tutarı', style: AppText.label)),
+            Text('Limit ${formatMoney(maxAmount, whole: true)}', style: AppText.small),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(formatMoney(amount, whole: true), style: AppText.numberHero),
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            activeTrackColor: color,
+            inactiveTrackColor: AppColors.primarySoft,
+            thumbColor: color,
+            overlayColor: color.withValues(alpha: 0.12),
+            trackHeight: 6,
+          ),
+          child: Slider(
+            value: amount.toDouble(),
+            min: b.loanMinKurus.toDouble(),
+            max: maxAmount.toDouble(),
+            divisions: divisions == 0 ? null : divisions,
+            onChanged: divisions == 0
+                ? null
+                : (v) => setState(() => _amount = ((v / step).round() * step).clamp(b.loanMinKurus, maxAmount).toInt()),
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text('Vade', style: AppText.label),
+        const SizedBox(height: 8),
+        SegmentedPills(
+          labels: [for (final t in b.loanTermsMonths) '$t ay'],
+          selectedIndex: b.loanTermsMonths.indexOf(term),
+          onChanged: (i) => setState(() => _term = b.loanTermsMonths[i]),
+        ),
+        const SizedBox(height: 14),
+        if (!assessment.approved)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(color: AppColors.dangerSoft, borderRadius: BorderRadius.circular(18)),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.info_outline_rounded, color: AppColors.danger, size: 19),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    assessment.rejectionReason ?? 'Başvuru reddedildi.',
+                    style: AppText.small.copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SoftPill.success('Başvuru uygun görünüyor', icon: Icons.check_circle_outline_rounded, fontSize: 11),
+            ),
+          ),
+        _PreviewBox(rows: [
+          (bank.name, '${formatRateBps(assessment.annualRateBps)} yıllık faiz'),
+          ('Aylık taksit', formatMoney(assessment.installmentKurus, whole: true)),
+          ('Toplam geri ödeme', '≈ ${formatMoney(assessment.totalRepaymentKurus, whole: true)}'),
+          ('Toplam faiz', '≈ ${formatMoney(assessment.totalRepaymentKurus - amount, whole: true)}'),
+        ]),
+        const SizedBox(height: 8),
+        Text(
+          'Risk primi: +${formatRateBps(assessment.riskPremiumBps)} · İlişki indirimi: −${formatRateBps(assessment.relationshipDiscountBps)} · '
+          'İlişki seviyesi: ${BankMath.relationshipLevel(relationship)}/5',
+          style: AppText.small,
+        ),
+        const SizedBox(height: 14),
+        SoftButton(
+          label: assessment.approved ? 'Krediyi Kullan' : 'Başvuru Reddedildi',
+          icon: Icons.account_balance_wallet_outlined,
+          busy: _busy,
+          onPressed: _busy || !assessment.approved ? null : () => _submit(bank, amount, term),
+          expand: true,
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Kredi tutarı seçilen bankanın vadesiz hesabına yatırılır. Son taksit yuvarlama nedeniyle birkaç kuruş farklı olabilir.',
+          style: AppText.small,
+          textAlign: TextAlign.center,
+        ),
+      ]);
+    }
+
+    return SoftSheetBody(
+      title: 'Kredi Başvurusu',
+      subtitle: 'Banka; kredi notunu, borçluluğunu ve nakit akışını değerlendirir.',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
   }
 
@@ -162,7 +219,8 @@ class _LoanSheetState extends ConsumerState<_LoanSheet> {
 }
 
 class _DepositSheet extends ConsumerStatefulWidget {
-  const _DepositSheet();
+  const _DepositSheet({this.bankId});
+  final String? bankId;
 
   @override
   ConsumerState<_DepositSheet> createState() => _DepositSheetState();
@@ -175,6 +233,12 @@ class _DepositSheetState extends ConsumerState<_DepositSheet> {
   bool _busy = false;
 
   @override
+  void initState() {
+    super.initState();
+    _bankId = widget.bankId ?? ref.read(gameContentProvider).valueOrNull?.banks.first.id;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final session = ref.watch(gameSessionProvider).valueOrNull;
     if (session == null) return const SizedBox.shrink();
@@ -183,12 +247,12 @@ class _DepositSheetState extends ConsumerState<_DepositSheet> {
     final state = session.state;
     final cash = LedgerMath.cash(state);
     final bank = content.banksById[_bankId] ?? content.banks.first;
-    final term = _term ?? (b.depositTermsDays.length > 1 ? b.depositTermsDays[1] : b.depositTermsDays.first);
+    final term = _term ?? (b.depositTermsDays.contains(30) ? 30 : b.depositTermsDays.first);
 
     if (cash < b.depositMinKurus) {
       return SoftSheetBody(
-        title: 'Mevduat Aç',
-        subtitle: 'Vadeli mevduat için kasada yeterli nakit yok.',
+        title: 'Vadeli Mevduat Aç',
+        subtitle: 'Vadeli mevduat için yeterli likit nakit yok.',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -200,7 +264,7 @@ class _DepositSheetState extends ConsumerState<_DepositSheet> {
                 body: 'En az 5.000 ₺ ile vadeli mevduat açabilirsin. Önce satış yap veya giderlerini kontrol et.',
               ),
             ),
-            ValueRow(label: 'Kullanılabilir nakit', value: formatMoney(cash, whole: true), bold: true),
+            ValueRow(label: 'Kullanılabilir likit', value: formatMoney(cash, whole: true), bold: true),
             SoftButton(label: 'Kapat', variant: SoftButtonVariant.secondary, onPressed: () => Navigator.of(context).pop(), expand: true),
           ],
         ),
@@ -212,13 +276,15 @@ class _DepositSheetState extends ConsumerState<_DepositSheet> {
     final int half = (((cash ~/ 2) ~/ step) * step).toInt();
     final int defaultAmount = half < b.depositMinKurus ? b.depositMinKurus : half;
     final int amount = (_amount ?? defaultAmount).clamp(b.depositMinKurus, maxAmount).toInt();
-    final interest = LedgerMath.depositInterest(amount, bank.depositRateBps, term);
-    final daily = LedgerMath.depositDailyInterest(amount, bank.depositRateBps);
+    final rateBps = BankMath.depositRateBps(state, content, bank, term);
+    final interest = LedgerMath.depositInterest(amount, rateBps, term);
+    final daily = LedgerMath.depositDailyInterest(amount, rateBps);
     final divisions = ((maxAmount - b.depositMinKurus) / step).round();
+    final color = bankColor(bank.primaryColorHex);
 
     return SoftSheetBody(
-      title: 'Mevduat Aç',
-      subtitle: 'Vade sonunda anapara ve faiz otomatik olarak kasaya döner.',
+      title: 'Vadeli Mevduat Aç',
+      subtitle: 'Vade sonunda anapara ve faiz seçilen bankanın vadesiz hesabına döner.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -228,27 +294,34 @@ class _DepositSheetState extends ConsumerState<_DepositSheet> {
             _BankOption(
               bank: item,
               selected: item.id == bank.id,
-              rateLabel: '${formatRateBps(item.depositRateBps)} yıllık faiz',
-              trailingIcon: Icons.savings_outlined,
+              rateLabel: '${formatRateBps(BankMath.depositRateBps(state, content, item, term))} yıllık',
               onTap: () => setState(() => _bankId = item.id),
             ),
             const SizedBox(height: 8),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
+          const Text('Vade', style: AppText.label),
+          const SizedBox(height: 8),
+          SegmentedPills(
+            labels: [for (final t in b.depositTermsDays) '$t gün'],
+            selectedIndex: b.depositTermsDays.indexOf(term),
+            onChanged: (i) => setState(() => _term = b.depositTermsDays[i]),
+          ),
+          const SizedBox(height: 14),
           Row(
             children: [
               const Expanded(child: Text('Mevduat tutarı', style: AppText.label)),
-              Text('Nakit ${formatMoney(maxAmount, whole: true)}', style: AppText.small),
+              Text('Likit ${formatMoney(maxAmount, whole: true)}', style: AppText.small),
             ],
           ),
           const SizedBox(height: 4),
           Text(formatMoney(amount, whole: true), style: AppText.numberHero),
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
-              activeTrackColor: AppColors.primary,
+              activeTrackColor: color,
               inactiveTrackColor: AppColors.primarySoft,
-              thumbColor: AppColors.primary,
-              overlayColor: AppColors.primary.withValues(alpha: 0.12),
+              thumbColor: color,
+              overlayColor: color.withValues(alpha: 0.12),
               trackHeight: 6,
             ),
             child: Slider(
@@ -261,22 +334,13 @@ class _DepositSheetState extends ConsumerState<_DepositSheet> {
                   : (v) => setState(() => _amount = ((v / step).round() * step).clamp(b.depositMinKurus, maxAmount).toInt()),
             ),
           ),
-          const SizedBox(height: 6),
-          const Text('Vade', style: AppText.label),
-          const SizedBox(height: 8),
-          SegmentedPills(
-            labels: [for (final t in b.depositTermsDays) '$t gün'],
-            selectedIndex: b.depositTermsDays.indexOf(term),
-            onChanged: (i) => setState(() => _term = b.depositTermsDays[i]),
-          ),
-          const SizedBox(height: 16),
-          _PreviewBox(
-            rows: [
-              ('Günlük faiz tahmini', formatMoney(daily, whole: true)),
-              ('Vade sonu faiz', '+${formatMoney(interest, whole: true)}'),
-              ('Vade sonu toplam', formatMoney(amount + interest, whole: true)),
-            ],
-          ),
+          const SizedBox(height: 10),
+          _PreviewBox(rows: [
+            ('${bank.name} · $term gün', '${formatRateBps(rateBps)} yıllık faiz'),
+            ('Günlük faiz tahmini', formatMoney(daily, whole: true)),
+            ('Vade sonu faiz', '+${formatMoney(interest, whole: true)}'),
+            ('Vade sonu toplam', formatMoney(amount + interest, whole: true)),
+          ]),
           const SizedBox(height: 16),
           SoftButton(
             label: 'Mevduatı Aç',
@@ -286,7 +350,11 @@ class _DepositSheetState extends ConsumerState<_DepositSheet> {
             expand: true,
           ),
           const SizedBox(height: 6),
-          const Text('Erken bozulursa tahakkuk etmiş faiz kaybedilir.', style: AppText.small, textAlign: TextAlign.center),
+          const Text(
+            'Vadeler 7, 30, 90, 180 ve 365 gündür. Erken bozulursa tahakkuk etmiş faiz kaybedilir. İlk açılışta vadesiz hesap otomatik açılır.',
+            style: AppText.small,
+            textAlign: TextAlign.center,
+          ),
         ],
       ),
     );
@@ -311,44 +379,48 @@ class _BankOption extends StatelessWidget {
     required this.bank,
     required this.selected,
     required this.rateLabel,
-    required this.trailingIcon,
     required this.onTap,
   });
 
   final BankDef bank;
   final bool selected;
   final String rateLabel;
-  final IconData trailingIcon;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final primary = bankColor(bank.primaryColorHex);
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primarySoft : AppColors.surfaceMuted,
+          color: selected ? primary.withValues(alpha: 0.09) : AppColors.surfaceMuted,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: selected ? AppColors.primary : Colors.transparent, width: 1.4),
+          border: Border.all(color: selected ? primary : Colors.transparent, width: 1.4),
         ),
         child: Row(
           children: [
-            Icon(trailingIcon, size: 21, color: selected ? AppColors.primary : AppColors.textSecondary),
-            const SizedBox(width: 11),
+            BankLogo(bank: bank, size: 34),
+            const SizedBox(width: 9),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(bank.name, style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 1),
                   Text(bank.description, style: AppText.small, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            SoftPill(rateLabel, background: selected ? AppColors.surface : AppColors.primarySoft, fontSize: 11, padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6)),
+            const SizedBox(width: 6),
+            SoftPill(
+              rateLabel,
+              background: selected ? AppColors.surface : AppColors.primarySoft,
+              fontSize: 10.5,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            ),
           ],
         ),
       ),
@@ -364,7 +436,7 @@ class _PreviewBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(20)),
       child: Column(
         children: [

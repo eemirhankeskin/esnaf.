@@ -43,6 +43,21 @@ String formatRateBps(int bps) {
 /// 1 = %100 olacak şekilde 0..1 arası oranı yüzde metnine çevirir.
 String formatRatio(double ratio, {int digits = 0}) => formatPercent(ratio * 100, digits: digits);
 
+/// Metin alanında düzenlenebilir TL değeri: 1250 kuruş -> "12,50".
+String editableTl(int kurus) => (kurus / 100).toStringAsFixed(2).replaceAll('.', ',');
+
+/// "12,50", "12.50" veya "1.250,00" gibi girdileri kuruşa çevirir.
+int? parseTlToKurus(String raw) {
+  var normalized = raw.replaceAll('₺', '').replaceAll(' ', '').trim();
+  if (normalized.isEmpty) return null;
+  if (normalized.contains(',')) {
+    normalized = normalized.replaceAll('.', '').replaceAll(',', '.');
+  }
+  final value = double.tryParse(normalized);
+  if (value == null || value <= 0) return null;
+  return (value * 100).round();
+}
+
 int clampInt(int value, int min, int max) => value < min ? min : (value > max ? max : value);
 
 double clampDouble(double value, double min, double max) => value < min ? min : (value > max ? max : value);

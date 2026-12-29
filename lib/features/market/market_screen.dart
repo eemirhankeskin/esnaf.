@@ -313,7 +313,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
                       children: [
                         Text(formatMoney(orders[i].totalCostKurus, whole: true), style: AppText.bodyStrong),
                         const SizedBox(height: 3),
-                        SoftPill('Gün ${orders[i].arrivalDay}', padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), fontSize: 11),
+                        SoftPill(session.clock.shortDateForDayNumber(orders[i].arrivalDay), padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), fontSize: 11),
                       ],
                     ),
                   ],

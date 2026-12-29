@@ -1,7 +1,64 @@
 {
   "banks": [
-    {"id":"bank_guven","name":"Güven Bank","description":"Dengeli faiz ve hızlı başvuru","depositRateBps":3800,"loanRateBps":4800},
-    {"id":"bank_anadolu","name":"Anadolu Finans","description":"Yüksek mevduat faizi, yüksek kredi maliyeti","depositRateBps":4100,"loanRateBps":5500},
-    {"id":"bank_halk","name":"Halk Yatırım","description":"Uygun kredi, düşük mevduat getirisi","depositRateBps":3500,"loanRateBps":4400}
+    {
+      "id": "bank_tarim",
+      "name": "Tarım Bankası",
+      "shortName": "Tarım",
+      "description": "Geleneksel, güvenilir; tarım, gıda ve perakendeye güçlü finansman.",
+      "primaryColorHex": "#2E7D4F",
+      "secondaryColorHex": "#C9A227",
+      "logoKey": "tarim",
+      "depositSpreadBps": 20,
+      "loanSpreadBps": 100,
+      "loanMinScore": 850,
+      "loanLimitMultiplierBps": 11500,
+      "largeLoanThresholdKurus": 15000000,
+      "largeLoanMinScore": 1100,
+      "relationshipRateDiscountBps": 6,
+      "posCommissionBps": 220,
+      "posMonthlyFeeKurus": 0,
+      "posSettlementDays": 2,
+      "transferFeeKurus": 500
+    },
+    {
+      "id": "bank_netpara",
+      "name": "NetPara",
+      "shortName": "NetPara",
+      "description": "Modern, dijital ve hızlı; düşük POS komisyonu ve güçlü mevduat getirisi.",
+      "primaryColorHex": "#146EF5",
+      "secondaryColorHex": "#12B8C4",
+      "logoKey": "netpara",
+      "depositSpreadBps": 180,
+      "loanSpreadBps": 0,
+      "loanMinScore": 1250,
+      "loanLimitMultiplierBps": 9500,
+      "largeLoanThresholdKurus": 5000000,
+      "largeLoanMinScore": 1450,
+      "relationshipRateDiscountBps": 8,
+      "posCommissionBps": 150,
+      "posMonthlyFeeKurus": 7900,
+      "posSettlementDays": 0,
+      "transferFeeKurus": 100
+    },
+    {
+      "id": "bank_emek",
+      "name": "Emek Bankası",
+      "shortName": "Emek",
+      "description": "Klasik ve kurumsal; esnek kredi değerlendirmesi ve uzun süreli müşteri ilişkisi.",
+      "primaryColorHex": "#7A1F2B",
+      "secondaryColorHex": "#9CA3AF",
+      "logoKey": "emek",
+      "depositSpreadBps": -80,
+      "loanSpreadBps": 220,
+      "loanMinScore": 700,
+      "loanLimitMultiplierBps": 10000,
+      "largeLoanThresholdKurus": 999999999,
+      "largeLoanMinScore": 0,
+      "relationshipRateDiscountBps": 12,
+      "posCommissionBps": 200,
+      "posMonthlyFeeKurus": 4900,
+      "posSettlementDays": 1,
+      "transferFeeKurus": 700
+    }
   ]
 }

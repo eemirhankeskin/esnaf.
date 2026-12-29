@@ -10,9 +10,10 @@ iPhone 13 hedefli, dikey ve çevrimdışı çalışan bir perakende işletme sim
 - **Fiyat ve müşteri:** Manuel fiyat; ekonomik, standart ve premium segment; fiyat/kalite/itibar/stok etkisi; memnuniyet ve sadakat.
 - **Personel:** İşe alım, çıkarma, maaş düzenleme; piyasa maaşı, memnuniyet, sadakat, hizmet kapasitesi.
 - **Ekonomi:** Enflasyon, politika faizi, tüketici güveni, işsizlik, büyüme, döviz, arz-talep endeksi, mevsimsellik ve temel makro şoklar.
-- **Finans ve bankacılık:** Çift kayıtlı defter, gelir tablosu, bilanço, 3 banka, eşit taksitli kredi, gecikme ücreti, vadeli mevduat, erken kapatma/bozma, son işlemler.
+- **Finans ve bankacılık:** Çift kayıtlı defter, gelir tablosu, bilanço, **üç özgün banka (Tarım Bankası, NetPara, Emek Bankası)**: banka kartı görünümleri/amblemleri, vadesiz hesaplar, serbest nakit ↔ vadesiz hesap, bankalar arası transfer ve banka bazlı ücretler, POS başvurusu/değiştirme (komisyon, hesaba geçiş süresi, aylık ücret, gecikmeli tahsilat alacağı), 7/30/90/180/365 günlük vadeli mevduat ve erken bozma, banka politikalarına göre eşit taksitli kredi, 0–1900 kredi notu ve yedi derece, banka bazlı limit/faiz/risk primi, asgari not ve büyük kredi eşiği, müşteri ilişkisi seviyeleri (0–5) ve faiz/POS indirimleri.
+- **Tarih gösterimi:** Ekranlarda “Gün N” sayacı yerine oyun takvimindeki tarih gösterilir (ör. “1 Ocak 2026 tamamlandı”, sipariş teslim tarihi, kredi vadesi, mevduat vadesi, işlem tarihleri, kayıt özetleri).
 - **Raporlar:** Günlük rapor, haftalık ve aylık özetler; gelen kutusu; hedefler.
-- **Kayıt:** Hive CE üzerinde 3 yuva, her işlemde otomatik kayıt, yedek başlık, kontrol toplamı ve sürüm migrasyon iskeleti.
+- **Kayıt:** Hive CE üzerinde 3 yuva, her işlemde otomatik kayıt, yedek başlık, kontrol toplamı ve **v1 → v2 kayıt migrasyonu** (eski banka kimlikleri, 0–1000 kredi notu → 0–1900, yeni bankacılık alanları).
 - **Arayüz:** Referans tasarıma uygun açık pastel, yumuşak kartlar; mobil öncelikli 390×844 (iPhone 13) düzeni; Ana / Pazar / Finans / Gelen / Modül sekmeleri; sağ altta “Devam Et”.
 
 ## Ekran görüntüsü düzeni
@@ -73,9 +74,13 @@ Arayüz modern ve yumuşak kalır; kart içi görseller detaylı pixel-art olara
 
 Kurallar: şeffaf arka planlı PNG, yaklaşık 96–160 px mantıksal pixel çözünürlüğün nearest-neighbor ile büyütülmüş hali, 3/4 veya yan görünüm, net koyu kontur, hafif doku, ortak palet ve ışık, yazı/logo yok. **Dükkân adları oyuncu tarafından değiştirilebildiği için mağaza görselindeki tabelada sabit bir isim olmamalıdır; tabelası boş/yazısız market görseli gerekir.** Görsellerin kendi şeffaf alfa kanalı korunur; yalnızca taşan boş kenarlar kırpılır.
 
+## Henüz eklenmeyen yeni sistemler (sonraki aşama)
+
+Avukat ve muhasebeci sistemi, reklam ve pazarlama kampanyaları, indirim/kampanya yönetimi, ek kredi türleri (rotatif, kredi kartı, teminatlı, yatırım), kredi yapılandırma ve fiziksel banka şubesi görselleri henüz uygulanmadı. Banka kimliği şimdilik özgün amblem, renk, banka kartı görünümü ve banka detay ekranıyla temsil edilir.
+
 ## Kapsam dışı (sonraki sürümler)
 
-Çoklu sektör, fabrika/üretim, çoklu şube, şirket türleri, şirket satın alma, holding, borsa/yatırım araçları, gelişmiş rakip AI, kampanya ve pazarlama, vergi/KDV, ürün fire/raf ömrü, otomatik sipariş, bulut kayıt.
+Çoklu sektör, fabrika/üretim, çoklu şube, şirket türleri, şirket satın alma, holding, borsa/yatırım araçları, gelişmiş rakip AI, vergi/KDV, ürün fire/raf ömrü, otomatik sipariş, bulut kayıt.
 
 ## Notlar
 

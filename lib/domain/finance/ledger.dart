@@ -52,11 +52,15 @@ class LedgerWriter {
 
   bool canAfford(int amountKurus) => cash >= amountKurus;
 
+  /// Bir işlem likit nakdi azaltıyorsa önce serbest nakit, sonra sırayla
+  /// vadesiz banka hesapları kullanılır. [cashFromBankId] verilirse azalış
+  /// yalnızca o bankanın vadesiz hesabından karşılanır (ör. transfer ücreti).
   LedgerTx post(
     String type,
     String description,
     void Function(TxBuilder b) build, {
     String? relatedId,
+    String? cashFromBankId,
   }) {
     final builder = TxBuilder();
     build(builder);
@@ -69,14 +73,56 @@ class LedgerWriter {
     if (debitTotal != creditTotal) {
       throw StateError('Dengesiz muhasebe işlemi ($type): borç $debitTotal, alacak $creditTotal');
     }
+
+    final cashBefore = cash;
     final delta = netCashDelta(lines);
-    if (cash + delta < 0) {
+    final cashAfter = cashBefore + delta;
+    if (cashAfter < 0) {
       throw const GameException('Yeterli nakit yok.');
+    }
+
+    final banking = state.banking;
+    final balances = banking.demandBalances;
+    final totalDemandBefore = banking.totalDemand;
+    if (cashBefore < totalDemandBefore) {
+      throw StateError('Vadesiz hesap bakiyeleri toplam likit nakdi aşıyor.');
+    }
+
+    // Uygulanacak vadesiz hesap değişikliklerini önce doğrula.
+    final demandDeltas = <String, int>{};
+    if (delta < 0) {
+      var remaining = -delta;
+      if (cashFromBankId != null) {
+        final available = balances[cashFromBankId] ?? 0;
+        if (available < remaining) {
+          throw const GameException('Bu bankadaki vadesiz bakiye yetersiz.');
+        }
+        demandDeltas[cashFromBankId] = -remaining;
+        remaining = 0;
+      } else {
+        final freeBefore = cashBefore - totalDemandBefore;
+        remaining -= math.min(freeBefore, remaining);
+        if (remaining > 0) {
+          final ids = balances.keys.toList()..sort();
+          for (final id in ids) {
+            if (remaining <= 0) break;
+            final take = math.min(balances[id]!, remaining);
+            if (take > 0) {
+              demandDeltas[id] = (demandDeltas[id] ?? 0) - take;
+              remaining -= take;
+            }
+          }
+        }
+        if (remaining > 0) throw const GameException('Yeterli bakiye yok.');
+      }
     }
 
     final accounts = state.finance.accounts;
     for (final line in lines) {
       accounts[line.account] = (accounts[line.account] ?? 0) + line.debitKurus - line.creditKurus;
+    }
+    for (final entry in demandDeltas.entries) {
+      balances[entry.key] = (balances[entry.key] ?? 0) + entry.value;
     }
 
     final tx = LedgerTx(
@@ -129,6 +175,20 @@ abstract final class LedgerMath {
     if (balance(state, Accounts.cash) < 0) {
       throw StateError('Kasa negatif olamaz.');
     }
+    if (state.banking.totalDemand > balance(state, Accounts.cash)) {
+      throw StateError('Vadesiz hesap bakiyeleri toplam likit nakdi aşıyor.');
+    }
+    for (final entry in state.banking.demandBalances.entries) {
+      if (entry.value < 0) {
+        throw StateError('Vadesiz hesap bakiyesi negatif olamaz: ${entry.key}');
+      }
+    }
+    if (balance(state, Accounts.posReceivable) != state.banking.pendingPosNetKurus) {
+      throw StateError('POS alacağı bekleyen tahsilatlarla uyuşmuyor.');
+    }
+    if (balance(state, Accounts.posReceivable) < 0) {
+      throw StateError('POS tahsilat alacağı negatif olamaz.');
+    }
     if (netAssets(state) != totalEquity(state)) {
       throw StateError('Bilanço eşitliği bozuk: varlık-borç ${netAssets(state)}, özkaynak ${totalEquity(state)}');
     }
@@ -154,9 +214,10 @@ abstract final class LedgerMath {
     return netAssets(state) + goodwill;
   }
 
+  /// 0–1900 kredi notunu %45–%100 arası limite çevirir.
   static int creditLimitFactorBps(GameState state) {
-    final raw = 4000 + state.finance.creditScore * 6;
-    return raw.clamp(5000, 10000);
+    final score = state.finance.creditScore.clamp(0, 1900);
+    return 4500 + (score * 5500 ~/ 1900);
   }
 
   /// Toplam kalan kredi limiti (kuruş).
@@ -195,6 +256,9 @@ abstract final class LedgerMath {
   }
 
   static int cash(GameState state) => balance(state, Accounts.cash);
+
+  /// Banka vadesiz hesaplarına bağlanmamış, serbestçe kullanılabilir nakit.
+  static int freeCash(GameState state) => cash(state) - state.banking.totalDemand;
 
   static int payables(GameState state) => -[
         Accounts.wagesPayable,

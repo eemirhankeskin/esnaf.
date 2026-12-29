@@ -4,6 +4,7 @@ abstract final class Accounts {
   static const cash = 'asset.cash';
   static const inventory = 'asset.inventory';
   static const goodsInTransit = 'asset.goodsInTransit';
+  static const posReceivable = 'asset.posReceivable';
   static const deposits = 'asset.deposits';
   static const interestReceivable = 'asset.interestReceivable';
 
@@ -27,12 +28,14 @@ abstract final class Accounts {
   static const severance = 'expense.severance';
   static const interest = 'expense.interest';
   static const fees = 'expense.fees';
+  static const posCommission = 'expense.posCommission';
+  static const bankFees = 'expense.bankFees';
 
-  static const assetAccounts = [cash, inventory, goodsInTransit, deposits, interestReceivable];
+  static const assetAccounts = [cash, inventory, goodsInTransit, posReceivable, deposits, interestReceivable];
   static const liabilityAccounts = [loanPrincipal, lateFees, wagesPayable, rentPayable, utilitiesPayable, otherPayable];
   static const equityAccounts = [capital];
   static const incomeAccounts = [sales, interestIncome];
-  static const expenseAccounts = [cogs, salary, rent, utilities, other, severance, interest, fees];
+  static const expenseAccounts = [cogs, salary, rent, utilities, other, severance, interest, fees, posCommission, bankFees];
 
   static const all = [
     ...assetAccounts,
@@ -46,6 +49,7 @@ abstract final class Accounts {
     cash: 'Kasa',
     inventory: 'Stok değeri',
     goodsInTransit: 'Yoldaki mal',
+    posReceivable: 'POS tahsilat alacağı',
     deposits: 'Vadeli mevduat',
     interestReceivable: 'Faiz alacağı',
     loanPrincipal: 'Kredi anaparası',
@@ -65,6 +69,8 @@ abstract final class Accounts {
     severance: 'Kıdem tazminatı',
     interest: 'Faiz gideri',
     fees: 'Gecikme / ücret gideri',
+    posCommission: 'POS komisyon gideri',
+    bankFees: 'Banka işlem giderleri',
   };
 
   static Map<String, int> initialBalances(int startingCashKurus) => {

@@ -8,6 +8,7 @@ import 'package:is_simulasyonu/data/save/save_codec.dart';
 import 'package:is_simulasyonu/domain/commands/market_commands.dart';
 import 'package:is_simulasyonu/domain/content/content_models.dart';
 import 'package:is_simulasyonu/domain/engine/daily_simulation.dart';
+import 'package:is_simulasyonu/domain/finance/ledger.dart';
 import 'package:is_simulasyonu/domain/repositories/game_repositories.dart';
 
 import '../test_helpers.dart';
@@ -24,11 +25,11 @@ void main() {
     Hive.init(tempDir.path);
     repo = HiveGameRepository();
     await repo.open();
-    SaveCodec.testMigrations = {};
+    SaveCodec.resetMigrations();
   });
 
   tearDown(() async {
-    SaveCodec.testMigrations = {};
+    SaveCodec.resetMigrations();
     await Hive.close();
     if (await tempDir.exists()) {
       try {
@@ -137,26 +138,68 @@ void main() {
     expect(() => SaveCodec.decodeHead(box.get('head')!), throwsA(isA<SaveException>()));
   });
 
-  test('ileri sürüm kaydı açılmaz; desteklenen migrasyon uygulanır', () {
+  test('ileri sürüm kaydı açılmaz; eski v1 kaydı v2ye migrate edilir', () {
     final futureHead = jsonEncode({'formatVersion': 999, 'revision': 0, 'state': <String, dynamic>{}});
     expect(() => SaveCodec.decodeHead(futureHead), throwsA(isA<SaveException>()));
 
-    final state = newTestGame(content).toJson();
-    final oldHead = jsonEncode({
+    // Format 0 için migrasyon yoktur.
+    final current = newTestGame(content).toJson();
+    final zeroHead = jsonEncode({
       'formatVersion': 0,
       'revision': 0,
-      'checksum': SaveCodec.checksumOf(state),
-      'state': state,
+      'checksum': SaveCodec.checksumOf(current),
+      'state': current,
     });
-    // Migrasyon yoksa hata verir.
-    expect(() => SaveCodec.decodeHead(oldHead), throwsA(isA<SaveException>()));
+    expect(() => SaveCodec.decodeHead(zeroHead), throwsA(isA<SaveException>()));
 
-    SaveCodec.testMigrations = {
-      1: (head) => head,
-    };
-    final migrated = SaveCodec.decodeHead(oldHead);
-    expect(migrated.day, 0);
-    expect(migrated.revision, 0);
+    // v1 kaydı: banking alanı yok, eski banka kimlikleri, 0–1000 kredi notu.
+    final v1 = newTestGame(content).toJson();
+    v1['stateVersion'] = 1;
+    final fin = Map<String, dynamic>.from(v1['finance'] as Map);
+    fin['creditScore'] = 650;
+    final accounts = Map<String, dynamic>.from(fin['accounts'] as Map);
+    accounts.remove('asset.posReceivable');
+    accounts.remove('expense.posCommission');
+    accounts.remove('expense.bankFees');
+    fin['accounts'] = accounts;
+    final baseline = Map<String, dynamic>.from(fin['reportPnlBaseline'] as Map);
+    baseline.remove('expense.posCommission');
+    baseline.remove('expense.bankFees');
+    fin['reportPnlBaseline'] = baseline;
+    fin['loans'] = [
+      {
+        'id': 'loan_00001', 'bankId': 'bank_guven', 'principalKurus': 1000000, 'annualRateBps': 4800,
+        'termMonths': 12, 'installmentKurus': 100000, 'outstandingPrincipalKurus': 1000000,
+        'remainingInstallments': 12, 'nextDueDay': 30, 'overduePenaltyKurus': 0, 'wasLate': false, 'lateCount': 0,
+      }
+    ];
+    fin['deposits'] = [
+      {
+        'id': 'dep_00001', 'bankId': 'bank_halk', 'principalKurus': 500000, 'annualRateBps': 3500,
+        'openDay': 1, 'maturityDay': 31, 'accruedInterestKurus': 0,
+      }
+    ];
+    v1['finance'] = fin;
+    v1.remove('banking');
+    final v1Head = jsonEncode({
+      'formatVersion': 1,
+      'revision': 0,
+      'checksum': SaveCodec.checksumOf(v1),
+      'state': v1,
+    });
+
+    final migrated = SaveCodec.decodeHead(v1Head);
+    expect(migrated.toJson()['stateVersion'], 2);
+    expect(migrated.finance.creditScore, 1235, reason: '650 / 1000 → 1235 / 1900');
+    expect(migrated.finance.loans.single.bankId, 'bank_tarim');
+    expect(migrated.finance.deposits.single.bankId, 'bank_emek');
+    expect(migrated.finance.accounts.containsKey('asset.posReceivable'), isTrue);
+    expect(migrated.finance.accounts.containsKey('expense.posCommission'), isTrue);
+    expect(migrated.finance.accounts['expense.bankFees'], 0);
+    expect(migrated.banking.hasAccount('bank_tarim'), isFalse);
+    expect(migrated.banking.relationships.keys, containsAll(['bank_tarim', 'bank_netpara', 'bank_emek']));
+    expect(migrated.banking.posBankId, isNull);
+    expect(() => LedgerMath.assertBalanced(migrated), returnsNormally);
   });
 
   test('silme ve yeni oyun aynı yuvada yeniden başlatılabilir', () async {

@@ -207,7 +207,7 @@ class _HireSheetState extends ConsumerState<_HireSheet> {
               children: [
                 ValueRow(label: 'Aylık maaş', value: formatMoney(salary, whole: true), bold: true),
                 const SoftRowDivider(vertical: 0),
-                ValueRow(label: 'İşe giriş', value: 'Gün ${s.day + 1}'),
+                ValueRow(label: 'İşe giriş', value: session.clock.shortDateForDayNumber(s.day + 1)),
                 const SoftRowDivider(vertical: 0),
                 ValueRow(label: 'Ekip', value: '${s.employees.length + 1} / $maxEmployees'),
                 const SoftRowDivider(vertical: 0),
@@ -303,7 +303,7 @@ class _EmployeeSheetState extends ConsumerState<_EmployeeSheet> {
 
     return SoftSheetBody(
       title: employee.name,
-      subtitle: '${employee.role}  ·  ${employee.age} yaş  ·  İşe giriş: Gün ${employee.hiredDay}',
+      subtitle: '${employee.role}  ·  ${employee.age} yaş  ·  İşe giriş: ${session.clock.shortDateForDayNumber(employee.hiredDay)}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
