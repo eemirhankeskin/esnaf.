@@ -1,0 +1,137 @@
+import '../../core/game_clock.dart';
+import 'economy.dart';
+import 'finance.dart';
+import 'operations.dart';
+
+class GameState {
+  GameState({
+    required this.revision,
+    required this.seed,
+    required this.nextId,
+    required this.day,
+    required this.startYear,
+    required this.startMonth,
+    required this.startDay,
+    required this.company,
+    required this.store,
+    required this.economy,
+    required this.market,
+    required this.products,
+    required this.orders,
+    required this.employees,
+    required this.customers,
+    required this.finance,
+    required this.inbox,
+    required this.reports,
+    required this.lastShockDay,
+    required this.eventCooldowns,
+  });
+
+  static const int stateVersion = 1;
+  static const int contentVersion = 1;
+
+  int revision;
+  int seed;
+  int nextId;
+
+  /// Tamamlanmış oyun günü sayısı. 0 ise henüz gün işlenmedi; sıradaki gün 1'dir.
+  int day;
+  int startYear;
+  int startMonth;
+  int startDay;
+
+  Company company;
+  Store store;
+  EconomyState economy;
+  MarketState market;
+  Map<String, ProductState> products;
+  List<SupplierOrder> orders;
+  List<Employee> employees;
+  CustomerState customers;
+  FinanceState finance;
+  List<InboxMessage> inbox;
+  List<DailyReport> reports;
+  int lastShockDay;
+  Map<String, int> eventCooldowns;
+
+  int get currentDayNumber => day + 1;
+
+  GameClock get clock => GameClock(startYear: startYear, startMonth: startMonth, startDay: startDay);
+
+  DailyReport? get lastReport => reports.isEmpty ? null : reports.last;
+
+  int get totalStockUnits => products.values.fold<int>(0, (a, p) => a + p.stockUnits);
+
+  int get incomingUnits => orders.fold<int>(0, (a, o) => a + o.quantity);
+
+  int get reservedCapacityUnits => totalStockUnits + incomingUnits;
+
+  String allocateId(String prefix) {
+    final id = '${prefix}_${nextId.toString().padLeft(5, '0')}';
+    nextId++;
+    return id;
+  }
+
+  GameState deepCopy() => GameState.fromJson(toJson());
+
+  Map<String, dynamic> toJson() => {
+        'stateVersion': stateVersion,
+        'contentVersion': contentVersion,
+        'revision': revision,
+        'seed': seed,
+        'nextId': nextId,
+        'day': day,
+        'start': {'year': startYear, 'month': startMonth, 'day': startDay},
+        'company': company.toJson(),
+        'store': store.toJson(),
+        'economy': economy.toJson(),
+        'market': market.toJson(),
+        'products': products.values.map((e) => e.toJson()).toList(),
+        'orders': orders.map((e) => e.toJson()).toList(),
+        'employees': employees.map((e) => e.toJson()).toList(),
+        'customers': customers.toJson(),
+        'finance': finance.toJson(),
+        'inbox': inbox.map((e) => e.toJson()).toList(),
+        'reports': reports.map((e) => e.toJson()).toList(),
+        'lastShockDay': lastShockDay,
+        'eventCooldowns': eventCooldowns,
+      };
+
+  factory GameState.fromJson(Map<String, dynamic> j) {
+    int i(String k) => (j[k] as num).round();
+    final start = Map<String, dynamic>.from(j['start'] as Map);
+    final products = (j['products'] as List)
+        .map((e) => ProductState.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    return GameState(
+      revision: i('revision'),
+      seed: i('seed'),
+      nextId: i('nextId'),
+      day: i('day'),
+      startYear: (start['year'] as num).round(),
+      startMonth: (start['month'] as num).round(),
+      startDay: (start['day'] as num).round(),
+      company: Company.fromJson(Map<String, dynamic>.from(j['company'] as Map)),
+      store: Store.fromJson(Map<String, dynamic>.from(j['store'] as Map)),
+      economy: EconomyState.fromJson(Map<String, dynamic>.from(j['economy'] as Map)),
+      market: MarketState.fromJson(Map<String, dynamic>.from(j['market'] as Map)),
+      products: {for (final p in products) p.productId: p},
+      orders: (j['orders'] as List)
+          .map((e) => SupplierOrder.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      employees: (j['employees'] as List)
+          .map((e) => Employee.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      customers: CustomerState.fromJson(Map<String, dynamic>.from(j['customers'] as Map)),
+      finance: FinanceState.fromJson(Map<String, dynamic>.from(j['finance'] as Map)),
+      inbox: (j['inbox'] as List)
+          .map((e) => InboxMessage.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      reports: (j['reports'] as List)
+          .map((e) => DailyReport.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      lastShockDay: i('lastShockDay'),
+      eventCooldowns: (j['eventCooldowns'] as Map).map((k, v) => MapEntry(k as String, (v as num).round())),
+    );
+  }
+}

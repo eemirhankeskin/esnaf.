@@ -1,0 +1,8 @@
+{
+  "shocks": [
+    {"kind":"inflation","title":"Enflasyon şoku","body":"Girdi maliyetleri hızla artıyor. Satış fiyatlarınızı gözden geçirin."},
+    {"kind":"demand","title":"Talep daralması","body":"Tüketici güveni düştü; müşteri trafiği bir süre zayıf kalabilir."},
+    {"kind":"fx","title":"Kur sarsıntısı","body":"Döviz kuru yükseldi. Tedarik maliyetleri ve yeni sipariş fiyatları artıyor."},
+    {"kind":"supply","title":"Tedarik sıkıntısı","body":"Tedarikçi fiyatları ani bir artış gösterdi. Stok planınızı gözden geçirin."}
+  ]
+}

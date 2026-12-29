@@ -1,0 +1,43 @@
+﻿{
+  "segments": [
+    {
+      "id": "seg_ekonomik",
+      "name": "Ekonomik Müşteri",
+      "description": "Fiyata duyarlı, indirim ve uygun fiyat arar.",
+      "shareBps": 4200,
+      "priceSensitivityBps": 28000,
+      "qualitySensitivityBps": 4000,
+      "brandSensitivityBps": 3000,
+      "loyaltyWeightBps": 6000,
+      "basketUnitsMicros": 2200000,
+      "baseConversionBps": 6300,
+      "categoryWeightsBps": {"cat_gida": 2600, "cat_icecek": 2300, "cat_temizlik": 1700, "cat_atistirmalik": 2000, "cat_temel": 1400}, "satisfactionWeightsBps": {"price": 3200, "quality": 1200, "availability": 2400, "service": 1700, "variety": 1500}
+    },
+    {
+      "id": "seg_standart",
+      "name": "Standart Müşteri",
+      "description": "Fiyat ve kaliteyi birlikte değerlendirir.",
+      "shareBps": 3800,
+      "priceSensitivityBps": 15000,
+      "qualitySensitivityBps": 11000,
+      "brandSensitivityBps": 8000,
+      "loyaltyWeightBps": 4500,
+      "basketUnitsMicros": 2500000,
+      "baseConversionBps": 6400,
+      "categoryWeightsBps": {"cat_gida": 2400, "cat_icecek": 2000, "cat_temizlik": 1800, "cat_atistirmalik": 1800, "cat_temel": 2000}, "satisfactionWeightsBps": {"price": 2200, "quality": 2100, "availability": 2100, "service": 1900, "variety": 1700}
+    },
+    {
+      "id": "seg_premium",
+      "name": "Premium Müşteri",
+      "description": "Kalite ve marka itibarına öncelik verir.",
+      "shareBps": 2000,
+      "priceSensitivityBps": 6500,
+      "qualitySensitivityBps": 22000,
+      "brandSensitivityBps": 16000,
+      "loyaltyWeightBps": 3500,
+      "basketUnitsMicros": 2900000,
+      "baseConversionBps": 6600,
+      "categoryWeightsBps": {"cat_gida": 2800, "cat_icecek": 1800, "cat_temizlik": 2000, "cat_atistirmalik": 1800, "cat_temel": 1600}, "satisfactionWeightsBps": {"price": 1200, "quality": 3000, "availability": 1700, "service": 2000, "variety": 2100}
+    }
+  ]
+}

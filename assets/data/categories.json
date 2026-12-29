@@ -1,0 +1,9 @@
+{
+  "categories": [
+    {"id": "cat_gida", "name": "Gıda"},
+    {"id": "cat_icecek", "name": "İçecek"},
+    {"id": "cat_temizlik", "name": "Temizlik"},
+    {"id": "cat_atistirmalik", "name": "Atıştırmalık"},
+    {"id": "cat_temel", "name": "Temel İhtiyaç"}
+  ]
+}

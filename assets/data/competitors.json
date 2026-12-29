@@ -1,0 +1,7 @@
+{
+  "competitors": [
+    {"id":"comp_birlik","name":"Birlik Market","qualityIndex":55,"priceIndexMicros":980000},
+    {"id":"comp_yildiz","name":"Yıldız Gıda","qualityIndex":62,"priceIndexMicros":1030000},
+    {"id":"comp_kose","name":"Köşe Bakkal","qualityIndex":45,"priceIndexMicros":940000}
+  ]
+}

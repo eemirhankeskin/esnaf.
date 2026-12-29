@@ -1,0 +1,187 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce_flutter/hive_ce_flutter.dart';
+import 'package:is_simulasyonu/data/save/hive_game_repository.dart';
+import 'package:is_simulasyonu/data/save/save_codec.dart';
+import 'package:is_simulasyonu/domain/commands/market_commands.dart';
+import 'package:is_simulasyonu/domain/content/content_models.dart';
+import 'package:is_simulasyonu/domain/engine/daily_simulation.dart';
+import 'package:is_simulasyonu/domain/repositories/game_repositories.dart';
+
+import '../test_helpers.dart';
+
+void main() {
+  late GameContent content;
+  late Directory tempDir;
+  late HiveGameRepository repo;
+
+  setUpAll(() => content = loadTestContent());
+
+  setUp(() async {
+    tempDir = await Directory.systemTemp.createTemp('is_sim_repo_test_');
+    Hive.init(tempDir.path);
+    repo = HiveGameRepository();
+    await repo.open();
+    SaveCodec.testMigrations = {};
+  });
+
+  tearDown(() async {
+    SaveCodec.testMigrations = {};
+    await Hive.close();
+    if (await tempDir.exists()) {
+      try {
+        await tempDir.delete(recursive: true);
+      } catch (_) {
+        // Windows'ta dosya kilidi gecikmeli kapanabilir; geçici klasör temizliği kritik değildir.
+      }
+    }
+  });
+
+  test('yeni yama oluşturma, listeleme, yükleme ve commit', () async {
+    final start = newTestGame(content);
+    final created = await repo.createSlot(slotId: 1, name: 'İlk Kayıt', initialState: start);
+    expect(created.state.day, 0);
+    expect(created.name, 'İlk Kayıt');
+    expect(created.recoveredFromBackup, isFalse);
+
+    final slots = await repo.listSlots();
+    expect(slots.length, 1);
+    expect(slots.single.slotId, 1);
+    expect(slots.single.name, 'İlk Kayıt');
+    expect(slots.single.day, 0);
+    expect(slots.single.cashKurus, 15000000);
+    expect(await repo.lastSlotId(), 1);
+
+    // Aynı yuva tekrar oluşturulamaz.
+    expect(
+      () => repo.createSlot(slotId: 1, name: 'Kopya', initialState: start),
+      throwsA(isA<SaveException>()),
+    );
+
+    final ordered = MarketCommands.quickOrder(base: start, content: content);
+    final advanced = DailySimulation.advance(base: ordered.state, content: content, newRevision: ordered.state.revision + 1);
+    await repo.commitSlot(slotId: 1, name: 'İlk Kayıt', state: advanced.state, journal: advanced.journal);
+
+    final loaded = await repo.loadSlot(1);
+    expect(loaded.recoveredFromBackup, isFalse);
+    expect(loaded.state.revision, 2);
+    expect(loaded.state.day, 1);
+    expect(loaded.state.toJson(), advanced.state.toJson());
+    final slotsAfter = await repo.listSlots();
+    expect(slotsAfter.single.day, 1);
+    expect(slotsAfter.single.revision, 2);
+    expect(slotsAfter.single.cashKurus, advanced.state.finance.balance('asset.cash'));
+
+    // Journal kaydı yazılmış olmalı.
+    final box = Hive.box<String>('slot_1');
+    expect(box.get('journal_2'), isNotNull);
+  });
+
+  test('aynı revizyon iki kez commit edilmez (idempotent)', () async {
+    final start = newTestGame(content);
+    await repo.createSlot(slotId: 2, name: 'Tekrar Testi', initialState: start);
+    final ordered = MarketCommands.quickOrder(base: start, content: content);
+    await repo.commitSlot(slotId: 2, name: 'Tekrar Testi', state: ordered.state, journal: ordered.journal);
+    final headAfterFirst = Hive.box<String>('slot_2').get('head');
+
+    await repo.commitSlot(slotId: 2, name: 'Tekrar Testi', state: ordered.state, journal: ordered.journal);
+    expect(Hive.box<String>('slot_2').get('head'), headAfterFirst);
+
+    final loaded = await repo.loadSlot(2);
+    expect(loaded.state.revision, 1);
+    expect(loaded.state.orders.length, ordered.state.orders.length);
+  });
+
+  test('bozuk head yedekten kurtarılır ve onarılır', () async {
+    final start = newTestGame(content);
+    await repo.createSlot(slotId: 1, name: 'Kurtarma', initialState: start);
+
+    // Revizyon 1
+    final first = MarketCommands.quickOrder(base: start, content: content);
+    await repo.commitSlot(slotId: 1, name: 'Kurtarma', state: first.state, journal: first.journal);
+    // Revizyon 2 (backup artık revizyon 1'dir)
+    final second = DailySimulation.advance(base: first.state, content: content, newRevision: first.state.revision + 1);
+    await repo.commitSlot(slotId: 1, name: 'Kurtarma', state: second.state, journal: second.journal);
+
+    final box = Hive.box<String>('slot_1');
+    final goodHead = box.get('head')!;
+    box.put('head', 'bozuk-json');
+
+    final recovered = await repo.loadSlot(1);
+    expect(recovered.recoveredFromBackup, isTrue);
+    expect(recovered.state.revision, 1);
+    expect(recovered.state.day, 0);
+    expect(recovered.state.orders.length, first.state.orders.length);
+    expect(box.get('head'), isNot('bozuk-json'));
+
+    // Head onarıldığı için ikinci yükleme normal olmalı.
+    final again = await repo.loadSlot(1);
+    expect(again.recoveredFromBackup, isFalse);
+    expect(again.state.revision, 1);
+    expect(box.get('head'), isNot(goodHead)); // onarılan head, eski bozuk revizyon 2 değil
+  });
+
+  test('başlık kurcalanırsa kontrol toplamı reddedilir', () async {
+    final start = newTestGame(content);
+    await repo.createSlot(slotId: 3, name: 'Bütünlük', initialState: start);
+    final box = Hive.box<String>('slot_3');
+    final raw = jsonDecode(box.get('head')!) as Map<String, dynamic>;
+    final state = Map<String, dynamic>.from(raw['state'] as Map);
+    (state['finance'] as Map)['creditScore'] = 1000;
+    raw['state'] = state;
+    await box.put('head', jsonEncode(raw));
+
+    await expectLater(repo.loadSlot(3), throwsA(isA<SaveException>()));
+    expect(() => SaveCodec.decodeHead(box.get('head')!), throwsA(isA<SaveException>()));
+  });
+
+  test('ileri sürüm kaydı açılmaz; desteklenen migrasyon uygulanır', () {
+    final futureHead = jsonEncode({'formatVersion': 999, 'revision': 0, 'state': <String, dynamic>{}});
+    expect(() => SaveCodec.decodeHead(futureHead), throwsA(isA<SaveException>()));
+
+    final state = newTestGame(content).toJson();
+    final oldHead = jsonEncode({
+      'formatVersion': 0,
+      'revision': 0,
+      'checksum': SaveCodec.checksumOf(state),
+      'state': state,
+    });
+    // Migrasyon yoksa hata verir.
+    expect(() => SaveCodec.decodeHead(oldHead), throwsA(isA<SaveException>()));
+
+    SaveCodec.testMigrations = {
+      1: (head) => head,
+    };
+    final migrated = SaveCodec.decodeHead(oldHead);
+    expect(migrated.day, 0);
+    expect(migrated.revision, 0);
+  });
+
+  test('silme ve yeni oyun aynı yuvada yeniden başlatılabilir', () async {
+    final start = newTestGame(content);
+    await repo.createSlot(slotId: 1, name: 'Silinecek', initialState: start);
+    await repo.deleteSlot(1);
+    expect(await repo.listSlots(), isEmpty);
+    expect(await repo.lastSlotId(), isNull);
+    expect(() => repo.loadSlot(1), throwsA(isA<SaveException>()));
+
+    final fresh = newTestGame(content, seed: 5);
+    await repo.createSlot(slotId: 1, name: 'Yeni', initialState: fresh);
+    final loaded = await repo.loadSlot(1);
+    expect(loaded.name, 'Yeni');
+    expect(loaded.state.seed, 5);
+  });
+
+  test('yuvadaki özet bozuksa head üzerinden yeniden kurulur', () async {
+    final start = newTestGame(content);
+    await repo.createSlot(slotId: 2, name: 'Özet Onarımı', initialState: start);
+    await Hive.box<dynamic>('save_index').put('slot_2', 'bozuk');
+    final slots = await repo.listSlots();
+    expect(slots.length, 1);
+    expect(slots.single.slotId, 2);
+    expect(slots.single.name, 'Kayıt 2');
+    expect(slots.single.revision, 0);
+  });
+}

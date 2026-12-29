@@ -1,0 +1,79 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:is_simulasyonu/domain/commands/bank_commands.dart';
+import 'package:is_simulasyonu/domain/commands/market_commands.dart';
+import 'package:is_simulasyonu/domain/content/content_models.dart';
+import 'package:is_simulasyonu/domain/engine/daily_simulation.dart';
+import 'package:is_simulasyonu/domain/engine/new_game_factory.dart';
+import 'package:is_simulasyonu/domain/entities/game_state.dart';
+
+/// Testlerde gerçek JSON içerik dosyalarını doğrudan diskten okur.
+GameContent loadTestContent() {
+  Map<String, dynamic> read(String name) {
+    final raw = File('assets/data/$name.json').readAsStringSync();
+    return Map<String, dynamic>.from(jsonDecode(raw) as Map);
+  }
+
+  return GameContent.fromMaps(
+    balance: read('balance'),
+    categories: read('categories'),
+    products: read('products'),
+    suppliers: read('suppliers'),
+    offerGroups: read('supplier_offers'),
+    segments: read('segments'),
+    locations: read('locations'),
+    competitors: read('competitors'),
+    banks: read('banks'),
+    events: read('events'),
+    names: read('names'),
+    newGame: read('new_game'),
+  );
+}
+
+GameState newTestGame(GameContent content, {int seed = 42}) =>
+    NewGameFactory.create(content: content, seed: seed);
+
+/// Hazır stokla başlayan test oyunu (hızlı sipariş komutuyla).
+GameState stockedTestGame(GameContent content, {int seed = 42}) {
+  final start = newTestGame(content, seed: seed);
+  return MarketCommands.quickOrder(base: start, content: content).state;
+}
+
+SimulationOutcome runDays(GameContent content, GameState start, int days) {
+  var state = start;
+  for (var i = 0; i < days; i++) {
+    final out = DailySimulation.advance(base: state, content: content, newRevision: state.revision + 1);
+    state = out.state;
+  }
+  return SimulationOutcome(state: state, journal: const []);
+}
+
+/// Testlerde stok tükenmesini önlemek için kapasiteyi ve stoğu büyütür.
+GameState deepStockGame(GameContent content, GameState start, {int unitsPerProduct = 200}) {
+  final state = start.deepCopy();
+  state.store.capacityUnits = 100000;
+  state.orders.clear();
+  for (final p in content.products) {
+    final ps = state.products[p.id]!;
+    final offer = content.offersByProduct[p.id]!.first;
+    final unitCost = (offer.baseUnitPriceKurus * state.economy.supplierCostIndexMicros / 1000000).round();
+    ps.stockUnits = unitsPerProduct;
+    ps.totalCostKurus = unitCost * unitsPerProduct;
+  }
+  return state;
+}
+
+/// Belirli bir komutun başarılı olduğu durumu döndürür.
+GameState takeLoanForTest(GameContent content, GameState state, {int amount = 3000000}) {
+  final out = BankCommands.takeLoan(
+    base: state,
+    content: content,
+    bankId: 'bank_guven',
+    amountKurus: amount,
+    termMonths: 12,
+  );
+  return out.state;
+}
+
+String pretty(GameState s) => const JsonEncoder.withIndent('  ').convert(s.toJson());

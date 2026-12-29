@@ -1,0 +1,60 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+
+import '../../domain/content/content_models.dart';
+import '../../domain/repositories/game_repositories.dart';
+
+/// İçerik JSON dosyalarını paket varlıklarından yükler ve tek seferlik önbelleğe alır.
+class JsonContentRepository implements ContentRepository {
+  JsonContentRepository({AssetBundle? bundle}) : _bundle = bundle ?? rootBundle;
+
+  final AssetBundle _bundle;
+  GameContent? _cached;
+
+  static const _files = [
+    'balance',
+    'categories',
+    'products',
+    'suppliers',
+    'supplier_offers',
+    'segments',
+    'locations',
+    'competitors',
+    'banks',
+    'events',
+    'names',
+    'new_game',
+  ];
+
+  @override
+  Future<GameContent> load() async {
+    final cached = _cached;
+    if (cached != null) return cached;
+
+    final maps = <String, Map<String, dynamic>>{};
+    for (final file in _files) {
+      final raw = await _bundle.loadString('assets/data/$file.json');
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) throw FormatException('İçerik dosyası nesne değil: $file.json');
+      maps[file] = Map<String, dynamic>.from(decoded);
+    }
+
+    final content = GameContent.fromMaps(
+      balance: maps['balance']!,
+      categories: maps['categories']!,
+      products: maps['products']!,
+      suppliers: maps['suppliers']!,
+      offerGroups: maps['supplier_offers']!,
+      segments: maps['segments']!,
+      locations: maps['locations']!,
+      competitors: maps['competitors']!,
+      banks: maps['banks']!,
+      events: maps['events']!,
+      names: maps['names']!,
+      newGame: maps['new_game']!,
+    );
+    _cached = content;
+    return content;
+  }
+}

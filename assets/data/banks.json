@@ -1,0 +1,7 @@
+{
+  "banks": [
+    {"id":"bank_guven","name":"Güven Bank","description":"Dengeli faiz ve hızlı başvuru","depositRateBps":3800,"loanRateBps":4800},
+    {"id":"bank_anadolu","name":"Anadolu Finans","description":"Yüksek mevduat faizi, yüksek kredi maliyeti","depositRateBps":4100,"loanRateBps":5500},
+    {"id":"bank_halk","name":"Halk Yatırım","description":"Uygun kredi, düşük mevduat getirisi","depositRateBps":3500,"loanRateBps":4400}
+  ]
+}

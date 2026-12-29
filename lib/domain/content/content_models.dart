@@ -1,0 +1,499 @@
+int _i(Map<String, dynamic> m, String key, [int? fallback]) {
+  final v = m[key];
+  if (v is int) return v;
+  if (v is num) return v.round();
+  if (fallback != null) return fallback;
+  throw FormatException('Eksik veya hatalı tam sayı alanı: $key');
+}
+
+List<int> _ints(dynamic value) => (value as List).map((e) => (e as num).round()).toList();
+
+class BalanceConfig {
+  BalanceConfig.fromJson(Map<String, dynamic> j)
+      : initialReputation = _i(j, 'initialReputation'),
+        maxEmployees = _i(j, 'maxEmployees'),
+        maxInbox = _i(j, 'maxInbox'),
+        maxRecentTransactions = _i(j, 'maxRecentTransactions'),
+        maxReports = _i(j, 'maxReports'),
+        employeeBaseSalaryKurus = _i(j, 'employeeBaseSalaryKurus'),
+        severanceMonths = _i(j, 'severanceMonths'),
+        monthlyRentKurus = _i(j, 'monthlyRentKurus'),
+        baseDailyUtilitiesKurus = _i(j, 'baseDailyUtilitiesKurus'),
+        baseDailyOtherKurus = _i(j, 'baseDailyOtherKurus'),
+        payDay = _i(j, 'payDay'),
+        monthlyDays = _i(j, 'monthlyDays'),
+        baseTrafficUnits = _i(j, 'baseTrafficUnits'),
+        staffCapacityVisitors = _i(j, 'staffCapacityVisitors'),
+        weekendTrafficBps = _i(j, 'weekendTrafficBps'),
+        weekdayTrafficBps = _i(j, 'weekdayTrafficBps'),
+        initialSegmentSatisfaction = _i(j, 'initialSegmentSatisfaction'),
+        initialSegmentLoyalty = _i(j, 'initialSegmentLoyalty'),
+        initialCpiIndexMicros = _i(j, 'initialCpiIndexMicros'),
+        initialMonthlyInflationBps = _i(j, 'initialMonthlyInflationBps'),
+        inflationTargetBps = _i(j, 'inflationTargetBps'),
+        initialPolicyRateBps = _i(j, 'initialPolicyRateBps'),
+        initialConfidence = _i(j, 'initialConfidence'),
+        initialUnemploymentBps = _i(j, 'initialUnemploymentBps'),
+        initialGdpGrowthBps = _i(j, 'initialGdpGrowthBps'),
+        initialFxMicros = _i(j, 'initialFxMicros'),
+        initialSupplierCostIndexMicros = _i(j, 'initialSupplierCostIndexMicros'),
+        initialWageIndexMicros = _i(j, 'initialWageIndexMicros'),
+        initialDemandIndexMicros = _i(j, 'initialDemandIndexMicros'),
+        initialCompetitorPriceIndexMicros = _i(j, 'initialCompetitorPriceIndexMicros'),
+        shockMinDay = _i(j, 'shockMinDay'),
+        shockDailyChanceBps = _i(j, 'shockDailyChanceBps'),
+        shockCooldownDays = _i(j, 'shockCooldownDays'),
+        priceMinKurus = _i(j, 'priceMinKurus'),
+        priceMaxKurus = _i(j, 'priceMaxKurus'),
+        maxOrderQty = _i(j, 'maxOrderQty'),
+        companyValueProfitMultipleBps = _i(j, 'companyValueProfitMultipleBps'),
+        loanLimitNetAssetBps = _i(j, 'loanLimitNetAssetBps'),
+        loanLimitProfitMultipleBps = _i(j, 'loanLimitProfitMultipleBps'),
+        creditScoreStart = _i(j, 'creditScoreStart'),
+        creditScoreMin = _i(j, 'creditScoreMin'),
+        creditScoreMax = _i(j, 'creditScoreMax'),
+        loanMinKurus = _i(j, 'loanMinKurus'),
+        loanStepKurus = _i(j, 'loanStepKurus'),
+        loanTermsMonths = _ints(j['loanTermsMonths']),
+        latePenaltyAnnualBps = _i(j, 'latePenaltyAnnualBps'),
+        depositMinKurus = _i(j, 'depositMinKurus'),
+        depositStepKurus = _i(j, 'depositStepKurus'),
+        depositTermsDays = _ints(j['depositTermsDays']),
+        seasonProfiles = (j['seasonProfiles'] as Map).map(
+          (k, v) => MapEntry(k as String, _ints(v)),
+        );
+
+  final int initialReputation;
+  final int maxEmployees;
+  final int maxInbox;
+  final int maxRecentTransactions;
+  final int maxReports;
+  final int employeeBaseSalaryKurus;
+  final int severanceMonths;
+  final int monthlyRentKurus;
+  final int baseDailyUtilitiesKurus;
+  final int baseDailyOtherKurus;
+  final int payDay;
+  final int monthlyDays;
+  final int baseTrafficUnits;
+  final int staffCapacityVisitors;
+  final int weekendTrafficBps;
+  final int weekdayTrafficBps;
+  final int initialSegmentSatisfaction;
+  final int initialSegmentLoyalty;
+  final int initialCpiIndexMicros;
+  final int initialMonthlyInflationBps;
+  final int inflationTargetBps;
+  final int initialPolicyRateBps;
+  final int initialConfidence;
+  final int initialUnemploymentBps;
+  final int initialGdpGrowthBps;
+  final int initialFxMicros;
+  final int initialSupplierCostIndexMicros;
+  final int initialWageIndexMicros;
+  final int initialDemandIndexMicros;
+  final int initialCompetitorPriceIndexMicros;
+  final int shockMinDay;
+  final int shockDailyChanceBps;
+  final int shockCooldownDays;
+  final int priceMinKurus;
+  final int priceMaxKurus;
+  final int maxOrderQty;
+  final int companyValueProfitMultipleBps;
+  final int loanLimitNetAssetBps;
+  final int loanLimitProfitMultipleBps;
+  final int creditScoreStart;
+  final int creditScoreMin;
+  final int creditScoreMax;
+  final int loanMinKurus;
+  final int loanStepKurus;
+  final int latePenaltyAnnualBps;
+  final int depositMinKurus;
+  final int depositStepKurus;
+  final List<int> loanTermsMonths;
+  final List<int> depositTermsDays;
+  final Map<String, List<int>> seasonProfiles;
+}
+
+class CategoryDef {
+  const CategoryDef({required this.id, required this.name});
+  final String id;
+  final String name;
+}
+
+class ProductDef {
+  ProductDef.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        categoryId = j['categoryId'] as String,
+        quality = _i(j, 'quality'),
+        baseWholesaleKurus = _i(j, 'baseWholesaleKurus'),
+        baseRetailKurus = _i(j, 'baseRetailKurus'),
+        appealBps = _i(j, 'appealBps'),
+        defaultMinStock = _i(j, 'defaultMinStock'),
+        seasonProfile = j['seasonProfile'] as String;
+
+  final String id;
+  final String name;
+  final String categoryId;
+  final int quality;
+  final int baseWholesaleKurus;
+  final int baseRetailKurus;
+  final int appealBps;
+  final int defaultMinStock;
+  final String seasonProfile;
+}
+
+class SupplierDef {
+  const SupplierDef({required this.id, required this.name, required this.description});
+  final String id;
+  final String name;
+  final String description;
+}
+
+class SupplierOfferDef {
+  const SupplierOfferDef({
+    required this.id,
+    required this.supplierId,
+    required this.supplierName,
+    required this.productId,
+    required this.baseUnitPriceKurus,
+    required this.leadTimeDays,
+    required this.minOrderQty,
+  });
+  final String id;
+  final String supplierId;
+  final String supplierName;
+  final String productId;
+  final int baseUnitPriceKurus;
+  final int leadTimeDays;
+  final int minOrderQty;
+}
+
+class SegmentDef {
+  SegmentDef.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        description = j['description'] as String,
+        shareBps = _i(j, 'shareBps'),
+        priceSensitivityBps = _i(j, 'priceSensitivityBps'),
+        qualitySensitivityBps = _i(j, 'qualitySensitivityBps'),
+        brandSensitivityBps = _i(j, 'brandSensitivityBps'),
+        loyaltyWeightBps = _i(j, 'loyaltyWeightBps'),
+        basketUnitsMicros = _i(j, 'basketUnitsMicros'),
+        baseConversionBps = _i(j, 'baseConversionBps'),
+        categoryWeightsBps = (j['categoryWeightsBps'] as Map).map(
+          (k, v) => MapEntry(k as String, (v as num).round()),
+        ),
+        satisfactionWeightsBps = (j['satisfactionWeightsBps'] as Map).map(
+          (k, v) => MapEntry(k as String, (v as num).round()),
+        );
+
+  final String id;
+  final String name;
+  final String description;
+  final int shareBps;
+  final int priceSensitivityBps;
+  final int qualitySensitivityBps;
+  final int brandSensitivityBps;
+  final int loyaltyWeightBps;
+  final int basketUnitsMicros;
+  final int baseConversionBps;
+  final Map<String, int> categoryWeightsBps;
+  final Map<String, int> satisfactionWeightsBps;
+}
+
+class LocationDef {
+  LocationDef.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        description = j['description'] as String,
+        baseTraffic = _i(j, 'baseTraffic'),
+        rentMultiplierBps = _i(j, 'rentMultiplierBps');
+  final String id;
+  final String name;
+  final String description;
+  final int baseTraffic;
+  final int rentMultiplierBps;
+}
+
+class BankDef {
+  BankDef.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        description = j['description'] as String,
+        depositRateBps = _i(j, 'depositRateBps'),
+        loanRateBps = _i(j, 'loanRateBps');
+  final String id;
+  final String name;
+  final String description;
+  final int depositRateBps;
+  final int loanRateBps;
+}
+
+class CompetitorDef {
+  CompetitorDef.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        qualityIndex = _i(j, 'qualityIndex'),
+        priceIndexMicros = _i(j, 'priceIndexMicros');
+  final String id;
+  final String name;
+  final int qualityIndex;
+  final int priceIndexMicros;
+}
+
+class EventTemplate {
+  const EventTemplate({required this.kind, required this.title, required this.body});
+  final String kind;
+  final String title;
+  final String body;
+}
+
+class InitialEmployeeConfig {
+  const InitialEmployeeConfig({required this.name, required this.age, required this.skill, required this.salaryKurus});
+  final String name;
+  final int age;
+  final int skill;
+  final int salaryKurus;
+}
+
+class SeedMessageConfig {
+  const SeedMessageConfig({required this.category, required this.severity, required this.title, required this.body, required this.target});
+  final String category;
+  final String severity;
+  final String title;
+  final String body;
+  final String target;
+}
+
+class NewGameConfig {
+  NewGameConfig.fromJson(Map<String, dynamic> j)
+      : companyName = j['companyName'] as String,
+        storeName = j['storeName'] as String,
+        locationId = j['locationId'] as String,
+        startingCashKurus = _i(j, 'startingCashKurus'),
+        capacityUnits = _i(j, 'capacityUnits'),
+        startYear = _i(j['startDate'] as Map<String, dynamic>, 'year'),
+        startMonth = _i(j['startDate'] as Map<String, dynamic>, 'month'),
+        startDay = _i(j['startDate'] as Map<String, dynamic>, 'day'),
+        initialEmployee = InitialEmployeeConfig(
+          name: (j['initialEmployee'] as Map<String, dynamic>)['name'] as String,
+          age: _i(j['initialEmployee'] as Map<String, dynamic>, 'age'),
+          skill: _i(j['initialEmployee'] as Map<String, dynamic>, 'skill'),
+          salaryKurus: _i(j['initialEmployee'] as Map<String, dynamic>, 'salaryKurus'),
+        ),
+        messages = (j['messages'] as List).map((e) {
+          final m = Map<String, dynamic>.from(e as Map);
+          return SeedMessageConfig(
+            category: m['category'] as String,
+            severity: m['severity'] as String,
+            title: m['title'] as String,
+            body: m['body'] as String,
+            target: m['target'] as String,
+          );
+        }).toList();
+
+  final String companyName;
+  final String storeName;
+  final String locationId;
+  final int startingCashKurus;
+  final int capacityUnits;
+  final int startYear;
+  final int startMonth;
+  final int startDay;
+  final InitialEmployeeConfig initialEmployee;
+  final List<SeedMessageConfig> messages;
+}
+
+class GameContent {
+  GameContent({
+    required this.balance,
+    required this.categories,
+    required this.products,
+    required this.suppliers,
+    required this.offers,
+    required this.segments,
+    required this.locations,
+    required this.banks,
+    required this.competitors,
+    required this.shocks,
+    required this.names,
+    required this.newGame,
+  })  : categoriesById = {for (final c in categories) c.id: c},
+        productsById = {for (final p in products) p.id: p},
+        suppliersById = {for (final s in suppliers) s.id: s},
+        offersById = {for (final o in offers) o.id: o},
+        segmentsById = {for (final s in segments) s.id: s},
+        locationsById = {for (final l in locations) l.id: l},
+        banksById = {for (final b in banks) b.id: b},
+        shocksByKind = {for (final s in shocks) s.kind: s},
+        offersByProduct = _groupOffers(offers);
+
+  final BalanceConfig balance;
+  final List<CategoryDef> categories;
+  final List<ProductDef> products;
+  final List<SupplierDef> suppliers;
+  final List<SupplierOfferDef> offers;
+  final List<SegmentDef> segments;
+  final List<LocationDef> locations;
+  final List<BankDef> banks;
+  final List<CompetitorDef> competitors;
+  final List<EventTemplate> shocks;
+  final List<String> names;
+  final NewGameConfig newGame;
+
+  final Map<String, CategoryDef> categoriesById;
+  final Map<String, ProductDef> productsById;
+  final Map<String, SupplierDef> suppliersById;
+  final Map<String, SupplierOfferDef> offersById;
+  final Map<String, SegmentDef> segmentsById;
+  final Map<String, LocationDef> locationsById;
+  final Map<String, BankDef> banksById;
+  final Map<String, EventTemplate> shocksByKind;
+  final Map<String, List<SupplierOfferDef>> offersByProduct;
+
+  static Map<String, List<SupplierOfferDef>> _groupOffers(List<SupplierOfferDef> offers) {
+    final result = <String, List<SupplierOfferDef>>{};
+    for (final o in offers) {
+      result.putIfAbsent(o.productId, () => []).add(o);
+    }
+    for (final list in result.values) {
+      list.sort((a, b) => a.baseUnitPriceKurus.compareTo(b.baseUnitPriceKurus));
+    }
+    return result;
+  }
+
+  ProductDef product(String id) => productsById[id]!;
+  CategoryDef category(String id) => categoriesById[id]!;
+  SegmentDef segment(String id) => segmentsById[id]!;
+  SupplierDef supplier(String id) => suppliersById[id]!;
+  SupplierOfferDef offer(String id) => offersById[id]!;
+  BankDef bank(String id) => banksById[id]!;
+  LocationDef location(String id) => locationsById[id]!;
+
+  String categoryName(String id) => categoriesById[id]?.name ?? id;
+  String productName(String id) => productsById[id]?.name ?? id;
+  String supplierName(String id) => suppliersById[id]?.name ?? id;
+  String segmentName(String id) => segmentsById[id]?.name ?? id;
+  String bankName(String id) => banksById[id]?.name ?? id;
+
+  List<int> seasonFor(ProductDef product) {
+    final profile = balance.seasonProfiles[product.seasonProfile] ?? balance.seasonProfiles['stable']!;
+    return profile.length == 12 ? profile : List<int>.filled(12, 1000000);
+  }
+
+  void validate() {
+    if (products.isEmpty) throw const FormatException('Ürün kataloğu boş.');
+    if (segments.isEmpty) throw const FormatException('Müşteri segmenti tanımlı değil.');
+    for (final p in products) {
+      if (!categoriesById.containsKey(p.categoryId)) {
+        throw FormatException('Ürün kategorisi bulunamadı: ${p.id} -> ${p.categoryId}');
+      }
+      if (!balance.seasonProfiles.containsKey(p.seasonProfile)) {
+        throw FormatException('Mevsim profili bulunamadı: ${p.id} -> ${p.seasonProfile}');
+      }
+      if ((offersByProduct[p.id] ?? const []).isEmpty) {
+        throw FormatException('Ürün için tedarikçi teklifi yok: ${p.id}');
+      }
+    }
+    if (!locationsById.containsKey(newGame.locationId)) {
+      throw FormatException('Başlangıç konumu bulunamadı: ${newGame.locationId}');
+    }
+    for (final s in segments) {
+      final total = s.categoryWeightsBps.values.fold<int>(0, (a, b) => a + b);
+      if (total <= 0) throw FormatException('Segment kategori ağırlıkları geçersiz: ${s.id}');
+    }
+  }
+
+  /// Düz JSON haritalarından içerik üretir. Dosya okuma data katmanındadır.
+  factory GameContent.fromMaps({
+    required Map<String, dynamic> balance,
+    required Map<String, dynamic> categories,
+    required Map<String, dynamic> products,
+    required Map<String, dynamic> suppliers,
+    required Map<String, dynamic> offerGroups,
+    required Map<String, dynamic> segments,
+    required Map<String, dynamic> locations,
+    required Map<String, dynamic> competitors,
+    required Map<String, dynamic> banks,
+    required Map<String, dynamic> events,
+    required Map<String, dynamic> names,
+    required Map<String, dynamic> newGame,
+  }) {
+    final balanceConfig = BalanceConfig.fromJson(balance);
+    final categoryList = (categories['categories'] as List)
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .map((m) => CategoryDef(id: m['id'] as String, name: m['name'] as String))
+        .toList();
+    final productList = (products['products'] as List)
+        .map((e) => ProductDef.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    final supplierList = (suppliers['suppliers'] as List).map((e) {
+      final m = Map<String, dynamic>.from(e as Map);
+      return SupplierDef(id: m['id'] as String, name: m['name'] as String, description: m['description'] as String);
+    }).toList();
+    final supplierNames = {for (final s in supplierList) s.id: s.name};
+
+    final expandedOffers = <SupplierOfferDef>[];
+    for (final raw in offerGroups['offerGroups'] as List) {
+      final g = Map<String, dynamic>.from(raw as Map);
+      final groupId = g['id'] as String;
+      final supplierId = g['supplierId'] as String;
+      final factorBps = _i(g, 'priceFactorBps');
+      final lead = _i(g, 'leadTimeDays');
+      final minQty = _i(g, 'minOrderQty');
+      final targets = (g['productIds'] as List).cast<String>();
+      for (final p in productList) {
+        final matches = targets.contains('*') || targets.contains(p.categoryId);
+        if (!matches) continue;
+        final basePrice = ((p.baseWholesaleKurus * factorBps) / 10000).round();
+        expandedOffers.add(SupplierOfferDef(
+          id: '${groupId}_${p.id}',
+          supplierId: supplierId,
+          supplierName: supplierNames[supplierId] ?? supplierId,
+          productId: p.id,
+          baseUnitPriceKurus: basePrice,
+          leadTimeDays: lead,
+          minOrderQty: minQty,
+        ));
+      }
+    }
+
+    final segmentList = (segments['segments'] as List)
+        .map((e) => SegmentDef.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    final locationList = (locations['locations'] as List)
+        .map((e) => LocationDef.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    final bankList = (banks['banks'] as List)
+        .map((e) => BankDef.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    final competitorList = (competitors['competitors'] as List)
+        .map((e) => CompetitorDef.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    final shockList = (events['shocks'] as List).map((e) {
+      final m = Map<String, dynamic>.from(e as Map);
+      return EventTemplate(kind: m['kind'] as String, title: m['title'] as String, body: m['body'] as String);
+    }).toList();
+    final nameList = (names['names'] as List).cast<String>();
+    final newGameConfig = NewGameConfig.fromJson(newGame);
+
+    final content = GameContent(
+      balance: balanceConfig,
+      categories: categoryList,
+      products: productList,
+      suppliers: supplierList,
+      offers: expandedOffers,
+      segments: segmentList,
+      locations: locationList,
+      banks: bankList,
+      competitors: competitorList,
+      shocks: shockList,
+      names: nameList,
+      newGame: newGameConfig,
+    );
+    content.validate();
+    return content;
+  }
+}

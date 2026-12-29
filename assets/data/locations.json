@@ -1,0 +1,5 @@
+{
+  "locations": [
+    {"id":"loc_merkez","name":"Merkez Mahallesi","description":"Yaya trafiği yüksek, kira dengeli.","baseTraffic":240,"rentMultiplierBps":10000}
+  ]
+}

@@ -1,0 +1,228 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/game_exception.dart';
+import '../../domain/commands/bank_commands.dart';
+import '../../domain/commands/command_outcome.dart';
+import '../../domain/commands/inbox_commands.dart';
+import '../../domain/commands/market_commands.dart';
+import '../../domain/commands/staff_commands.dart';
+import '../../domain/content/content_models.dart';
+import '../../domain/engine/daily_simulation.dart';
+import '../../domain/engine/new_game_factory.dart';
+import '../../domain/entities/game_state.dart';
+import '../../domain/repositories/game_repositories.dart';
+import 'game_session.dart';
+import 'providers.dart';
+
+/// Aktif oturumu yönetir. Tüm mutasyonlar tek bir kuyruktan sırayla geçer;
+/// simülasyon saf motorda çalışır, başarılı sonuç önce kaydedilir sonra yayınlanır.
+class GameSessionController extends AsyncNotifier<GameSession?> {
+  GameSession? _session;
+  bool _busy = false;
+
+  @override
+  Future<GameSession?> build() async {
+    _session = null;
+    return null;
+  }
+
+  bool get _locked => _busy;
+
+  Future<CommandResult> newGame(int slotId, {String? name, int? seed}) async {
+    if (_locked) return const CommandResult(false, 'İşlem sürüyor.');
+    _busy = true;
+    try {
+      final content = await ref.read(gameContentProvider.future);
+      final actualSeed = seed ?? (DateTime.now().millisecondsSinceEpoch & 0x7FFFFFFF);
+      final initial = NewGameFactory.create(content: content, seed: actualSeed);
+      final loaded = await ref.read(gameRepositoryProvider).createSlot(
+            slotId: slotId,
+            name: name ?? 'Kayıt $slotId',
+            initialState: initial,
+          );
+      final session = GameSession(
+        slotId: loaded.slotId,
+        name: loaded.name,
+        content: content,
+        state: loaded.state,
+        recoveredFromBackup: loaded.recoveredFromBackup,
+      );
+      _session = session;
+      state = AsyncData(session);
+      ref.invalidate(saveSlotsProvider);
+      return CommandResult(true, '${loaded.state.company.name} kuruldu.');
+    } on SaveException catch (e) {
+      return CommandResult(false, e.message);
+    } on GameException catch (e) {
+      return CommandResult(false, e.message);
+    } catch (e) {
+      return CommandResult(false, 'Yeni oyun başlatılamadı: $e');
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Future<CommandResult> loadSlot(int slotId) async {
+    if (_locked) return const CommandResult(false, 'İşlem sürüyor.');
+    _busy = true;
+    try {
+      final content = await ref.read(gameContentProvider.future);
+      final loaded = await ref.read(gameRepositoryProvider).loadSlot(slotId);
+      final session = GameSession(
+        slotId: loaded.slotId,
+        name: loaded.name,
+        content: content,
+        state: loaded.state,
+        recoveredFromBackup: loaded.recoveredFromBackup,
+      );
+      _session = session;
+      state = AsyncData(session);
+      await ref.read(gameRepositoryProvider).setLastSlot(slotId);
+      return CommandResult(
+        true,
+        loaded.recoveredFromBackup ? 'Kayıt yedekten kurtarıldı.' : '${loaded.name} yüklendi.',
+      );
+    } on SaveException catch (e) {
+      return CommandResult(false, e.message);
+    } catch (e) {
+      return CommandResult(false, 'Kayıt yüklenemedi: $e');
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Future<void> closeSession() async {
+    if (_locked) return;
+    _session = null;
+    state = const AsyncData(null);
+    ref.invalidate(saveSlotsProvider);
+  }
+
+  Future<CommandResult> deleteSlot(int slotId) async {
+    if (_locked) return const CommandResult(false, 'İşlem sürüyor.');
+    _busy = true;
+    try {
+      await ref.read(gameRepositoryProvider).deleteSlot(slotId);
+      if (_session?.slotId == slotId) {
+        _session = null;
+        state = const AsyncData(null);
+      }
+      ref.invalidate(saveSlotsProvider);
+      return const CommandResult(true, 'Kayıt silindi.');
+    } on SaveException catch (e) {
+      return CommandResult(false, e.message);
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Future<CommandResult> advanceDay() => _mutate((base, content, _) {
+        final out = DailySimulation.advance(base: base, content: content, newRevision: base.revision + 1);
+        return CommandOutcome(state: out.state, journal: out.journal, message: 'Gün ${out.state.day} tamamlandı.');
+      });
+
+  Future<CommandResult> setPrice(String productId, int priceKurus) => _mutate(
+        (s, c, _) => MarketCommands.setPrice(base: s, content: c, productId: productId, priceKurus: priceKurus),
+      );
+
+  Future<CommandResult> placeOrder(String offerId, int quantity) => _mutate(
+        (s, c, _) => MarketCommands.placeOrder(base: s, content: c, offerId: offerId, quantity: quantity),
+      );
+
+  Future<CommandResult> quickOrder() => _mutate(
+        (s, c, _) => MarketCommands.quickOrder(base: s, content: c),
+      );
+
+  Future<CommandResult> hireEmployee() => _mutate(
+        (s, c, _) => StaffCommands.hireEmployee(base: s, content: c),
+      );
+
+  Future<CommandResult> setSalary(String employeeId, int newSalaryKurus) => _mutate(
+        (s, c, _) => StaffCommands.setSalary(
+          base: s,
+          content: c,
+          employeeId: employeeId,
+          newSalaryKurus: newSalaryKurus,
+        ),
+      );
+
+  Future<CommandResult> fireEmployee(String employeeId) => _mutate(
+        (s, c, _) => StaffCommands.fireEmployee(base: s, content: c, employeeId: employeeId),
+      );
+
+  Future<CommandResult> takeLoan(String bankId, int amountKurus, int termMonths) => _mutate(
+        (s, c, _) => BankCommands.takeLoan(
+          base: s,
+          content: c,
+          bankId: bankId,
+          amountKurus: amountKurus,
+          termMonths: termMonths,
+        ),
+      );
+
+  Future<CommandResult> repayLoan(String loanId) => _mutate(
+        (s, c, _) => BankCommands.repayLoan(base: s, content: c, loanId: loanId),
+      );
+
+  Future<CommandResult> openDeposit(String bankId, int amountKurus, int termDays) => _mutate(
+        (s, c, _) => BankCommands.openDeposit(
+          base: s,
+          content: c,
+          bankId: bankId,
+          amountKurus: amountKurus,
+          termDays: termDays,
+        ),
+      );
+
+  Future<CommandResult> withdrawDeposit(String depositId) => _mutate(
+        (s, c, _) => BankCommands.withdrawDeposit(base: s, content: c, depositId: depositId),
+      );
+
+  Future<CommandResult> markRead(String messageId) {
+    final current = _session;
+    if (current == null) return Future.value(const CommandResult(false, 'Aktif oturum yok.'));
+    final message = current.state.inbox.where((m) => m.id == messageId).firstOrNull;
+    if (message == null || message.read) return Future.value(CommandResult.okEmpty);
+    return _mutate((s, c, _) => InboxCommands.markRead(base: s, content: c, messageId: messageId));
+  }
+
+  Future<CommandResult> markAllRead() {
+    final current = _session;
+    if (current == null) return Future.value(const CommandResult(false, 'Aktif oturum yok.'));
+    if (current.state.inbox.every((m) => m.read)) return Future.value(CommandResult.okEmpty);
+    return _mutate((s, c, _) => InboxCommands.markAllRead(base: s, content: c));
+  }
+
+  Future<CommandResult> _mutate(CommandOutcome Function(GameState base, GameContent content, dynamic clock) fn) async {
+    final current = _session;
+    if (current == null) return const CommandResult(false, 'Aktif oturum yok.');
+    if (_locked) return const CommandResult(false, 'Önceki işlemin tamamlanmasını bekle.');
+    _busy = true;
+    state = AsyncData(current.copyWith(busy: true));
+    try {
+      final outcome = fn(current.state, current.content, null);
+      await ref.read(gameRepositoryProvider).commitSlot(
+            slotId: current.slotId,
+            name: current.name,
+            state: outcome.state,
+            journal: outcome.journal,
+          );
+      final next = current.copyWith(state: outcome.state, busy: false);
+      _session = next;
+      state = AsyncData(next);
+      ref.invalidate(saveSlotsProvider);
+      return CommandResult(true, outcome.message);
+    } on GameException catch (e) {
+      state = AsyncData(current.copyWith(busy: false));
+      return CommandResult(false, e.message);
+    } on SaveException catch (e) {
+      state = AsyncData(current.copyWith(busy: false));
+      return CommandResult(false, 'Kayıt hatası: ${e.message}');
+    } catch (e) {
+      state = AsyncData(current.copyWith(busy: false));
+      return CommandResult(false, 'İşlem tamamlanamadı: $e');
+    } finally {
+      _busy = false;
+    }
+  }
+}

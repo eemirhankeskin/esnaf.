@@ -1,0 +1,8 @@
+{
+  "suppliers": [
+    {"id":"sup_anadolu","name":"Anadolu Toptan","description":"Hızlı teslimat, geniş ürün ağı"},
+    {"id":"sup_marmara","name":"Marmara Gıda","description":"Gıda ve atıştırmalıkta dengeli fiyat"},
+    {"id":"sup_ege","name":"Ege Tedarik","description":"En düşük fiyat, uzun teslim süresi"},
+    {"id":"sup_temiz","name":"Berrak Temizlik","description":"Temizlik ve temel ihtiyaç uzmanı"}
+  ]
+}

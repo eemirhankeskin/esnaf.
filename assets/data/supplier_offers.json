@@ -1,0 +1,8 @@
+{
+  "offerGroups": [
+    {"id":"ofg_anadolu","supplierId":"sup_anadolu","priceFactorBps":10000,"leadTimeDays":1,"minOrderQty":10,"productIds":["*"]},
+    {"id":"ofg_marmara","supplierId":"sup_marmara","priceFactorBps":9500,"leadTimeDays":2,"minOrderQty":15,"productIds":["cat_gida","cat_icecek","cat_atistirmalik"]},
+    {"id":"ofg_ege","supplierId":"sup_ege","priceFactorBps":9000,"leadTimeDays":3,"minOrderQty":24,"productIds":["*"]},
+    {"id":"ofg_berrak","supplierId":"sup_temiz","priceFactorBps":9300,"leadTimeDays":1,"minOrderQty":12,"productIds":["cat_temizlik","cat_temel"]}
+  ]
+}
