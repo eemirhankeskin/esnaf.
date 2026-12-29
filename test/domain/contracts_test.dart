@@ -116,10 +116,20 @@ void main() {
     LedgerMath.assertBalanced(s);
 
     // Kısa süreli sözleşmede süre sonu uzar ve yıllık artış uygulanır.
-    ContractEngine.run(state: s, content: content, targetDay: 361);
+    ContractEngine.run(
+      state: s,
+      content: content,
+      targetDay: 361,
+      ledger: LedgerWriter(s, txDay: 361, maxRecentTransactions: content.balance.maxRecentTransactions),
+    );
     expect(s.contracts.activeLease!.endDay, 1 + 24 * 30);
     expect(s.inbox.any((m) => m.title == 'Kira sözleşmesi yenilendi'), isTrue);
-    ContractEngine.run(state: s, content: content, targetDay: 366);
+    ContractEngine.run(
+      state: s,
+      content: content,
+      targetDay: 366,
+      ledger: LedgerWriter(s, txDay: 366, maxRecentTransactions: content.balance.maxRecentTransactions),
+    );
     expect(s.contracts.activeLease!.monthlyRentKurus, 1950000 * 12000 ~/ 10000);
     expect(s.contracts.activeLease!.nextIncreaseDay, 366 + 365);
     expect(s.inbox.any((m) => m.title == 'Kira artışı uygulandı'), isTrue);

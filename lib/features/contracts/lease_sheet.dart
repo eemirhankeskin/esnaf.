@@ -67,7 +67,8 @@ class _LeaseSheetState extends ConsumerState<_LeaseSheet> {
     final property = content.propertiesById[widget.propertyId];
     if (property == null) return const SizedBox.shrink();
     final location = content.location(property.locationId);
-    final asking = property.monthlyRentKurus;
+    final negotiated = state.contracts.negotiatedRents[property.id];
+    final asking = negotiated ?? property.monthlyRentKurus;
     final offered = asking * (100 - _discountPct) ~/ 100;
     final depositMonths = _depositMonths ?? property.depositMonths.clamp(1, 3);
     final assessment = ContractMath.assessLease(
@@ -78,6 +79,7 @@ class _LeaseSheetState extends ConsumerState<_LeaseSheet> {
       depositMonths: depositMonths,
       maintenanceResponsible: _maintenance,
       earlyTerminationPenaltyMonths: _penaltyMonths,
+      askingRentKurus: asking,
     );
     final oldLease = state.contracts.activeLease;
     final oldPenalty = oldLease == null
@@ -107,7 +109,12 @@ class _LeaseSheetState extends ConsumerState<_LeaseSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('İstenen kira ${formatMoney(asking, whole: true)}', style: AppText.small),
+                    Text(
+                      negotiated != null
+                          ? 'Pazarlıkla anlaşılan kira ${formatMoney(asking, whole: true)} (ilan ${formatMoney(property.monthlyRentKurus, whole: true)})'
+                          : 'İstenen kira ${formatMoney(asking, whole: true)}',
+                      style: AppText.small,
+                    ),
                     const SizedBox(height: 2),
                     Text(formatMoney(offered, whole: true), style: AppText.numberHero),
                     Text('Teklifin: %$_discountPct indirim', style: AppText.small),

@@ -138,7 +138,7 @@ void main() {
     expect(() => SaveCodec.decodeHead(box.get('head')!), throwsA(isA<SaveException>()));
   });
 
-  test('ileri sürüm kaydı açılmaz; eski v1 kaydı v5e migrate edilir', () {
+  test('ileri sürüm kaydı açılmaz; eski v1 kaydı v6e migrate edilir', () {
     final futureHead = jsonEncode({'formatVersion': 999, 'revision': 0, 'state': <String, dynamic>{}});
     expect(() => SaveCodec.decodeHead(futureHead), throwsA(isA<SaveException>()));
 
@@ -189,7 +189,16 @@ void main() {
     ];
     v1['finance'] = fin;
     v1.remove('banking');
-    v1.remove('contracts');
+    final v1Contracts = Map<String, dynamic>.from(v1['contracts'] as Map);
+    v1Contracts.remove('favorites');
+    v1Contracts.remove('negotiatedRents');
+    final v1ContractList = (v1Contracts['contracts'] as List).map((raw) {
+      final c = Map<String, dynamic>.from(raw as Map);
+      c.remove('breachDays');
+      return c;
+    }).toList();
+    v1Contracts['contracts'] = v1ContractList;
+    v1['contracts'] = v1Contracts;
     final v1Store = Map<String, dynamic>.from(v1['store'] as Map);
     v1Store.remove('propertyId');
     v1Store.remove('owned');
@@ -202,7 +211,10 @@ void main() {
     });
 
     final migrated = SaveCodec.decodeHead(v1Head);
-    expect(migrated.toJson()['stateVersion'], 5);
+    expect(migrated.toJson()['stateVersion'], 6);
+    expect(migrated.contracts.favorites, isEmpty);
+    expect(migrated.contracts.negotiatedRents, isEmpty);
+    expect(migrated.contracts.activeLease!.breachDays, 0);
     expect(migrated.finance.accounts['liability.bakeryPayable'], 0);
     expect(migrated.finance.overduePayableDays, 0);
     expect(migrated.finance.distressDays, 0);

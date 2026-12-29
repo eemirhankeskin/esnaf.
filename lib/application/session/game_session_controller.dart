@@ -245,6 +245,10 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         (s, c, _) => ContractCommands.buyCurrentProperty(base: s, content: c),
       );
 
+  Future<CommandResult> toggleFavoriteProperty(String propertyId) => _mutate(
+        (s, c, _) => ContractCommands.toggleFavoriteProperty(base: s, content: c, propertyId: propertyId),
+      );
+
   Future<CommandResult> sendChatText(String npcId, String text) => _mutate(
         (s, c, _) => MessageActionCommands.sendChatText(base: s, content: c, npcId: npcId, text: text),
       );

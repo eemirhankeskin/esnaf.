@@ -85,6 +85,8 @@ abstract final class DialogueEngine {
         return _employeeOptions(state, content, def, day);
       case 'customer':
         return _customerOptions(state, content, def, day);
+      case 'landlord':
+        return _landlordOptions(state, content, def, day);
       default:
         return [
           DialogueOption(
@@ -272,6 +274,45 @@ abstract final class DialogueEngine {
         trustDelta: 1,
         cooldownDays: 2,
         memory: 'Maaş konuşuldu.',
+      ),
+    ];
+  }
+
+  static List<DialogueOption> _landlordOptions(GameState state, GameContent content, NpcDef def, int day) {
+    final property = def.linkedId == null ? null : content.propertiesById[def.linkedId];
+    if (property == null) {
+      return const [
+        DialogueOption(id: 'bilgi', label: 'Bilgi alabilir miyim?', playerText: 'Bilgi alabilir miyim?', replyText: 'Elbette, sizi dinliyorum.'),
+      ];
+    }
+    final asking = state.contracts.negotiatedRents[property.id] ?? property.monthlyRentKurus;
+    final isCurrent = state.store.propertyId == property.id;
+    return [
+      DialogueOption(
+        id: 'kira',
+        label: 'Kira ne kadar?',
+        playerText: 'Bu dükkânın kirası hakkında bilgi alabilir miyim?',
+        replyText: '${property.name} için istenen aylık kira ${formatMoney(asking, whole: true)}. '
+            '${isCurrent ? 'Mevcut sözleşmen devam ediyor; yenileme döneminde şartları konuşuruz.' : 'Daha düşük bir teklifin varsa bana yazabilirsin (ör. "kirayı 45 bin yapalım").'}',
+        relationshipDelta: 1,
+        trustDelta: 1,
+      ),
+      DialogueOption(
+        id: 'sartlar',
+        label: 'Sözleşme şartları nasıl?',
+        playerText: 'Sözleşme şartları hakkında bilgi alabilir miyim?',
+        replyText: 'Depozito ${property.depositMonths} ay. Sözleşmede süre, yıllık artış, erken fesih tazminatı ve bakım sorumluluğunu birlikte belirleriz. '
+            'Uzun süre ve düzenli ödeme kabul edersen kirada esneklik tanırım.',
+        trustDelta: 1,
+      ),
+      DialogueOption(
+        id: 'pazarlik',
+        label: 'Kirada indirim mümkün mü?',
+        playerText: 'Kirada biraz indirim yapman mümkün mü?',
+        replyText: 'Pazarlığa açığım; teklifini yaz. Örneğin "kirayı 45 bin yapalım" dersen değerlendiririm.',
+        relationshipDelta: 1,
+        trustDelta: 1,
+        cooldownDays: 2,
       ),
     ];
   }

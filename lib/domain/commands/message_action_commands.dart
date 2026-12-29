@@ -4,6 +4,7 @@ import '../content/content_models.dart';
 import '../entities/social.dart';
 import '../entities/game_state.dart';
 import '../finance/ledger.dart';
+import '../realestate/contract_math.dart';
 import '../social/chat_text_parser.dart';
 import '../social/npc_events.dart';
 import '../social/social_ops.dart';
@@ -26,7 +27,7 @@ abstract final class MessageActionCommands {
     final trimmed = text.trim();
     if (trimmed.isEmpty) throw const GameException('Mesaj boş olamaz.');
     if (trimmed.length > 200) throw const GameException('Mesaj çok uzun (en fazla 200 karakter).');
-    if (def.dialogueKind != 'supplier' && def.dialogueKind != 'bank') {
+    if (def.dialogueKind != 'supplier' && def.dialogueKind != 'bank' && def.dialogueKind != 'landlord') {
       throw const GameException('Bu kişi mesajla işlem yapmıyor; cevap seçeneklerini kullanabilirsin.');
     }
 
@@ -37,8 +38,12 @@ abstract final class MessageActionCommands {
         final result = _supplierOrder(base: base, content: content, def: def, text: trimmed);
         action = result.$1;
         reply = result.$2;
-      } else {
+      } else if (def.dialogueKind == 'bank') {
         final result = _bankInstruction(base: base, content: content, def: def, text: trimmed);
+        action = result.$1;
+        reply = result.$2;
+      } else {
+        final result = _landlordNegotiation(base: base, content: content, def: def, text: trimmed);
         action = result.$1;
         reply = result.$2;
       }
@@ -210,6 +215,58 @@ abstract final class MessageActionCommands {
     }
 
     throw GameException(help);
+  }
+
+  /// Mülk sahibiyle WhatsApp üzerinden kira pazarlığı. Teklif, sözleşme maddelerinin
+  /// taviz puanlarına göre hesaplanan kabul sınırının üzerindeyse ilanda indirim uygulanır.
+  static (CommandOutcome, String) _landlordNegotiation({
+    required GameState base,
+    required GameContent content,
+    required NpcDef def,
+    required String text,
+  }) {
+    final propertyId = def.linkedId;
+    final property = propertyId == null ? null : content.propertiesById[propertyId];
+    if (property == null) throw const GameException('Mülk bilgisi bulunamadı.');
+    if (base.store.propertyId == property.id && base.contracts.activeLease != null) {
+      throw const GameException('Mevcut dükkânının sözleşmesi devam ediyor; indirim için sözleşme yenilenirken görüşürüz.');
+    }
+    final norm = ChatTextParser.normalize(text);
+    final offered = ChatTextParser.parseTlAmountKurus(norm);
+    if (offered == null) {
+      throw const GameException('Teklif tutarını anlayamadım. Örnek: "kirayı 45 bin yapalım".');
+    }
+    final currentAsking = base.contracts.negotiatedRents[property.id] ?? property.monthlyRentKurus;
+    if (offered >= currentAsking) {
+      throw GameException(
+        'İstenen kira zaten ${formatMoney(currentAsking, whole: true)}; daha düşük bir teklif verirsen değerlendirebilirim.',
+      );
+    }
+    final concession = ContractMath.concessionBps(
+      termMonths: 12,
+      annualIncreaseBps: 2000,
+      depositMonths: property.depositMonths.clamp(1, 3),
+      maintenanceResponsible: 'kiraci',
+      earlyTerminationPenaltyMonths: 2,
+    );
+    final minAcceptable = ContractMath.minAcceptableRentKurus(property, concession, askingRentKurus: currentAsking);
+    if (offered < minAcceptable) {
+      throw GameException(
+        '${formatMoney(offered, whole: true)} çok düşük. Bu şartlarda en az ${formatMoney(minAcceptable, whole: true)} kabul ederim; '
+        'daha uzun süre, yüksek artış veya bakımı üstlenmek pazarlık gücünü artırır.',
+      );
+    }
+
+    final state = nextRevisionState(base);
+    state.contracts.negotiatedRents[property.id] = offered;
+    final npc = SocialOps.ensureNpc(state, def);
+    npc.relationship = (npc.relationship + 3).clamp(0, 100);
+    npc.trust = (npc.trust + 2).clamp(0, 100);
+    npc.addMemory(NpcMemory(day: state.currentDayNumber, text: 'Kirada anlaştınız.', kind: 'event', importance: 60));
+    final reply = 'Anlaştık! ${property.name} için aylık kirayı ${formatMoney(offered, whole: true)} yaptım. '
+        'Sahibinden ilanında güncellendi; sözleşmeyi hazırlarken bu fiyat esas alınacak.';
+    LedgerMath.assertBalanced(state);
+    return (CommandOutcome(state: state, journal: const [], message: reply), reply);
   }
 
   static void _appendConversation(GameState state, NpcDef def, String playerText, String replyText) {

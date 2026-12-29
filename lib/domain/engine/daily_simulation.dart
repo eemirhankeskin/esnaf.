@@ -73,8 +73,8 @@ abstract final class DailySimulation {
       );
     }
 
-    // 1.5) Kira sözleşmeleri: yıllık artış ve süre sonu yenilemesi
-    ContractEngine.run(state: state, content: content, targetDay: targetDay);
+    // 1.5) Kira sözleşmeleri: yıllık artış, yenileme, ihlal ve bakım olayları
+    ContractEngine.run(state: state, content: content, targetDay: targetDay, ledger: ledger);
 
     // 1.75) Fırın: her sabah ekmek stoğunu hedefe tamamlar
     BakeryEngine.run(state: state, content: content, targetDay: targetDay, ledger: ledger);

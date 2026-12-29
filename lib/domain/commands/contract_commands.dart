@@ -50,6 +50,7 @@ abstract final class ContractCommands {
       );
     }
 
+    final negotiatedAsking = base.contracts.negotiatedRents[property.id];
     final assessment = ContractMath.assessLease(
       property: property,
       offeredRentKurus: offeredRentKurus,
@@ -58,6 +59,7 @@ abstract final class ContractCommands {
       depositMonths: depositMonths,
       maintenanceResponsible: maintenanceResponsible,
       earlyTerminationPenaltyMonths: earlyTerminationPenaltyMonths,
+      askingRentKurus: negotiatedAsking,
     );
     if (!assessment.approved) {
       throw GameException(assessment.reason ?? '${property.landlordName} teklifi kabul etmedi.');
@@ -69,14 +71,26 @@ abstract final class ContractCommands {
     final oldLease = state.contracts.activeLease;
     var penaltyKurus = 0;
     var oldDepositRefund = 0;
+    var depositForfeited = false;
 
     if (oldLease != null) {
-      oldDepositRefund = oldLease.depositKurus;
-      if (oldDepositRefund > 0) {
-        ledger.post('lease_deposit_refund', '${oldLease.propertyName} kira depozitosu iadesi', (tx) {
-          tx.debit(Accounts.cash, oldDepositRefund);
-          tx.credit(Accounts.rentDeposit, oldDepositRefund);
-        }, relatedId: oldLease.id);
+      if (oldLease.breachDays > 0) {
+        // Kira ihlali nedeniyle depozito iade edilmez; tazminata mahsup edilir.
+        depositForfeited = oldLease.depositKurus > 0;
+        if (oldLease.depositKurus > 0) {
+          ledger.post('lease_deposit_forfeit', '${oldLease.propertyName} kira ihlali nedeniyle depozito iade edilmedi', (tx) {
+            tx.debit(Accounts.contractPenalty, oldLease.depositKurus);
+            tx.credit(Accounts.rentDeposit, oldLease.depositKurus);
+          }, relatedId: oldLease.id);
+        }
+      } else {
+        oldDepositRefund = oldLease.depositKurus;
+        if (oldDepositRefund > 0) {
+          ledger.post('lease_deposit_refund', '${oldLease.propertyName} kira depozitosu iadesi', (tx) {
+            tx.debit(Accounts.cash, oldDepositRefund);
+            tx.credit(Accounts.rentDeposit, oldDepositRefund);
+          }, relatedId: oldLease.id);
+        }
       }
       penaltyKurus = ContractMath.terminationPenaltyKurus(
         monthlyRentKurus: oldLease.monthlyRentKurus,
@@ -161,7 +175,30 @@ abstract final class ContractCommands {
       state: state,
       journal: List.unmodifiable(ledger.journal),
       message: '${property.name} kiralandı. Aylık kira ${formatMoney(offeredRentKurus, whole: true)}'
-          '${depositKurus > 0 ? ' · Depozito ${formatMoney(depositKurus, whole: true)}' : ''}.',
+          '${depositKurus > 0 ? ' · Depozito ${formatMoney(depositKurus, whole: true)}' : ''}.'
+          '${depositForfeited ? ' Kira ihlali nedeniyle eski depozito iade edilmedi.' : ''}',
+    );
+  }
+
+  /// Sahibinden ilanını favorilere ekler veya çıkarır.
+  static CommandOutcome toggleFavoriteProperty({
+    required GameState base,
+    required GameContent content,
+    required String propertyId,
+  }) {
+    if (!content.propertiesById.containsKey(propertyId)) throw const GameException('Mülk ilanı bulunamadı.');
+    final state = nextRevisionState(base);
+    final favorites = state.contracts.favorites;
+    final wasFavorite = favorites.contains(propertyId);
+    if (wasFavorite) {
+      favorites.remove(propertyId);
+    } else {
+      favorites.add(propertyId);
+    }
+    return CommandOutcome(
+      state: state,
+      journal: const [],
+      message: wasFavorite ? 'İlan favorilerden çıkarıldı.' : 'İlan favorilere eklendi.',
     );
   }
 
@@ -179,11 +216,18 @@ abstract final class ContractCommands {
     final ledger = LedgerWriter(state, txDay: state.currentDayNumber, maxRecentTransactions: b.maxRecentTransactions);
     final oldLease = state.contracts.activeLease;
     if (oldLease != null && oldLease.depositKurus > 0) {
-      final refund = oldLease.depositKurus;
-      ledger.post('lease_deposit_refund', 'Kira depozitosu iadesi', (tx) {
-        tx.debit(Accounts.cash, refund);
-        tx.credit(Accounts.rentDeposit, refund);
-      }, relatedId: oldLease.id);
+      if (oldLease.breachDays > 0) {
+        ledger.post('lease_deposit_forfeit', 'Kira ihlali nedeniyle depozito iade edilmedi', (tx) {
+          tx.debit(Accounts.contractPenalty, oldLease.depositKurus);
+          tx.credit(Accounts.rentDeposit, oldLease.depositKurus);
+        }, relatedId: oldLease.id);
+      } else {
+        final refund = oldLease.depositKurus;
+        ledger.post('lease_deposit_refund', 'Kira depozitosu iadesi', (tx) {
+          tx.debit(Accounts.cash, refund);
+          tx.credit(Accounts.rentDeposit, refund);
+        }, relatedId: oldLease.id);
+      }
     }
     final price = property.salePriceKurus;
     if (!ledger.canAfford(price)) {

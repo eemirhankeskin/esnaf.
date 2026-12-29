@@ -88,9 +88,10 @@ abstract final class ContractMath {
     return total;
   }
 
-  static int minAcceptableRentKurus(PropertyDef property, int concessionBps) {
+  static int minAcceptableRentKurus(PropertyDef property, int concessionBps, {int? askingRentKurus}) {
     final discount = math.max(0, math.min(2000, concessionBps));
-    return property.monthlyRentKurus * (10000 - discount) ~/ 10000;
+    final asking = askingRentKurus ?? property.monthlyRentKurus;
+    return asking * (10000 - discount) ~/ 10000;
   }
 
   static LeaseAssessment assessLease({
@@ -101,7 +102,9 @@ abstract final class ContractMath {
     required int depositMonths,
     required String maintenanceResponsible,
     required int earlyTerminationPenaltyMonths,
+    int? askingRentKurus,
   }) {
+    final asking = askingRentKurus ?? property.monthlyRentKurus;
     final concession = concessionBps(
       termMonths: termMonths,
       annualIncreaseBps: annualIncreaseBps,
@@ -109,14 +112,14 @@ abstract final class ContractMath {
       maintenanceResponsible: maintenanceResponsible,
       earlyTerminationPenaltyMonths: earlyTerminationPenaltyMonths,
     );
-    final minAcceptable = minAcceptableRentKurus(property, concession);
+    final minAcceptable = minAcceptableRentKurus(property, concession, askingRentKurus: asking);
     final deposit = offeredRentKurus * depositMonths;
     final maintenanceBps = maintenanceResponsible == 'kiraci' ? tenantMaintenanceRateBps : 0;
 
     if (offeredRentKurus <= 0) {
       return LeaseAssessment(
         approved: false,
-        askingRentKurus: property.monthlyRentKurus,
+        askingRentKurus: asking,
         offeredRentKurus: offeredRentKurus,
         minAcceptableRentKurus: minAcceptable,
         concessionBps: concession,
@@ -129,7 +132,7 @@ abstract final class ContractMath {
     if (offeredRentKurus < minAcceptable) {
       return LeaseAssessment(
         approved: false,
-        askingRentKurus: property.monthlyRentKurus,
+        askingRentKurus: asking,
         offeredRentKurus: offeredRentKurus,
         minAcceptableRentKurus: minAcceptable,
         concessionBps: concession,
@@ -142,7 +145,7 @@ abstract final class ContractMath {
     }
     return LeaseAssessment(
       approved: true,
-      askingRentKurus: property.monthlyRentKurus,
+      askingRentKurus: asking,
       offeredRentKurus: offeredRentKurus,
       minAcceptableRentKurus: minAcceptable,
       concessionBps: concession,

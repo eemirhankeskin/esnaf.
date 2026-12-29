@@ -250,6 +250,74 @@
       "defaultLoyalty": 50,
       "birthdayMonth": 9,
       "birthdayDay": 14
+    },
+    {
+      "id": "npc_emlak_hasan",
+      "name": "Hasan Bey",
+      "category": "emlak",
+      "dialogueKind": "landlord",
+      "role": "Mülk Sahibi",
+      "bio": "Merkez Mahallesi dükkânının sahibi; kirada deneyimli, sözüne güvenilir.",
+      "personality": [
+        "ölçülü",
+        "ilkeli",
+        "pazarlıkçı"
+      ],
+      "linkedId": "prop_merkez",
+      "defaultTrust": 55,
+      "defaultRelationship": 45,
+      "defaultLoyalty": 50
+    },
+    {
+      "id": "npc_emlak_selin",
+      "name": "Selin Hanım",
+      "category": "emlak",
+      "dialogueKind": "landlord",
+      "role": "Mülk Sahibi",
+      "bio": "Cumhuriyet Caddesi dükkânının sahibi; yüksek kira ister ama uzun süreli kiracıyı sever.",
+      "personality": [
+        "girişken",
+        "titiz",
+        "pazarlıkçı"
+      ],
+      "linkedId": "prop_cadde",
+      "defaultTrust": 52,
+      "defaultRelationship": 42,
+      "defaultLoyalty": 48
+    },
+    {
+      "id": "npc_emlak_nuri",
+      "name": "Nuri Bey",
+      "category": "emlak",
+      "dialogueKind": "landlord",
+      "role": "Mülk Sahibi",
+      "bio": "Sakin Sokak dükkânının sahibi; düşük kira, düzenli ödeme ister.",
+      "personality": [
+        "sakin",
+        "alçakgönüllü",
+        "sabırlı"
+      ],
+      "linkedId": "prop_semt",
+      "defaultTrust": 60,
+      "defaultRelationship": 50,
+      "defaultLoyalty": 55
+    },
+    {
+      "id": "npc_emlak_avm",
+      "name": "AVM Yönetimi",
+      "category": "emlak",
+      "dialogueKind": "landlord",
+      "role": "Mülk Sahibi",
+      "bio": "Şehir AVM mağazasının yönetimi; kurumsal ve kuralcıdır.",
+      "personality": [
+        "kurumsal",
+        "kuralcı",
+        "resmi"
+      ],
+      "linkedId": "prop_avm",
+      "defaultTrust": 50,
+      "defaultRelationship": 40,
+      "defaultLoyalty": 45
     }
   ]
 }

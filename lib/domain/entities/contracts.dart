@@ -52,6 +52,7 @@ class Contract {
     required this.maintenanceResponsible,
     required this.status,
     this.nextIncreaseDay = 0,
+    this.breachDays = 0,
     List<ContractClause>? clauses,
   }) : clauses = clauses ?? [];
 
@@ -92,6 +93,9 @@ class Contract {
   /// Bir sonraki kira artışının uygulanacağı gün; 0 ise artış yoktur.
   int nextIncreaseDay;
 
+  /// Kira ödenmeden geçen gün sayısı (ihlal takibi).
+  int breachDays;
+
   final List<ContractClause> clauses;
 
   bool get isLease => kind == 'kira';
@@ -114,6 +118,7 @@ class Contract {
         'maintenanceResponsible': maintenanceResponsible,
         'status': status,
         'nextIncreaseDay': nextIncreaseDay,
+        'breachDays': breachDays,
         'clauses': clauses.map((e) => e.toJson()).toList(),
       };
 
@@ -134,6 +139,7 @@ class Contract {
         maintenanceResponsible: j['maintenanceResponsible'] as String? ?? 'kiraci',
         status: j['status'] as String? ?? 'active',
         nextIncreaseDay: _i(j, 'nextIncreaseDay'),
+        breachDays: _i(j, 'breachDays'),
         clauses: ((j['clauses'] as List?) ?? const [])
             .map((e) => ContractClause.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList(),
@@ -141,11 +147,20 @@ class Contract {
 }
 
 class ContractsState {
-  ContractsState({List<Contract>? contracts}) : contracts = contracts ?? [];
+  ContractsState({List<Contract>? contracts, List<String>? favorites, Map<String, int>? negotiatedRents})
+      : contracts = contracts ?? [],
+        favorites = favorites ?? [],
+        negotiatedRents = negotiatedRents ?? {};
 
   factory ContractsState.empty() => ContractsState();
 
   final List<Contract> contracts;
+
+  /// Sahibinden'de favorilenen mülk ilanları.
+  final List<String> favorites;
+
+  /// WhatsApp pazarlığıyla mülk bazında anlaşılan indirimli aylık kira (kuruş).
+  final Map<String, int> negotiatedRents;
 
   /// Şu an yürürlükteki kira sözleşmesi (yoksa null).
   Contract? get activeLease {
@@ -157,7 +172,13 @@ class ContractsState {
 
   List<Contract> get leases => contracts.where((c) => c.isLease).toList();
 
-  Map<String, dynamic> toJson() => {'contracts': contracts.map((e) => e.toJson()).toList()};
+  bool isFavorite(String propertyId) => favorites.contains(propertyId);
+
+  Map<String, dynamic> toJson() => {
+        'contracts': contracts.map((e) => e.toJson()).toList(),
+        'favorites': favorites,
+        'negotiatedRents': negotiatedRents,
+      };
 
   factory ContractsState.fromJson(Map<String, dynamic>? j) {
     if (j == null) return ContractsState.empty();
@@ -165,6 +186,9 @@ class ContractsState {
       contracts: ((j['contracts'] as List?) ?? const [])
           .map((e) => Contract.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
+      favorites: ((j['favorites'] as List?) ?? const []).map((e) => e.toString()).toList(),
+      negotiatedRents: ((j['negotiatedRents'] as Map?) ?? const {})
+          .map((k, v) => MapEntry(k.toString(), (v as num).round())),
     );
   }
 }

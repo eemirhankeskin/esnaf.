@@ -108,7 +108,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     final messages = state.social.messagesFor(def.id);
     final options = DialogueEngine.optionsFor(state: state, content: content, def: def);
     final canSpendTime = def.category == 'aile' || def.category == 'sosyal';
-    final canType = def.dialogueKind == 'supplier' || def.dialogueKind == 'bank';
+    final canType = def.dialogueKind == 'supplier' || def.dialogueKind == 'bank' || def.dialogueKind == 'landlord';
     final busy = session.busy;
     final recentMemories = [...npc.memories]..sort((a, b) {
         final byImportance = b.importance.compareTo(a.importance);
@@ -323,7 +323,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                                   decoration: InputDecoration(
                                     hintText: def.dialogueKind == 'supplier'
                                         ? 'Ör. yarına 20 tane cips istiyorum'
-                                        : 'Ör. 10.000 TL yatır',
+                                        : (def.dialogueKind == 'bank' ? 'Ör. 10.000 TL yatır' : 'Ör. kirayı 45 bin yapalım'),
                                     isDense: true,
                                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                                   ),

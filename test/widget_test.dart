@@ -400,8 +400,8 @@ void main() {
 
     // Sahibinden uygulaması (dükkân ilanları / sözleşmeler)
     await openApp(tester, 'classifieds');
-    expect(find.text('Dükkân ilanları'), findsOneWidget);
-    expect(find.text('Mevcut dükkânın'), findsOneWidget);
+    expect(find.text('İlanlar'), findsOneWidget);
+    expect(find.text('Mevcut'), findsOneWidget);
     expect(find.textContaining('Devralınan Kira Sözleşmesi'), findsWidgets);
 
     final leaseButton = find.byKey(const Key('lease_property_prop_semt'));
@@ -424,7 +424,7 @@ void main() {
     expect(s.contracts.activeLease!.propertyId, 'prop_semt');
     expect(s.finance.accounts[Accounts.rentDeposit], 1950000);
     expect(s.finance.accounts[Accounts.contractPenalty], 3000000);
-    expect(find.text('Sözleşmeler'), findsOneWidget);
+    expect(find.text('Sahibinden'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -520,7 +520,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(contractsButton);
     await tester.pumpAndSettle();
-    expect(find.text('Dükkân ilanları'), findsOneWidget);
+    expect(find.text('İlanlar'), findsOneWidget);
 
     // Dock üzerinden Pazar'a, ardından Mail uygulamasına geçilir.
     await openApp(tester, 'market');
@@ -554,6 +554,68 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.day, 14, reason: 'İflas eden kayıtta gün ilerlemez');
     expect(find.textContaining('İşletme iflas etti'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Sahibinden: favori, filtre, ilan detayı ve mülk sahibiyle WhatsApp pazarlığı', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Yeni Oyun').first);
+    await tester.pumpAndSettle();
+
+    await openApp(tester, 'classifieds');
+    expect(find.text('İlanlar'), findsOneWidget);
+
+    // Favorilere ekle ve Favoriler filtresinde yalnızca o ilanı gör.
+    final favButton = find.byKey(const Key('favorite_property_prop_semt'));
+    await tester.ensureVisible(favButton);
+    await tester.pumpAndSettle();
+    await tester.tap(favButton);
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.contracts.favorites, contains('prop_semt'));
+
+    await tester.ensureVisible(find.text('Favoriler'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Favoriler'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sakin Sokak Dükkânı'), findsOneWidget);
+    expect(find.text('Cumhuriyet Caddesi Dükkânı'), findsNothing);
+
+    // İlan detayına gir ve mülk sahibiyle pazarlık sohbetini aç.
+    await tester.ensureVisible(find.text('Sakin Sokak Dükkânı'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sakin Sokak Dükkânı'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nuri Bey ile Pazarlık Et'), findsOneWidget);
+    final chatButton = find.byKey(const Key('detail_chat_landlord_prop_semt'));
+    await tester.ensureVisible(chatButton);
+    await tester.pumpAndSettle();
+    await tester.tap(chatButton);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Gündem:'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('chat_message_field')), 'kirayı 19.200 TL yapalım');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('chat_send_button')));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.contracts.negotiatedRents['prop_semt'], 1920000);
+    expect(find.textContaining('Anlaştık'), findsOneWidget);
+
+    // Sohbetten dönünce ilanda pazarlık etiketi görünür.
+    await tester.tap(find.byKey(const Key('subpage_back')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Pazarlık yapıldı'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pazarlık yapıldı'), findsOneWidget);
+
+    // Satılık filtresinde yalnızca satılık ilanlar listelenir.
+    await tester.ensureVisible(find.text('Satılık'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Satılık'));
+    await tester.pumpAndSettle();
+    expect(find.text('Merkez Mahallesi Dükkânı'), findsWidgets);
+    expect(find.text('Sakin Sokak Dükkânı'), findsNothing);
+    expect(find.text('Cumhuriyet Caddesi Dükkânı'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

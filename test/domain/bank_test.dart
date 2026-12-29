@@ -196,16 +196,17 @@ void main() {
         amountKurus: 5000000,
         termMonths: 6,
       ).state;
-      // Likidi vadeli mevduata kilitle: taksit ödeme gücü kalmaz.
+      // Likidin büyük kısmını vadeli mevduata kilitle: günlük giderler ödenebilirken
+      // 30. gündeki kredi taksitine yetecek likit kalmaz (yeni borç/iflas kuralları tetiklenmez).
       final cash = LedgerMath.cash(borrowed);
       final locked = BankCommands.openDeposit(
         base: borrowed,
         content: content,
         bankId: 'bank_tarim',
-        amountKurus: (cash ~/ 100000) * 100000,
+        amountKurus: ((cash - 4600000) ~/ 100000) * 100000,
         termDays: 180,
       ).state;
-      expect(LedgerMath.freeCash(locked), lessThan(100000));
+      expect(LedgerMath.freeCash(locked), lessThan(5000000));
 
       final late = runDays(content, locked, 31).state;
       final loan = late.finance.loans.single;

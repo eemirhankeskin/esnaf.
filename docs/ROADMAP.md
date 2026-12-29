@@ -31,7 +31,7 @@ bağlantılar doğurur.
 | Güncelleme 1 | NPC yüzleri, sosyal ilişkiler, sohbet | **Kısmen tamam** — NPC çekirdeği, kural tabanlı sohbet, ihtiyaç/hedef, puanlı utility AI kararları, önem puanlı olay hafızası, NPC inisiyatifi (kendiliğinden mesaj, okunmamış rozeti, gündem çubuğu), zaman blokları ve 5 sekmeli yapı çalışıyor. NPC/çalışan yüz portreleri (assetler) henüz yok. |
 | Güncelleme 2 | Aile, ev, kişisel yaşam | Planlandı — aile büyütme, ev, kişisel ihtiyaç ve günlük program derinleşecek. |
 | Güncelleme 3 | Araçlar ve araç galerisi | Planlandı — kişisel/ticari araç sahipliği, ikinci el piyasa, galeri sektörü. |
-| Güncelleme 4 | Dükkân kiralama, satın alma, sözleşmeler | **Kısmen tamam** — 4 dükkân ilanı, kira sözleşmesi maddeleri (süre, artış, depozito, erken fesih, bakım), deterministik pazarlık, taşınma, mevcut dükkânı satın alma, yıllık artış/yenileme, kayıt v4. İlan pazarına ilan verme, başkasına kiraya verme ve ihlal hukuku henüz yok. |
+| Güncelleme 4 | Dükkân kiralama, satın alma, sözleşmeler | **Büyük ölçüde tamam** — Sahibinden ilan filtreleri/favoriler/detay, kira sözleşmesi maddeleri, deterministik pazarlık, taşınma, mevcut dükkânı satın alma, yıllık artış/yenileme, WhatsApp’tan mülk sahibiyle kira pazarlığı, kira ihlali (ihtar, hukuki tazminat, depozito kaybı), 90 günlük bakım olayları, kayıt v6. Eksikler: oyuncunun kendi ilanını vermesi, başkasına kiraya verme, araç/ev/arsa ilanları. |
 | Güncelleme 5 | Arazi ve gayrimenkul | Planlandı — arsa/tarla/konut/ticari mülk alım-satımı, kira geliri, tadilat, portföy; gayrimenkul şirketi. |
 | Güncelleme 6 | Kafe ve restoran | Planlandı — menü/reçete, malzeme tedariki, mutfak/servis personeli. |
 | Güncelleme 7 | Yeni sektörler ve çoklu şirket yönetimi | Planlandı — galeri, giyim, elektronik, inşaat, lojistik, tarım, üretim, turizm, akaryakıt; müdür atama ve holding yapısı. |
@@ -142,8 +142,10 @@ genişletilebilir tutulur (henüz oyunda aktif olmayanlar için taslak sözleşm
 - Yaşam ve sosyal katman: 15 NPC, kural tabanlı sohbet, ihtiyaç/hedef, puanlı utility AI,
   önemli olay hafızası, NPC inisiyatifi, zaman blokları, enerji/moral/sosyal ihtiyaç, müşteri şikâyet çözümü.
 - Mesajla işlem: tedarikçiye yazılan sipariş (“20 tane cips”, “2 koli süt”), bankaya yazılan
-  talimatlar (yatır/çek/kredi/mevduat/POS) ve çalışanın satış verisine dayalı sipariş/indirim
-  önerileri; Mahalle Fırını’nın günlük otomatik ekmek teslimatı.
+  talimatlar (yatır/çek/kredi/mevduat/POS), mülk sahibiyle kira pazarlığı ve çalışanın satış
+  verisine dayalı sipariş/indirim önerileri; Mahalle Fırını’nın günlük otomatik ekmek teslimatı.
+- Sahibinden ve sözleşme derinleştirme (Aşama 3): ilan filtreleri, favoriler, ilan detayı,
+  WhatsApp’tan kira pazarlığı, kira ihlali ihtar/hukuki tazminat/depozito kaybı, 90 günlük bakım olayları.
 - Arayüz: **telefon kabuğu (Aşama 1)** — ana ekran, uygulama ızgarası ve dock; WhatsApp, Mail,
   Bankacılık, Pazar, Şirketim, Çalışanlar, Sahibinden, e-Devlet, Yaşam, Ayarlar uygulamaları tek
   kayıttan yönetilir; pixel-art asset sistemi ve `esnaf.` markası.
