@@ -66,11 +66,12 @@ Bu depoya **kullanıcı açıkça onay vermeden `git push` yapılmaz**. Uzak dep
 
 ## Görsel varlıklar (pixel-art)
 
-Arayüz modern ve yumuşak kalır; kart içi görseller detaylı pixel-art olacaktır. `assets/images/` altına konan dosyalar `PixelIllustration` bileşeniyle otomatik kullanılır; dosya yoksa aynı ölçüde ikon yedeği gösterilir.
+Arayüz modern ve yumuşak kalır; kart içi görseller detaylı pixel-art olarak eklendi. `assets/images/` altına konan dosyalar `PixelIllustration` bileşeniyle kullanılır.
 
-Beklenen dosyalar: `store_market.png` (mağaza), `warehouse.png`, `factory.png`, `office.png`, `mall_store.png`, `van.png`, `truck.png`, `parcel.png`, `bank.png`, `owner.png`, `cat_gida.png`, `cat_icecek.png`, `cat_temizlik.png`, `cat_atistirmalik.png`, `cat_temel.png`, `app_icon.png`.
+- **Eklenenler:** `store_market.png` (şeffaf arka planlı, tabelası boş; dükkân adı tabelaya dinamik yazılır), `van.png` (tedarik sekmesi), `app_icon.png` (iOS uygulama ikonu).
+- **Beklenen diğerleri:** `warehouse.png`, `factory.png`, `office.png`, `mall_store.png`, `truck.png`, `parcel.png`, `bank.png`, `owner.png`, `employee_1.png` … `employee_4.png`, `cat_gida.png`, `cat_icecek.png`, `cat_temizlik.png`, `cat_atistirmalik.png`, `cat_temel.png`.
 
-Kurallar: şeffaf arka planlı PNG, yaklaşık 96–160 px mantıksal pixel çözünürlüğün nearest-neighbor ile 1024×1024’e büyütülmüş hali, 3/4 veya yan görünüm, net koyu kontur, hafif doku, ortak palet ve ışık, yazı/logo yok. **Dükkân adları oyuncu tarafından değiştirilebildiği için mağaza görselindeki tabelada sabit bir isim olmamalıdır; tabelası boş/yazısız market görseli gerekir.** Uygulama ikonu şu an Flutter varsayılanıdır; `app_icon.png` geldiğinde değiştirilecektir.
+Kurallar: şeffaf arka planlı PNG, yaklaşık 96–160 px mantıksal pixel çözünürlüğün nearest-neighbor ile büyütülmüş hali, 3/4 veya yan görünüm, net koyu kontur, hafif doku, ortak palet ve ışık, yazı/logo yok. **Dükkân adları oyuncu tarafından değiştirilebildiği için mağaza görselindeki tabelada sabit bir isim olmamalıdır; tabelası boş/yazısız market görseli gerekir.**
 
 ## Kapsam dışı (sonraki sürümler)
 

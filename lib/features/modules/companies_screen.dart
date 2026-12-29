@@ -91,7 +91,7 @@ class CompaniesScreen extends ConsumerWidget {
                       assetName: 'store_market.png',
                       fallbackIcon: Icons.storefront_rounded,
                       width: 82,
-                      height: 50,
+                      height: 52,
                       fallbackCircle: false,
                     ),
                     const SizedBox(width: 12),

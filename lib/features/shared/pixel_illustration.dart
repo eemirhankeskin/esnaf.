@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 
-/// `assets/images/` altındaki pixel-art görseli gösterir; görsel henüz yoksa
-/// aynı ölçüde yumuşak bir ikon yedeği kullanır. Pixel görseller bulanıklaşmaması
-/// için `FilterQuality.none` ile çizilir.
-class PixelIllustration extends StatelessWidget {
+/// Market görselindeki boş tabelanın, kırpılmış görsele göre normalize dikdörtgeni.
+/// Dükkân adı bu alanın üzerine yazılır; böylece her dükkân kendi tabelasını taşır.
+const Rect kStoreSignRect = Rect.fromLTWH(0.3002, 0.0946, 0.3996, 0.1194);
+
+/// `assets/images/` altındaki pixel-art görseli gösterir; görsel yoksa aynı
+/// ölçüde yumuşak bir ikon yedeği kullanır. Pixel görseller bulanıklaşmaması
+/// için `FilterQuality.none` ile çizilir. [overlayText] ve [overlayRect]
+/// verilirse metin görselin ilgili alanına (ör. market tabelası) yazılır.
+class PixelIllustration extends StatefulWidget {
   const PixelIllustration({
     super.key,
     required this.assetName,
@@ -14,6 +19,8 @@ class PixelIllustration extends StatelessWidget {
     this.width,
     this.height,
     this.fallbackCircle = true,
+    this.overlayText,
+    this.overlayRect,
   });
 
   final String assetName;
@@ -22,19 +29,72 @@ class PixelIllustration extends StatelessWidget {
   final double? width;
   final double? height;
   final bool fallbackCircle;
+  final String? overlayText;
+  final Rect? overlayRect;
+
+  @override
+  State<PixelIllustration> createState() => _PixelIllustrationState();
+}
+
+class _PixelIllustrationState extends State<PixelIllustration> {
+  bool _failed = false;
+
+  @override
+  void didUpdateWidget(covariant PixelIllustration oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.assetName != widget.assetName) _failed = false;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final w = width ?? size;
-    final h = height ?? size;
+    final w = widget.width ?? widget.size;
+    final h = widget.height ?? widget.size;
+    final text = widget.overlayText?.trim();
+    final showOverlay = !_failed && text != null && text.isNotEmpty && widget.overlayRect != null;
     return SizedBox(
       width: w,
       height: h,
-      child: Image.asset(
-        'assets/images/$assetName',
-        fit: BoxFit.contain,
-        filterQuality: FilterQuality.none,
-        errorBuilder: (_, _, _) => _Fallback(width: w, height: h, icon: fallbackIcon, circle: fallbackCircle),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            'assets/images/${widget.assetName}',
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.none,
+            errorBuilder: (_, _, _) {
+              if (!_failed) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted && !_failed) setState(() => _failed = true);
+                });
+              }
+              return _Fallback(width: w, height: h, icon: widget.fallbackIcon, circle: widget.fallbackCircle);
+            },
+          ),
+          if (showOverlay)
+            Positioned(
+              left: widget.overlayRect!.left * w,
+              top: widget.overlayRect!.top * h,
+              width: widget.overlayRect!.width * w,
+              height: widget.overlayRect!.height * h,
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    text,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: h * 0.125,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                      height: 1.0,
+                      letterSpacing: h * 0.002,
+                      shadows: const [Shadow(color: Color(0x66000000), offset: Offset(0, 1))],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

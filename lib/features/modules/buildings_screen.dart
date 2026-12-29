@@ -39,7 +39,7 @@ class BuildingsScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Container(
-                  height: 150,
+                  height: 176,
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
@@ -59,8 +59,10 @@ class BuildingsScreen extends ConsumerWidget {
                           assetName: 'store_market.png',
                           fallbackIcon: Icons.storefront_rounded,
                           width: 244,
-                          height: 126,
+                          height: 155,
                           fallbackCircle: false,
+                          overlayText: s.store.name,
+                          overlayRect: kStoreSignRect,
                         ),
                       ),
                     ],

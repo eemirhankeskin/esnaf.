@@ -8,6 +8,7 @@ import '../../application/session/providers.dart';
 import '../../core/money.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/content/content_models.dart';
+import '../shared/pixel_illustration.dart';
 import '../shared/soft_widgets.dart';
 import 'product_sheet.dart';
 
@@ -195,12 +196,18 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
     }
     return [
       SoftCard(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const Icon(Icons.lightbulb_outline_rounded, color: AppColors.primary, size: 20),
-            const SizedBox(width: 10),
+            const PixelIllustration(
+              assetName: 'van.png',
+              fallbackIcon: Icons.local_shipping_outlined,
+              width: 112,
+              height: 51,
+              fallbackCircle: false,
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
                 'Her ürün kartında tedarikçi tekliflerini karşılaştırabilirsin. Ucuz teklifler daha uzun teslim süresi ve daha yüksek minimum sipariş ister. Hızlı Sipariş, önce en hızlı teslim eden tedarikçiyi seçer.',
