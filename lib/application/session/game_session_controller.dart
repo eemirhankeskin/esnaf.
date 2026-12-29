@@ -6,6 +6,7 @@ import '../../domain/commands/banking_commands.dart';
 import '../../domain/commands/command_outcome.dart';
 import '../../domain/commands/inbox_commands.dart';
 import '../../domain/commands/market_commands.dart';
+import '../../domain/commands/social_commands.dart';
 import '../../domain/commands/staff_commands.dart';
 import '../../domain/commands/store_commands.dart';
 import '../../domain/content/content_models.dart';
@@ -213,6 +214,18 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
 
   Future<CommandResult> renameStore(String storeId, String newName) => _mutate(
         (s, c, _) => StoreCommands.renameStore(base: s, content: c, storeId: storeId, newName: newName),
+      );
+
+  Future<CommandResult> sendChatMessage(String npcId, String optionId) => _mutate(
+        (s, c, _) => SocialCommands.sendChatMessage(base: s, content: c, npcId: npcId, optionId: optionId),
+      );
+
+  Future<CommandResult> spendTimeWithNpc(String npcId) => _mutate(
+        (s, c, _) => SocialCommands.spendTimeWithNpc(base: s, content: c, npcId: npcId),
+      );
+
+  Future<CommandResult> restAtHome() => _mutate(
+        (s, c, _) => SocialCommands.restAtHome(base: s, content: c),
       );
 
   Future<CommandResult> markRead(String messageId) {

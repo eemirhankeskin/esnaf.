@@ -24,9 +24,10 @@
 - Mobil öncelikli, dikey ve ferah kart arayüzü: açık pastel mavi/lavanta zemin, yumuşak gölgeli beyaz kartlar, tek mavi vurgu, pill etiketler, yüzen alt navigasyon.
 - Kart içi görseller: **detaylı pixel-art** (net koyu kontur, hafif doku, 3/4 veya yan görünüm, ortak palet/ışık). Oyun hamuru/clay stili kullanılmaz. Görseller `assets/images/` altına şeffaf PNG olarak konur; yoksa ikon yedeği gösterilir.
 - **Her dükkânın adı değiştirilebilir olmalıdır** (`StoreCommands.renameStore`). Varsayılan adlar marka gibi sabitlenmez. Bu yüzden mağaza görsellerinde tabelada sabit isim/isim yazısı olmamalıdır (boş tabela veya yazısız vitrin).
-- Ana sekmeler: Ana, Pazar, Finans, Gelen, Modül. Diğer ekranlara Modül ızgarasından gidilir.
-- MVP: tek şirket, tek dükkân, tek şube; ürün, stok, tedarik, manuel fiyat, 3 segment, satış, personel, enflasyon/talep, kredi/mevduat, rapor, gelen kutusu, kayıt.
-- Kapsam dışı (MVP): çoklu sektör, fabrika, şirket satın alma, holding, borsa, gayrimenkul portföyü, gelişmiş rakip AI, kampanya, vergi, fire.
+- Ana sekmeler: Yaşam, Şirket, Pazar, Finans, Sohbet. Şirket sekmesi “Özet” ve “Modüller” görünümlerini içerir; eski Gelen Kutusu, Sohbet sekmesindeki “Bildirimler” bölümüdür.
+- Hedef tür: Business Simulation + Life Simulation + Social Simulation. İşletme çekirdeği korunarak üzerine yaşam/sosyal katman modüler eklenir.
+- MVP: tek şirket, tek dükkân, tek şube; ürün, stok, tedarik, manuel fiyat, 3 segment, satış, personel, enflasyon/talep, kredi/mevduat, rapor, gelen kutusu, kayıt; ek olarak NPC/sosyal çekirdek, kural tabanlı sohbet, zaman blokları ve enerji/moral/sosyal ihtiyaç.
+- Henüz kapsam dışı (sonraki aşamalar): müşteriyle mağaza içi çok turlu pazarlık/şikâyet akışı (L4’ün kalanı), araç ve gayrimenkul sahipliği (L5), gerçek yerel LLM adaptörü (L6), aile/evlilik/çocuk, avukat-muhasebeci, reklam/kampanya, ek kredi türleri, çoklu sektör, fabrika, holding, borsa, vergi, fire.
 
 ## Mimari kurallar
 - `domain` saf Dart'tır; Flutter/Hive import etmez. `data` Hive ve JSON'a bağlıdır; `application` Riverpod oturumunu yönetir; `features` yalnızca arayüzdür.
@@ -58,7 +59,17 @@
 - Kredi faizi = politika faizi + banka marjı + risk primi − ilişki indirimi; mevduat faizi = politika faizi + banka marjı + vade primi. Oranlar `banks.json` ve `balance.json` içinden yönetilir.
 - POS: kartlı satışta brüt gelir `income.sales`, net alacak `asset.posReceivable`, komisyon `expense.posCommission` olarak kaydedilir; tahsilat `posReceivable` → `asset.cash` + vadesiz hesap olarak `posSettlementDays` sonra gerçekleşir. POS aylık ücreti `expense.bankFees`’tir.
 - Transfer ücreti `expense.bankFees`; transferin kendisi toplam nakdi değiştirmez. `assertBalanced` ayrıca `asset.posReceivable = bekleyen net POS tahsilatları` eşitliğini doğrular.
-- Kayıt biçimi v2’dir; v1 kayıtları `SaveCodec._migrateV1ToV2` ile yüklenir. Eski kayıtların kredi notu 1.9 ile ölçeklenir, banka kimlikleri eşlenir, bankacılık alanları sıfırdan eklenir.
+- Kayıt biçimi v3’tür; v1 kayıtları `_migrateV1ToV2` → `_migrateV2ToV3`, v2 kayıtları `_migrateV2ToV3` ile yüklenir. v1→v2 eski kredi notunu 1.9 ile ölçekler, banka kimliklerini eşler, bankacılık alanlarını ekler; v2→v3 sosyal/yaşam durumunu sıfırdan ekler.
+
+## Sosyal ve yaşam katmanı (yeni vizyon)
+- NPC tanımları `assets/data/npcs.json` içindedir (`id`, `name`, `category`, `dialogueKind`, `role`, `bio`, `personality`, `linkedId`, varsayılan güven/ilişki/sadakat). Kategoriler: `aile`, `sosyal`, `sirket`, `banka`, `ticaret`, `musteri` (ileride `emlak`, `otomobil`).
+- Dinamik durum `SocialState` içindedir: `player` (ad, enerji, moral, sosyal ihtiyaç, `timeSlotsLeft`), `npcs` (`NpcState`: güven, ilişki, sadakat, son etkileşim günü, en fazla 10 `NpcMemory`, `topicLastUsedAt`) ve `messages` (`ChatMessage`, en fazla 300).
+- Tüm sosyal değerler 0–100 arasındadır. Sohbet seçenekleri `DialogueEngine` tarafından deterministik üretilir; LLM eklendiğinde yalnızca metin üretimi değişecek, mekanik sonuçlar `DialogueOption` alanlarından gelecek.
+- `SocialCommands.sendChatMessage` mesajları, güven/ilişki/sadakat değişimini, hafızayı ve konu bekleme süresini işler. `spendTimeWithNpc` yalnızca aile/sosyal kişilerle ve 1 zaman bloğu harcayarak çalışır; `restAtHome` 1 blok harcar. Bu komutların muhasebe etkisi yoktur.
+- Gün sonunda `SocialEngine` zaman bloklarını 4’e yeniler, enerjiyi +18 (en fazla 100), sosyal ihtiyacı −2 yapar; 3+ gündür ilgilenilmeyen aile/arkadaş ilişkisini −1 (çift farklarda güveni de −1) düşürür.
+- Sohbet UI: `lib/features/chat/chat_screen.dart` (kategoriler + Bildirimler), `chat_thread_screen.dart` (balonlar, cevap seçenekleri, hafıza, vakit geçirme); yaşam UI: `lib/features/life/life_screen.dart`; Şirket sekmesi: `lib/features/company/company_screen.dart`.
+- Müşteri diyalogları (`Sohbet → Müşteriler`) şu an temel düzeydedir: bozuk ürün şikâyetini çözme seçeneği itibar (+1) ve segment memnuniyetini (+2) etkiler; fiyat/deneyim/öneri seçenekleri yorum ve hafıza üretir. Çok turlu pazarlık/indirim ve mağaza içi anlık müşteri olayları henüz yoktur.
+- Sıradaki aşamalar: L4’ün kalanı (çok turlu mağaza içi müşteri diyalogları, indirim/pazarlık ve satış/tekrar gelme etkileri); L5 araç ve gayrimenkul; L6 tek yerel LLM adaptörü (kural motoru yedek).
 
 ## Kayıt
 - Hive CE; `slot_<id>` kutularında `head`, `backup` ve `journal_<revision>`.

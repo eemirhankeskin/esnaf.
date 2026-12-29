@@ -1,6 +1,7 @@
 import '../content/content_models.dart';
 import '../entities/banking.dart';
 import '../entities/economy.dart';
+import '../entities/social.dart';
 import '../entities/finance.dart';
 import '../entities/game_state.dart';
 import '../entities/operations.dart';
@@ -81,6 +82,19 @@ abstract final class NewGameFactory {
         posStartedDay: 0,
         posNextFeeDay: 0,
         pendingCardSettlements: [],
+      ),
+      social: SocialState(
+        player: PlayerState.initial(),
+        npcs: {
+          for (final npc in content.npcs)
+            npc.id: NpcState(
+              id: npc.id,
+              trust: npc.defaultTrust,
+              relationship: npc.defaultRelationship,
+              loyalty: npc.defaultLoyalty,
+            ),
+        },
+        messages: [],
       ),
       inbox: [],
       reports: [],

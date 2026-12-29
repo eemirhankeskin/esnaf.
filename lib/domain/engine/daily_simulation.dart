@@ -11,6 +11,7 @@ import 'message_sink.dart';
 import 'operations_engine.dart';
 import 'report_engine.dart';
 import 'sales_engine.dart';
+import 'social_engine.dart';
 import 'staff_engine.dart';
 
 class SimulationOutcome {
@@ -114,6 +115,9 @@ abstract final class DailySimulation {
       date: date,
       ledger: ledger,
     );
+
+    // 6.5) Yaşam ve sosyal güncelleme (zaman blokları, ilişki aşınması)
+    SocialEngine.run(state: state, content: content, targetDay: targetDay);
 
     state.day = targetDay;
 

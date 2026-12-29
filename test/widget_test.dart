@@ -25,7 +25,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('iPhone 13 boyutunda yeni oyun, sipariş, gün ilerletme ve sekmeler', (tester) async {
+  testWidgets('iPhone 13 boyutunda yeni oyun, yaşam, sipariş, gün ilerletme ve sekmeler', (tester) async {
     final repo = MemoryGameRepository();
     await pumpApp(tester, repo);
 
@@ -36,13 +36,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    expect(find.text('Şirket nabzı'), findsOneWidget);
-    expect(find.text('Şirket değeri'), findsOneWidget);
+    // Yaşam sekmesi (açılış)
+    expect(find.text('Merhaba, Patron'), findsOneWidget);
+    expect(find.text('Bugün'), findsOneWidget);
+    expect(find.text('Kalan zaman'), findsOneWidget);
+    expect(find.text('Yakınların'), findsOneWidget);
     expect(find.byKey(const Key('advance_day_button')), findsOneWidget);
     expect(repo.slots.length, 1);
 
-    // Pazar sekmesi
+    await tester.tap(find.byKey(const Key('rest_at_home_button')));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.social.player.timeSlotsLeft, 3);
+    expect(repo.slots[1]!.state.social.player.energy, 96);
+
+    // Şirket sekmesi (Özet)
     await tester.tap(find.byKey(const Key('nav_1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Şirket nabzı'), findsOneWidget);
+    expect(find.text('Şirket değeri'), findsOneWidget);
+
+    // Pazar sekmesi
+    await tester.tap(find.byKey(const Key('nav_2')));
     await tester.pumpAndSettle();
     expect(find.text('Stok değeri'), findsOneWidget);
     await tester.tap(find.text('Hızlı Sipariş'));
@@ -69,9 +83,10 @@ void main() {
     await tester.tap(find.text('Tamam'));
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.day, 1);
+    expect(repo.slots[1]!.state.social.player.timeSlotsLeft, 4, reason: 'Yeni günde zaman blokları yenilenir');
 
     // Finans sekmesi
-    await tester.tap(find.byKey(const Key('nav_2')));
+    await tester.tap(find.byKey(const Key('nav_3')));
     await tester.pumpAndSettle();
     expect(find.text('Net varlık'), findsOneWidget);
     expect(find.text('Hesaplar'), findsOneWidget);
@@ -97,15 +112,39 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
-    // Gelen kutusu
-    await tester.tap(find.byKey(const Key('nav_3')));
+    // Sohbet sekmesi: aile kategorisi, sohbet ve vakit geçirme
+    await tester.tap(find.byKey(const Key('nav_4')));
+    await tester.pumpAndSettle();
+    expect(find.text('Tümü'), findsOneWidget);
+    await tester.tap(find.text('Aile').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Nermin Hanım'), findsOneWidget);
+    await tester.tap(find.text('Nermin Hanım'));
+    await tester.pumpAndSettle();
+    expect(find.text('Güven'), findsOneWidget);
+    expect(find.text('İlişki'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('chat_option_hal')));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.social.messages, isNotEmpty);
+    expect(repo.slots[1]!.state.social.npcs['npc_anne']!.relationship, 82);
+    await tester.tap(find.byKey(const Key('chat_spend_time_button')));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.social.player.timeSlotsLeft, 3);
+    expect(repo.slots[1]!.state.social.npcs['npc_anne']!.relationship, 87);
+    await tester.tap(find.byKey(const Key('subpage_back')));
+    await tester.pumpAndSettle();
+
+    // Sohbet içindeki Bildirimler bölümü (eski Gelen Kutusu)
+    await tester.tap(find.textContaining('Bildirimler'));
     await tester.pumpAndSettle();
     expect(find.text('Gelen Kutusu'), findsOneWidget);
 
-    // Modül ızgarası ve alt ekranlar
-    await tester.tap(find.byKey(const Key('nav_4')));
+    // Şirket -> Modüller ızgarası ve alt ekranlar
+    await tester.tap(find.byKey(const Key('nav_1')));
     await tester.pumpAndSettle();
-    expect(find.text('Modüller'), findsOneWidget);
+    await tester.tap(find.text('Modüller').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Modüller'), findsWidgets);
     expect(find.text('Şirketlerim'), findsOneWidget);
 
     await tester.tap(find.text('Şirketlerim'));
@@ -149,13 +188,40 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('banka sohbeti güven ve hafızayı günceller; banka kategorisi açılır', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Yeni Oyun').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('nav_4')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Banka').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Tarım Bankası Temsilcisi'), findsOneWidget);
+    await tester.tap(find.text('Tarım Bankası Temsilcisi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Güven'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('chat_option_oranlar')));
+    await tester.pumpAndSettle();
+    final npc = repo.slots[1]!.state.social.npcs['npc_banka_tarim']!;
+    expect(npc.trust, 56, reason: 'Varsayılan 55 güven +1');
+    expect(npc.lastInteractionDay, 1);
+    expect(repo.slots[1]!.state.social.messages.length, 2);
+    expect(repo.slots[1]!.state.social.messages.last.text, contains('Tarım Bankası'));
+    await tester.tap(find.byKey(const Key('subpage_back')));
+    await tester.pumpAndSettle();
+    expect(find.text('Tarım Bankası Temsilcisi'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('kredi ve mevduat alt kartı açılır; mevcut kayıt ana menüden yüklenir', (tester) async {
     final repo = MemoryGameRepository();
     await pumpApp(tester, repo);
     await tester.tap(find.text('Yeni Oyun').first);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('nav_2')));
+    await tester.tap(find.byKey(const Key('nav_3')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Kredi Al'));
     await tester.pumpAndSettle();
@@ -173,9 +239,16 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     expect(find.text('Mevduatı Aç'), findsNothing);
+    // İşlem bildirimlerinin (SnackBar) kapanmasını bekle; aksi halde alt kartları kapatabilir.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
 
     // Kayıtlar ekranından ana menüye dönüp kaydı yeniden yükle.
-    await tester.tap(find.byKey(const Key('nav_4')));
+    await tester.tap(find.byKey(const Key('nav_1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Modüller').first);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Kayıtlar'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Kayıtlar'));
     await tester.pumpAndSettle();
@@ -188,7 +261,11 @@ void main() {
 
     await tester.tap(find.text('Devam Et').first);
     await tester.pumpAndSettle();
+    expect(find.text('Bugün'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('nav_1')));
+    await tester.pumpAndSettle();
     expect(find.text('Şirket nabzı'), findsOneWidget);
     expect(repo.slots[1]!.state.finance.loans.length, 1);
+    expect(tester.takeException(), isNull);
   });
 }

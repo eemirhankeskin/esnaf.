@@ -4,15 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/session/game_session.dart';
 import '../../application/session/providers.dart';
 import '../../core/theme/app_theme.dart';
-import '../dashboard/dashboard_screen.dart';
+import '../chat/chat_screen.dart';
+import '../company/company_screen.dart';
 import '../finance/finance_screen.dart';
-import '../inbox/inbox_screen.dart';
+import '../life/life_screen.dart';
 import '../market/market_screen.dart';
 import '../modules/buildings_screen.dart';
 import '../modules/companies_screen.dart';
 import '../modules/employees_screen.dart';
 import '../modules/management_screen.dart';
-import '../modules/modules_screen.dart';
 import '../modules/reports_screen.dart';
 import '../modules/saves_screen.dart';
 import '../shared/soft_widgets.dart';
@@ -28,23 +28,42 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> {
+  // 0 Yaşam, 1 Şirket, 2 Pazar, 3 Finans, 4 Sohbet
   int _tab = 0;
+  final ValueNotifier<int> _companyView = ValueNotifier(0); // 0 özet, 1 modüller
+  final ValueNotifier<int> _chatMode = ValueNotifier(0); // 0 sohbet, 1 bildirimler
+
+  @override
+  void dispose() {
+    _companyView.dispose();
+    _chatMode.dispose();
+    super.dispose();
+  }
 
   void _goTab(int index) {
     if (_tab == index) return;
     setState(() => _tab = index);
   }
 
+  void _openInbox() {
+    _chatMode.value = 1;
+    _goTab(4);
+  }
+
   void _openTarget(String target) {
     switch (target) {
       case 'market':
-        _goTab(1);
-      case 'finance':
         _goTab(2);
-      case 'inbox':
+      case 'finance':
         _goTab(3);
-      case 'modules':
+      case 'inbox':
+        _openInbox();
+      case 'chat':
+        _chatMode.value = 0;
         _goTab(4);
+      case 'modules':
+        _companyView.value = 1;
+        _goTab(1);
       case 'companies':
         _push(const CompaniesScreen());
       case 'personnel':
@@ -77,7 +96,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     if (updated == null || report == null) return;
     final goInbox = await showDailyReportSheet(context, session: updated, report: report);
     if (goInbox == true && mounted) {
-      setState(() => _tab = 3);
+      _openInbox();
     }
   }
 
@@ -101,11 +120,16 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                   child: IndexedStack(
                     index: _tab,
                     children: [
-                      DashboardScreen(session: s, onOpenInbox: () => _goTab(3), onOpenTarget: _openTarget),
+                      LifeScreen(session: s),
+                      CompanyScreen(
+                        session: s,
+                        onOpenInbox: _openInbox,
+                        onOpenTarget: _openTarget,
+                        viewNotifier: _companyView,
+                      ),
                       MarketScreen(session: s),
                       FinanceScreen(session: s),
-                      InboxScreen(session: s, onOpenTarget: _openTarget),
-                      ModulesScreen(session: s, onOpen: _openTarget),
+                      ChatScreen(session: s, onOpenTarget: _openTarget, modeNotifier: _chatMode),
                     ],
                   ),
                 ),
@@ -171,11 +195,11 @@ class _NavSpec {
 }
 
 const _navSpecs = [
-  _NavSpec('Ana', Icons.home_outlined, Icons.home_rounded),
+  _NavSpec('Yaşam', Icons.favorite_border_rounded, Icons.favorite_rounded),
+  _NavSpec('Şirket', Icons.apartment_outlined, Icons.apartment_rounded),
   _NavSpec('Pazar', Icons.storefront_outlined, Icons.storefront_rounded),
   _NavSpec('Finans', Icons.bar_chart_outlined, Icons.bar_chart_rounded),
-  _NavSpec('Gelen', Icons.inbox_outlined, Icons.inbox_rounded),
-  _NavSpec('Modül', Icons.grid_view_outlined, Icons.grid_view_rounded),
+  _NavSpec('Sohbet', Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded),
 ];
 
 class _SoftBottomNav extends StatelessWidget {
@@ -224,7 +248,7 @@ class _SoftBottomNav extends StatelessWidget {
                       alignment: Alignment.center,
                       children: [
                         Icon(selected ? spec.activeIcon : spec.icon, size: 22, color: selected ? AppColors.primary : AppColors.textSecondary),
-                        if (i == 3 && unreadCount > 0)
+                        if (i == 4 && unreadCount > 0)
                           Positioned(
                             right: 4,
                             top: 3,

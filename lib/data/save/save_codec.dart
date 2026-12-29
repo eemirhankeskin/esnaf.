@@ -6,7 +6,7 @@ import '../../domain/repositories/game_repositories.dart';
 
 /// Kayıt başlıklarını kodlar, kontrol toplamını doğrular ve sürüm migrasyonlarını yönetir.
 abstract final class SaveCodec {
-  static const int currentFormatVersion = 2;
+  static const int currentFormatVersion = 3;
 
   static const Map<String, String> _legacyBankIds = {
     'bank_guven': 'bank_tarim',
@@ -16,6 +16,7 @@ abstract final class SaveCodec {
 
   static Map<int, Map<String, dynamic> Function(Map<String, dynamic>)> _builtInMigrations() => {
         2: _migrateV1ToV2,
+        3: _migrateV2ToV3,
       };
 
   static Map<int, Map<String, dynamic> Function(Map<String, dynamic>)> _migrations = _builtInMigrations();
@@ -182,6 +183,26 @@ abstract final class SaveCodec {
       'posStartedDay': 0,
       'posNextFeeDay': 0,
       'pendingCardSettlements': <dynamic>[],
+    };
+    return {...head, 'state': state};
+  }
+
+  static Map<String, dynamic> _migrateV2ToV3(Map<String, dynamic> head) {
+    final state = Map<String, dynamic>.from(head['state'] as Map);
+    state['stateVersion'] = 3;
+
+    // Eski kayıtlarda sosyal/yaşam katmanı yoktur: oyuncu enerjik ve zaman blokları dolu başlar,
+    // NPC durumları ilk etkileşimde içerikteki varsayılanlardan oluşturulur.
+    state['social'] = {
+      'player': {
+        'name': 'Patron',
+        'energy': 80,
+        'morale': 70,
+        'socialNeed': 60,
+        'timeSlotsLeft': 4,
+      },
+      'npcs': <String, dynamic>{},
+      'messages': <dynamic>[],
     };
     return {...head, 'state': state};
   }

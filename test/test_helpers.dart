@@ -28,6 +28,7 @@ GameContent loadTestContent() {
     events: read('events'),
     names: read('names'),
     newGame: read('new_game'),
+    npcs: read('npcs'),
   );
 }
 

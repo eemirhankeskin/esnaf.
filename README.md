@@ -13,18 +13,19 @@ iPhone 13 hedefli, dikey ve çevrimdışı çalışan bir perakende işletme sim
 - **Finans ve bankacılık:** Çift kayıtlı defter, gelir tablosu, bilanço, **üç özgün banka (Tarım Bankası, NetPara, Emek Bankası)**: banka kartı görünümleri/amblemleri, vadesiz hesaplar, serbest nakit ↔ vadesiz hesap, bankalar arası transfer ve banka bazlı ücretler, POS başvurusu/değiştirme (komisyon, hesaba geçiş süresi, aylık ücret, gecikmeli tahsilat alacağı), 7/30/90/180/365 günlük vadeli mevduat ve erken bozma, banka politikalarına göre eşit taksitli kredi, 0–1900 kredi notu ve yedi derece, banka bazlı limit/faiz/risk primi, asgari not ve büyük kredi eşiği, müşteri ilişkisi seviyeleri (0–5) ve faiz/POS indirimleri.
 - **Tarih gösterimi:** Ekranlarda “Gün N” sayacı yerine oyun takvimindeki tarih gösterilir (ör. “1 Ocak 2026 tamamlandı”, sipariş teslim tarihi, kredi vadesi, mevduat vadesi, işlem tarihleri, kayıt özetleri).
 - **Raporlar:** Günlük rapor, haftalık ve aylık özetler; gelen kutusu; hedefler.
-- **Kayıt:** Hive CE üzerinde 3 yuva, her işlemde otomatik kayıt, yedek başlık, kontrol toplamı ve **v1 → v2 kayıt migrasyonu** (eski banka kimlikleri, 0–1000 kredi notu → 0–1900, yeni bankacılık alanları).
-- **Arayüz:** Referans tasarıma uygun açık pastel, yumuşak kartlar; mobil öncelikli 390×844 (iPhone 13) düzeni; Ana / Pazar / Finans / Gelen / Modül sekmeleri; sağ altta “Devam Et”.
+- **Yaşam ve sosyal katman (yeni vizyon – ilk dilim):** 15 NPC (aile, arkadaşlar, çalışan, banka temsilcileri, tedarikçiler, müşteriler) kişilik, güven, ilişki, sadakat, hafıza ve konu bekleme süresiyle tutulur. Oyuncunun enerji, moral, sosyal ihtiyaç ve günlük 4 zaman bloğu vardır; sohbet/vakit geçirme/dinlenme zaman harcar, sipariş/fiyat/kredi işlemleri harcamaz. Kural/template tabanlı deterministik diyalog motoru (banka faiz/POS, tedarikçi teklifleri, çalışan memnuniyeti, müşteri fiyat/deneyim yorumları gibi güncel oyun verisini kullanır) çalışır; yerel LLM sonradan aynı arayüze adaptör olarak bağlanacak. İhmal edilen yakın ilişkiler gün geçtikçe zayıflar. Müşteri sohbetlerinde bozuk ürün şikâyetini çözmek gibi seçenekler şirket itibarını ve segment memnuniyetini etkiler.
+- **Kayıt:** Hive CE üzerinde 3 yuva, her işlemde otomatik kayıt, yedek başlık, kontrol toplamı ve **v1 → v2 → v3 kayıt migrasyonu** (v2: banka kimlikleri, 0–1000 kredi notu → 0–1900, yeni bankacılık alanları; v3: sosyal/yaşam durumu).
+- **Arayüz:** Referans tasarıma uygun açık pastel, yumuşak kartlar; mobil öncelikli 390×844 (iPhone 13) düzeni; Yaşam / Şirket / Pazar / Finans / Sohbet sekmeleri; sağ altta “Devam Et”.
 
 ## Ekran görüntüsü düzeni
 
 | Sekme | İçerik |
 |---|---|
-| Ana | Şirket nabzı, şirket değeri + 7 günlük grafik, günlük özet, öncelikli işler, gelen kutusu önizlemesi, kasa ve depo kartları |
+| Yaşam | Oyuncu profili, günlük zaman blokları (4), enerji/moral/sosyal ihtiyaç, “Evde dinlen”, yakınlar listesi ve ilişki durumları |
+| Şirket | “Özet” (şirket nabzı, şirket değeri + 7 günlük grafik, günlük özet, öncelikli işler, gelen kutusu önizlemesi, kasa ve depo) ve “Modüller” (Şirketlerim, Personel, Binalar, Yönetim, Raporlar, Kayıtlar) |
 | Pazar | Ürün listesi, kategori filtresi, fiyat ve sipariş alt kartı, tedarikçiler, açık siparişler, Hızlı Sipariş |
 | Finans | Net varlık, grafik, kasa/stok/borç kartları, yaklaşan ödemeler, kredi/mevduat pozisyonları, gelir tablosu, bilanço, işlemler |
-| Gelen | Kategori filtreli mesajlar, okundu işaretleme, ilgili ekrana gitme |
-| Modül | Şirketlerim, Personel, Binalar, Yönetim, Raporlar, Kayıtlar |
+| Sohbet | “Sohbet” (Aile, Sosyal, Şirket, Banka, Ticaret, Müşteriler kategorileri; kişi kartları; birebir sohbet, cevap seçenekleri, hafıza, aile/arkadaşlarla vakit geçirme) ve “Bildirimler” (eski Gelen Kutusu: kategori filtreli mesajlar, okundu işaretleme, ilgili ekrana gitme) |
 
 ## Mimari
 
@@ -33,7 +34,7 @@ iPhone 13 hedefli, dikey ve çevrimdışı çalışan bir perakende işletme sim
 - `lib/application`: Riverpod oturum denetleyicisi; tüm mutasyonlar tek kuyruktan geçer.
 - `lib/data`: JSON içerik yükleyici, Hive CE kayıt deposu, kodlayıcı ve migrasyonlar.
 - `lib/features`: yalnızca arayüz, ekranlar, ortak soft/pixel bileşenleri.
-- `assets/data`: denge ayarları, ürünler, tedarikçiler, segmentler, bankalar, olaylar, yeni oyun senaryosu.
+- `assets/data`: denge ayarları, ürünler, tedarikçiler, segmentler, bankalar, olaylar, yeni oyun senaryosu, NPC tanımları (`npcs.json`).
 - `assets/images`: pixel-art görseller için ayrılmış klasör.
 
 Muhasebe, satış geliri ile satılan malın maliyetini ayırır; stok alımı gider değildir. Her işlem borç = alacak ve kasa ≥ 0 koşulundan geçer. Güncelleme önce çalışma kopyasında hesaplanır, başarılıysa `journal → backup → head` sırasıyla Hive’a yazılır; hata halinde yayınlanan durum değişmez.
@@ -48,7 +49,7 @@ flutter analyze
 flutter test
 ```
 
-Test kapsamı: içerik ve başlangıç bilançosu, defter ve komutlar, fiyat esnekliği, günlük simülasyon değişmezleri, kredi/mevduat/gecikme, Hive kayıt-kurtarma-migrasyon, 30 ve 365 günlük denge simülasyonları, iPhone 13 boyutunda widget akışları.
+Test kapsamı: içerik ve başlangıç bilançosu, defter ve komutlar, fiyat esnekliği, günlük simülasyon değişmezleri, kredi/mevduat/gecikme, Hive kayıt-kurtarma-migrasyon (v1 → v3), sosyal/yaşam komutları ve diyalog motoru, 30 ve 365 günlük denge simülasyonları, iPhone 13 boyutunda widget akışları (Yaşam, Şirket, Pazar, Finans, Sohbet).
 
 ## iOS / IPA
 

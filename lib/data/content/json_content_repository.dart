@@ -25,6 +25,7 @@ class JsonContentRepository implements ContentRepository {
     'events',
     'names',
     'new_game',
+    'npcs',
   ];
 
   @override
@@ -53,6 +54,7 @@ class JsonContentRepository implements ContentRepository {
       events: maps['events']!,
       names: maps['names']!,
       newGame: maps['new_game']!,
+      npcs: maps['npcs']!,
     );
     _cached = content;
     return content;

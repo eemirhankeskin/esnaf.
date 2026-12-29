@@ -298,6 +298,33 @@ class EventTemplate {
   final String body;
 }
 
+class NpcDef {
+  NpcDef.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        category = j['category'] as String,
+        dialogueKind = j['dialogueKind'] as String,
+        role = j['role'] as String,
+        bio = j['bio'] as String,
+        personality = ((j['personality'] as List?) ?? const []).cast<String>(),
+        linkedId = j['linkedId'] as String?,
+        defaultTrust = _i(j, 'defaultTrust', 50),
+        defaultRelationship = _i(j, 'defaultRelationship', 50),
+        defaultLoyalty = _i(j, 'defaultLoyalty', 50);
+
+  final String id;
+  final String name;
+  final String category;
+  final String dialogueKind;
+  final String role;
+  final String bio;
+  final List<String> personality;
+  final String? linkedId;
+  final int defaultTrust;
+  final int defaultRelationship;
+  final int defaultLoyalty;
+}
+
 class InitialEmployeeConfig {
   const InitialEmployeeConfig({required this.name, required this.age, required this.skill, required this.salaryKurus});
   final String name;
@@ -368,6 +395,7 @@ class GameContent {
     required this.shocks,
     required this.names,
     required this.newGame,
+    required this.npcs,
   })  : categoriesById = {for (final c in categories) c.id: c},
         productsById = {for (final p in products) p.id: p},
         suppliersById = {for (final s in suppliers) s.id: s},
@@ -376,6 +404,7 @@ class GameContent {
         locationsById = {for (final l in locations) l.id: l},
         banksById = {for (final b in banks) b.id: b},
         shocksByKind = {for (final s in shocks) s.kind: s},
+        npcsById = {for (final n in npcs) n.id: n},
         offersByProduct = _groupOffers(offers);
 
   final BalanceConfig balance;
@@ -390,6 +419,7 @@ class GameContent {
   final List<EventTemplate> shocks;
   final List<String> names;
   final NewGameConfig newGame;
+  final List<NpcDef> npcs;
 
   final Map<String, CategoryDef> categoriesById;
   final Map<String, ProductDef> productsById;
@@ -399,6 +429,7 @@ class GameContent {
   final Map<String, LocationDef> locationsById;
   final Map<String, BankDef> banksById;
   final Map<String, EventTemplate> shocksByKind;
+  final Map<String, NpcDef> npcsById;
   final Map<String, List<SupplierOfferDef>> offersByProduct;
 
   static Map<String, List<SupplierOfferDef>> _groupOffers(List<SupplierOfferDef> offers) {
@@ -418,6 +449,7 @@ class GameContent {
   SupplierDef supplier(String id) => suppliersById[id]!;
   SupplierOfferDef offer(String id) => offersById[id]!;
   BankDef bank(String id) => banksById[id]!;
+  NpcDef npc(String id) => npcsById[id]!;
   LocationDef location(String id) => locationsById[id]!;
 
   String categoryName(String id) => categoriesById[id]?.name ?? id;
@@ -468,6 +500,7 @@ class GameContent {
     required Map<String, dynamic> events,
     required Map<String, dynamic> names,
     required Map<String, dynamic> newGame,
+    required Map<String, dynamic> npcs,
   }) {
     final balanceConfig = BalanceConfig.fromJson(balance);
     final categoryList = (categories['categories'] as List)
@@ -531,6 +564,9 @@ class GameContent {
     }).toList();
     final nameList = (names['names'] as List).cast<String>();
     final newGameConfig = NewGameConfig.fromJson(newGame);
+    final npcList = (npcs['npcs'] as List)
+        .map((e) => NpcDef.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
 
     final content = GameContent(
       balance: balanceConfig,
@@ -545,6 +581,7 @@ class GameContent {
       shocks: shockList,
       names: nameList,
       newGame: newGameConfig,
+      npcs: npcList,
     );
     content.validate();
     return content;
