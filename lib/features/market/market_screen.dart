@@ -219,6 +219,45 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
         ),
       ),
       const SizedBox(height: 12),
+      SoftCard(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(15)),
+              child: const Icon(Icons.bakery_dining_rounded, color: AppColors.primary, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(content.bakery.name, style: AppText.bodyStrong),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Ekmek her sabah fırından otomatik gelir; stok ${content.bakery.dailyTargetStock} adede tamamlanır. '
+                    'Fırın fiyatı ${formatMoney(content.bakery.unitPriceKurus)} / adet, bedel ödeme gününde kasadan düşer.',
+                    style: AppText.small.copyWith(height: 1.4),
+                  ),
+                  const SizedBox(height: 9),
+                  const Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      SoftPill('Ekmek'),
+                      SoftPill.neutral('Her gün otomatik'),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 10),
       for (final supplier in content.suppliers) ...[
         Builder(builder: (context) {
           final offers = bySupplier[supplier.id] ?? const <SupplierOfferDef>[];

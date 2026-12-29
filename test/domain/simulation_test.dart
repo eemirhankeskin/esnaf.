@@ -21,8 +21,15 @@ void main() {
       expect(content.segments.length, 3);
       expect(content.categories.length, 5);
       expect(content.offers.length, greaterThan(50));
+      expect(content.bakery.productId, 'p_ekmek');
+      expect(content.bakery.name, 'Mahalle Fırını');
+      expect(content.bakery.dailyTargetStock, 40);
       for (final p in content.products) {
-        expect(content.offersByProduct[p.id]!.length, greaterThanOrEqualTo(2), reason: p.id);
+        if (p.id == content.bakery.productId) {
+          expect(content.offersByProduct[p.id] ?? const [], isEmpty, reason: 'Ekmek tedarikçi tekliflerinde yer almaz');
+        } else {
+          expect(content.offersByProduct[p.id]!.length, greaterThanOrEqualTo(2), reason: p.id);
+        }
         expect(p.baseRetailKurus, greaterThan(p.baseWholesaleKurus));
       }
       expect(content.seasonFor(content.product('p_su')).length, 12);
@@ -49,14 +56,15 @@ void main() {
       expect(() => LedgerMath.assertBalanced(s), returnsNormally);
     });
 
-    test('sıfır sermayeli oyun kredi çekmeden ilerleyebilir; ödenemeyen giderler borç olarak kalır', () {
+    test('sıfır sermayeli oyun kredi çekmeden ilerleyebilir; fırın borcu ve ödenemeyen giderler borç kalır', () {
       final start = newTestGame(content);
       final s = runDays(content, start, 6).state;
       expect(s.day, 6);
-      expect(LedgerMath.cash(s), 0);
+      expect(LedgerMath.cash(s), greaterThanOrEqualTo(0), reason: 'Fırından gelen ekmek satılırsa küçük nakit girişi olabilir');
       expect(s.finance.loans, isEmpty);
-      expect(LedgerMath.payables(s), greaterThan(0));
+      expect(LedgerMath.payables(s), greaterThan(0), reason: 'Fırın ekmek bedeli ve diğer giderler borç yazılır');
       expect(s.inbox.any((m) => m.title.contains('Ödeme yapılamadı')), isTrue);
+      expect(s.inbox.any((m) => m.title == 'Mahalle Fırını ekmek getirmeye başladı'), isTrue);
       LedgerMath.assertBalanced(s);
     });
 
@@ -129,15 +137,15 @@ void main() {
 
     test('enflasyon maliyet, kira, maaş ve fiyat endekslerini yükseltir', () {
       final start = deepStockGame(content, stockedTestGame(content));
-      final offer = content.offersByProduct['p_ekmek']!.first;
+      final offer = content.offersByProduct['p_sut']!.first;
       final initialOffer = MarketMath.offerPrice(start, offer);
-      final initialRef = MarketMath.referencePrice(start, content.product('p_ekmek'));
+      final initialRef = MarketMath.referencePrice(start, content.product('p_sut'));
       final initialRent = MarketMath.monthlyRent(start, content);
       final initialSalary = MarketMath.marketSalary(start, content);
       final after = runDays(content, start, 90).state;
       expect(after.economy.cpiIndexMicros, greaterThan(start.economy.cpiIndexMicros));
       expect(MarketMath.offerPrice(after, offer), greaterThan(initialOffer));
-      expect(MarketMath.referencePrice(after, content.product('p_ekmek')), greaterThan(initialRef));
+      expect(MarketMath.referencePrice(after, content.product('p_sut')), greaterThan(initialRef));
       expect(MarketMath.monthlyRent(after, content), greaterThan(initialRent));
       expect(MarketMath.marketSalary(after, content), greaterThan(initialSalary));
       expect(after.economy.policyRateBps, inInclusiveRange(500, 7000));

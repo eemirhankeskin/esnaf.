@@ -25,6 +25,7 @@ GameContent loadTestContent() {
     segments: read('segments'),
     locations: read('locations'),
     properties: read('properties'),
+    bakery: read('bakery'),
     competitors: read('competitors'),
     banks: read('banks'),
     events: read('events'),
@@ -69,6 +70,11 @@ GameState deepStockGame(GameContent content, GameState start, {int unitsPerProdu
   state.orders.clear();
   for (final p in content.products) {
     final ps = state.products[p.id]!;
+    if (p.id == content.bakery.productId) {
+      ps.stockUnits = unitsPerProduct;
+      ps.totalCostKurus = content.bakery.unitPriceKurus * unitsPerProduct;
+      continue;
+    }
     final offer = content.offersByProduct[p.id]!.first;
     final unitCost = (offer.baseUnitPriceKurus * state.economy.supplierCostIndexMicros / 1000000).round();
     ps.stockUnits = unitsPerProduct;

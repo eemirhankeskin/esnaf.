@@ -109,6 +109,9 @@ class ChatMessage {
     required this.day,
     this.read = true,
     this.proactive = false,
+    this.actionKind,
+    this.actionData,
+    this.actionDone = false,
   });
 
   final String id;
@@ -121,6 +124,13 @@ class ChatMessage {
   bool read;
   final bool proactive;
 
+  /// Mesaja bağlı işlem (ör. `order`, `discount`); [actionData] parametreleri ve buton etiketini taşır.
+  final String? actionKind;
+  final Map<String, dynamic>? actionData;
+  bool actionDone;
+
+  bool get hasAction => actionKind != null && !fromPlayer;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'npcId': npcId,
@@ -129,6 +139,9 @@ class ChatMessage {
         'day': day,
         'read': read,
         'proactive': proactive,
+        if (actionKind != null) 'actionKind': actionKind,
+        if (actionData != null) 'actionData': actionData,
+        'actionDone': actionDone,
       };
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
@@ -139,6 +152,9 @@ class ChatMessage {
         day: _i(j, 'day'),
         read: j['read'] as bool? ?? true,
         proactive: j['proactive'] as bool? ?? false,
+        actionKind: j['actionKind'] as String?,
+        actionData: j['actionData'] is Map ? Map<String, dynamic>.from(j['actionData'] as Map) : null,
+        actionDone: j['actionDone'] as bool? ?? false,
       );
 }
 

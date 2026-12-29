@@ -279,6 +279,20 @@ class PropertyDef {
   bool get isForSale => salePriceKurus > 0;
 }
 
+/// Günlük taze ekmek getiren yerel fırın. Ekmek normal tedarikçi siparişiyle alınmaz.
+class BakeryConfig {
+  BakeryConfig.fromJson(Map<String, dynamic> j)
+      : name = j['name'] as String,
+        productId = j['productId'] as String,
+        dailyTargetStock = _i(j, 'dailyTargetStock'),
+        unitPriceKurus = _i(j, 'unitPriceKurus');
+
+  final String name;
+  final String productId;
+  final int dailyTargetStock;
+  final int unitPriceKurus;
+}
+
 class BankDef {
   BankDef.fromJson(Map<String, dynamic> j)
       : id = j['id'] as String,
@@ -447,6 +461,7 @@ class GameContent {
     required this.segments,
     required this.locations,
     required this.properties,
+    required this.bakery,
     required this.banks,
     required this.competitors,
     required this.shocks,
@@ -473,6 +488,7 @@ class GameContent {
   final List<SegmentDef> segments;
   final List<LocationDef> locations;
   final List<PropertyDef> properties;
+  final BakeryConfig bakery;
   final List<BankDef> banks;
   final List<CompetitorDef> competitors;
   final List<EventTemplate> shocks;
@@ -537,9 +553,19 @@ class GameContent {
       if (!balance.seasonProfiles.containsKey(p.seasonProfile)) {
         throw FormatException('Mevsim profili bulunamadı: ${p.id} -> ${p.seasonProfile}');
       }
-      if ((offersByProduct[p.id] ?? const []).isEmpty) {
+      final isBakeryProduct = p.id == bakery.productId;
+      if (!isBakeryProduct && (offersByProduct[p.id] ?? const []).isEmpty) {
         throw FormatException('Ürün için tedarikçi teklifi yok: ${p.id}');
       }
+      if (isBakeryProduct && (offersByProduct[p.id] ?? const []).isNotEmpty) {
+        throw FormatException('Fırın ürünü tedarikçi tekliflerinde yer almamalı: ${p.id}');
+      }
+    }
+    if (!productsById.containsKey(bakery.productId)) {
+      throw FormatException('Fırın ürünü bulunamadı: ${bakery.productId}');
+    }
+    if (bakery.dailyTargetStock <= 0 || bakery.unitPriceKurus <= 0) {
+      throw const FormatException('Fırın ayarları geçersiz.');
     }
     for (final p in properties) {
       if (!locationsById.containsKey(p.locationId)) {
@@ -572,6 +598,7 @@ class GameContent {
     required Map<String, dynamic> segments,
     required Map<String, dynamic> locations,
     required Map<String, dynamic> properties,
+    required Map<String, dynamic> bakery,
     required Map<String, dynamic> competitors,
     required Map<String, dynamic> banks,
     required Map<String, dynamic> events,
@@ -580,6 +607,7 @@ class GameContent {
     required Map<String, dynamic> npcs,
   }) {
     final balanceConfig = BalanceConfig.fromJson(balance);
+    final bakeryConfig = BakeryConfig.fromJson(bakery);
     final categoryList = (categories['categories'] as List)
         .map((e) => Map<String, dynamic>.from(e as Map))
         .map((m) => CategoryDef(id: m['id'] as String, name: m['name'] as String))
@@ -608,6 +636,7 @@ class GameContent {
       final minQty = _i(g, 'minOrderQty');
       final targets = (g['productIds'] as List).cast<String>();
       for (final p in productList) {
+        if (p.id == bakeryConfig.productId) continue;
         final matches = targets.contains('*') || targets.contains(p.categoryId);
         if (!matches) continue;
         final basePrice = ((p.baseWholesaleKurus * factorBps) / 10000).round();
@@ -657,6 +686,7 @@ class GameContent {
       segments: segmentList,
       locations: locationList,
       properties: propertyList,
+      bakery: bakeryConfig,
       banks: bankList,
       competitors: competitorList,
       shocks: shockList,

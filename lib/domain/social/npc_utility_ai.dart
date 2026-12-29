@@ -6,6 +6,7 @@ import '../entities/game_state.dart';
 import '../entities/operations.dart';
 import '../entities/social.dart';
 import '../finance/bank_math.dart';
+import '../finance/ledger.dart';
 import 'npc_events.dart';
 import 'social_ops.dart';
 
@@ -22,6 +23,8 @@ class NpcAction {
     this.trustDelta = 0,
     this.loyaltyDelta = 0,
     this.needDelta = 0,
+    this.actionKind,
+    this.actionData,
   });
 
   final String id;
@@ -34,6 +37,10 @@ class NpcAction {
   final int trustDelta;
   final int loyaltyDelta;
   final int needDelta;
+
+  /// Mesaja bağlanacak işlem türü (`order`, `discount`) ve parametreleri.
+  final String? actionKind;
+  final Map<String, dynamic>? actionData;
 }
 
 class NpcGoalInfo {
@@ -152,6 +159,8 @@ abstract final class NpcUtilityAi {
         day: targetDay,
         read: false,
         proactive: true,
+        actionKind: action.actionKind,
+        actionData: action.actionData,
       ),
     );
     if (action.memoryText != null) {
@@ -267,7 +276,109 @@ abstract final class NpcUtilityAi {
         cooldownDays: 5,
       ));
     }
+    final reorder = _employeeReorderSuggestion(state, content);
+    if (reorder != null) actions.add(reorder);
+    final discount = _employeeDiscountSuggestion(state, content);
+    if (discount != null) actions.add(discount);
     return _NpcContext(label, need, actions);
+  }
+
+  static NpcAction? _employeeReorderSuggestion(GameState state, GameContent content) {
+    final weekly = <String, int>{};
+    final reports = state.reports.length > 7 ? state.reports.sublist(state.reports.length - 7) : state.reports;
+    for (final r in reports) {
+      for (final p in r.topProducts) {
+        weekly[p.productId] = (weekly[p.productId] ?? 0) + p.units;
+      }
+    }
+    String? bestId;
+    var bestSold = 0;
+    var bestNeeded = 0;
+    weekly.forEach((productId, sold) {
+      if (sold <= 0 || productId == content.bakery.productId) return;
+      final ps = state.products[productId];
+      final offers = content.offersByProduct[productId];
+      if (ps == null || offers == null || offers.isEmpty) return;
+      final incoming = state.orders.where((o) => o.productId == productId).fold<int>(0, (a, o) => a + o.quantity);
+      final target = ps.minStock * 2 > sold * 2 ? ps.minStock * 2 : sold * 2;
+      final needed = target - ps.stockUnits - incoming;
+      if (needed <= 0) return;
+      if (sold > bestSold) {
+        bestSold = sold;
+        bestId = productId;
+        bestNeeded = needed;
+      }
+    });
+    final chosenId = bestId;
+    if (chosenId == null) return null;
+    final product = content.product(chosenId);
+    final ps = state.products[chosenId]!;
+    final offers = [...content.offersByProduct[chosenId]!]..sort((a, b) {
+        final byLead = a.leadTimeDays.compareTo(b.leadTimeDays);
+        return byLead != 0 ? byLead : a.baseUnitPriceKurus.compareTo(b.baseUnitPriceKurus);
+      });
+    final offer = offers.first;
+    final qty = bestNeeded > offer.minOrderQty ? bestNeeded : offer.minOrderQty;
+    if (qty > content.balance.maxOrderQty) return null;
+    if (state.reservedCapacityUnits + qty > state.store.capacityUnits) return null;
+    final total = MarketMath.offerPrice(state, offer) * qty;
+    if (LedgerMath.cash(state) < total) return null;
+    return NpcAction(
+      id: 'suggest_reorder',
+      score: 52 + (bestSold > 12 ? 12 : bestSold * 1.0),
+      message: 'Patron, bu hafta $bestSold adet ${product.name} sattık. Şu an stokta ${ps.stockUnits} adet var; $qty adet sipariş verelim mi?',
+      memoryText: 'Sipariş önerisi verdi.',
+      memoryImportance: 40,
+      cooldownDays: 4,
+      actionKind: 'order',
+      actionData: {'label': 'Sipariş Ver · $qty adet', 'offerId': offer.id, 'quantity': qty},
+    );
+  }
+
+  static NpcAction? _employeeDiscountSuggestion(GameState state, GameContent content) {
+    final soldIds = <String>{};
+    final reports = state.reports.length > 7 ? state.reports.sublist(state.reports.length - 7) : state.reports;
+    for (final r in reports) {
+      for (final p in r.topProducts) {
+        if (p.units > 0) soldIds.add(p.productId);
+      }
+    }
+    ProductDef? bestDef;
+    ProductState? bestPs;
+    var bestNewPrice = 0;
+    var bestScore = -1.0;
+    for (final product in content.products) {
+      if (product.id == content.bakery.productId || soldIds.contains(product.id)) continue;
+      final ps = state.products[product.id]!;
+      if (ps.stockUnits <= 0 || ps.stockUnits < ps.minStock) continue;
+      final ref = MarketMath.referencePrice(state, product);
+      if (ps.priceKurus < (ref * 96 ~/ 100) && ps.stockUnits < ps.minStock * 2) continue;
+      final floor = ps.averageCostKurus > 0 ? (ps.averageCostKurus * 105 ~/ 100) : content.balance.priceMinKurus;
+      var newPrice = ps.priceKurus * 90 ~/ 100;
+      if (newPrice < floor) newPrice = floor;
+      newPrice = (newPrice ~/ 10) * 10;
+      if (newPrice >= ps.priceKurus || newPrice < content.balance.priceMinKurus) continue;
+      final score = ps.stockUnits + (ps.priceKurus - ref) / 1000.0;
+      if (score > bestScore) {
+        bestScore = score;
+        bestDef = product;
+        bestPs = ps;
+        bestNewPrice = newPrice;
+      }
+    }
+    if (bestDef == null || bestPs == null) return null;
+    final pct = ((bestPs.priceKurus - bestNewPrice) * 100 / bestPs.priceKurus).round();
+    return NpcAction(
+      id: 'suggest_discount',
+      score: 50 + (bestPs.stockUnits > 20 ? 10 : bestPs.stockUnits * 0.5),
+      message: 'Patron, müşteriler ${bestDef.name} ürününe pek ilgi göstermiyor; stokta ${bestPs.stockUnits} adet birikti. '
+          'Fiyatı ${formatMoney(bestPs.priceKurus)} yerine ${formatMoney(bestNewPrice)} yapalım mı?',
+      memoryText: 'İndirim önerisi verdi.',
+      memoryImportance: 40,
+      cooldownDays: 5,
+      actionKind: 'discount',
+      actionData: {'label': 'İndirimi Uygula · %$pct', 'productId': bestDef.id, 'newPriceKurus': bestNewPrice},
+    );
   }
 
   static _NpcContext _supplierContext(GameState state, GameContent content, NpcDef def, NpcState npc, int targetDay) {

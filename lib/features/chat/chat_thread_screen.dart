@@ -27,6 +27,7 @@ class ChatThreadScreen extends ConsumerStatefulWidget {
 
 class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   final ScrollController _scroll = ScrollController();
+  final TextEditingController _textCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -44,6 +45,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   @override
   void dispose() {
     _scroll.dispose();
+    _textCtrl.dispose();
     super.dispose();
   }
 
@@ -71,6 +73,26 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     if (result.ok) _scrollToEnd();
   }
 
+  Future<void> _sendText(String raw) async {
+    final text = raw.trim();
+    if (text.isEmpty) return;
+    final result = await ref.read(gameSessionProvider.notifier).sendChatText(widget.npcId, text);
+    if (!mounted) return;
+    _textCtrl.clear();
+    if (!result.ok) {
+      showAppSnack(context, result.message, error: true);
+      return;
+    }
+    _scrollToEnd();
+  }
+
+  Future<void> _runAction(ChatMessage message) async {
+    final result = await ref.read(gameSessionProvider.notifier).executeChatAction(widget.npcId, message.id);
+    if (!mounted) return;
+    showAppSnack(context, result.message, error: !result.ok);
+    if (result.ok) _scrollToEnd();
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(gameSessionProvider).valueOrNull;
@@ -86,6 +108,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     final messages = state.social.messagesFor(def.id);
     final options = DialogueEngine.optionsFor(state: state, content: content, def: def);
     final canSpendTime = def.category == 'aile' || def.category == 'sosyal';
+    final canType = def.dialogueKind == 'supplier' || def.dialogueKind == 'bank';
     final busy = session.busy;
     final recentMemories = [...npc.memories]..sort((a, b) {
         final byImportance = b.importance.compareTo(a.importance);
@@ -223,7 +246,32 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                                 child: SoftPill.neutral(clock.shortDateForDayNumber(messages[i].day == 0 ? 1 : messages[i].day)),
                               ),
                             ),
-                          _MessageBubble(message: messages[i]),
+                          if (messages[i].hasAction)
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _MessageBubble(message: messages[i]),
+                                const SizedBox(height: 6),
+                                if (messages[i].actionDone)
+                                  const Padding(
+                                    padding: EdgeInsets.only(left: 4),
+                                    child: SoftPill.success('Uygulandı', icon: Icons.check_circle_outline_rounded, fontSize: 11),
+                                  )
+                                else
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 4),
+                                    child: SoftButton(
+                                      key: Key('chat_action_${messages[i].id}'),
+                                      label: (messages[i].actionData?['label'] as String?) ?? 'Uygula',
+                                      icon: Icons.bolt_rounded,
+                                      dense: true,
+                                      onPressed: busy ? null : () => _runAction(messages[i]),
+                                    ),
+                                  ),
+                              ],
+                            )
+                          else
+                            _MessageBubble(message: messages[i]),
                           const SizedBox(height: 8),
                         ],
                       ],
@@ -261,6 +309,40 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                               ),
                           ],
                         ),
+                        if (canType) ...[
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  key: const Key('chat_message_field'),
+                                  controller: _textCtrl,
+                                  enabled: !busy,
+                                  textInputAction: TextInputAction.send,
+                                  onSubmitted: _sendText,
+                                  decoration: InputDecoration(
+                                    hintText: def.dialogueKind == 'supplier'
+                                        ? 'Ör. yarına 20 tane cips istiyorum'
+                                        : 'Ör. 10.000 TL yatır',
+                                    isDense: true,
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Material(
+                                color: AppColors.primary,
+                                shape: const CircleBorder(),
+                                child: InkWell(
+                                  key: const Key('chat_send_button'),
+                                  customBorder: const CircleBorder(),
+                                  onTap: busy ? null : () => _sendText(_textCtrl.text),
+                                  child: const SizedBox(width: 44, height: 44, child: Icon(Icons.send_rounded, color: Colors.white, size: 19)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),

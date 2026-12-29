@@ -193,27 +193,70 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
             expand: true,
           ),
           const SizedBox(height: 22),
-          const Text('Tedarikçi teklifleri', style: AppText.cardTitle),
-          const SizedBox(height: 4),
-          const Text('Fiyatlar güncel maliyet endeksine göre hesaplanır. Sipariş peşin ödenir.', style: AppText.small),
-          const SizedBox(height: 10),
-          for (final offer in offers) ...[
-            _OfferCard(
-              key: ValueKey('offer_card_${offer.id}'),
-              offerId: offer.id,
-              supplierName: offer.supplierName,
-              leadTimeDays: offer.leadTimeDays,
-              minOrderQty: offer.minOrderQty,
-              maxOrderQty: content.balance.maxOrderQty,
-              caseSize: product.caseSize,
-              unitPriceKurus: MarketMath.offerPrice(state, offer),
-              quantity: _quantities[offer.id] ?? offer.minOrderQty,
-              busy: _busyOfferId == offer.id,
-              disabled: _busyOfferId != null && _busyOfferId != offer.id,
-              onChanged: (value) => setState(() => _quantities[offer.id] = value),
-              onOrder: (value) => _order(offer.id, value),
-            ),
+          if (product.id == content.bakery.productId) ...[
+            const Text('Fırın tedariki', style: AppText.cardTitle),
+            const SizedBox(height: 4),
+            const Text('Ekmek tedarikçi siparişiyle değil, yerel fırından her sabah otomatik gelir.', style: AppText.small),
             const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+              decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(20)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(13)),
+                        child: const Icon(Icons.bakery_dining_rounded, color: AppColors.primary, size: 21),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(content.bakery.name, style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            const Text('Her sabah otomatik teslimat', style: AppText.small),
+                          ],
+                        ),
+                      ),
+                      const SoftPill('Günlük'),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Stok her sabah ${content.bakery.dailyTargetStock} adede tamamlanır. Şu an ${ps.stockUnits} adet var; '
+                    'fırın fiyatı ${formatMoney(content.bakery.unitPriceKurus)} / adet. Bedel ödeme gününde kasadan düşer.',
+                    style: AppText.small.copyWith(height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+          ] else ...[
+            const Text('Tedarikçi teklifleri', style: AppText.cardTitle),
+            const SizedBox(height: 4),
+            const Text('Fiyatlar güncel maliyet endeksine göre hesaplanır. Sipariş peşin ödenir.', style: AppText.small),
+            const SizedBox(height: 10),
+            for (final offer in offers) ...[
+              _OfferCard(
+                key: ValueKey('offer_card_${offer.id}'),
+                offerId: offer.id,
+                supplierName: offer.supplierName,
+                leadTimeDays: offer.leadTimeDays,
+                minOrderQty: offer.minOrderQty,
+                maxOrderQty: content.balance.maxOrderQty,
+                caseSize: product.caseSize,
+                unitPriceKurus: MarketMath.offerPrice(state, offer),
+                quantity: _quantities[offer.id] ?? offer.minOrderQty,
+                busy: _busyOfferId == offer.id,
+                disabled: _busyOfferId != null && _busyOfferId != offer.id,
+                onChanged: (value) => setState(() => _quantities[offer.id] = value),
+                onOrder: (value) => _order(offer.id, value),
+              ),
+              const SizedBox(height: 10),
+            ],
           ],
           const SizedBox(height: 4),
           SoftButton(

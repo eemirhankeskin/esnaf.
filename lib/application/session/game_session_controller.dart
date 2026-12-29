@@ -7,6 +7,7 @@ import '../../domain/commands/command_outcome.dart';
 import '../../domain/commands/contract_commands.dart';
 import '../../domain/commands/inbox_commands.dart';
 import '../../domain/commands/market_commands.dart';
+import '../../domain/commands/message_action_commands.dart';
 import '../../domain/commands/social_commands.dart';
 import '../../domain/commands/staff_commands.dart';
 import '../../domain/commands/store_commands.dart';
@@ -242,6 +243,14 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
 
   Future<CommandResult> buyCurrentProperty() => _mutate(
         (s, c, _) => ContractCommands.buyCurrentProperty(base: s, content: c),
+      );
+
+  Future<CommandResult> sendChatText(String npcId, String text) => _mutate(
+        (s, c, _) => MessageActionCommands.sendChatText(base: s, content: c, npcId: npcId, text: text),
+      );
+
+  Future<CommandResult> executeChatAction(String npcId, String messageId) => _mutate(
+        (s, c, _) => MessageActionCommands.executeChatAction(base: s, content: c, npcId: npcId, messageId: messageId),
       );
 
   Future<CommandResult> sendChatMessage(String npcId, String optionId) => _mutate(

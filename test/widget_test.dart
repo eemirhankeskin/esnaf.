@@ -86,7 +86,8 @@ void main() {
     // Ürün kartı aç, fiyatını değiştir, kapat
     await tester.tap(find.text('Ekmek 250 g').first);
     await tester.pumpAndSettle();
-    expect(find.text('Tedarikçi teklifleri'), findsOneWidget);
+    expect(find.text('Fırın tedariki'), findsOneWidget);
+    expect(find.text('Mahalle Fırını'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, '14,00');
     await tester.tap(find.text('Fiyatı Kaydet'));
     await tester.pumpAndSettle();
@@ -306,13 +307,13 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
 
-    const offerId = 'ofg_anadolu_p_ekmek';
+    const offerId = 'ofg_anadolu_p_sut';
     final qtyField = find.byKey(const Key('offer_qty_field_$offerId'));
     final orderButton = find.byKey(const Key('offer_order_$offerId'));
 
     await tester.tap(find.byKey(const Key('nav_2')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ekmek 250 g').first);
+    await tester.tap(find.text('Süt 1 L').first);
     await tester.pumpAndSettle();
 
     // 1) Klavyeyle adet gir: 35 adet
@@ -326,33 +327,33 @@ void main() {
     await tester.tap(orderButton);
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.orders.last.quantity, 35);
-    expect(repo.slots[1]!.state.orders.last.productId, 'p_ekmek');
+    expect(repo.slots[1]!.state.orders.last.productId, 'p_sut');
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
 
-    // 2) Koli modu: + ile 3 koli (60 adet), sonra klavyeyle 2 koli (40 adet)
-    await tester.tap(find.text('Ekmek 250 g').first);
+    // 2) Koli modu: Süt kolisi 12 adet. + ile 3 koli (36 adet), sonra klavyeyle 2 koli (24 adet)
+    await tester.tap(find.text('Süt 1 L').first);
     await tester.pumpAndSettle();
     final caseChip = find.byKey(const Key('offer_case_$offerId'));
     await tester.ensureVisible(caseChip);
     await tester.pumpAndSettle();
     await tester.tap(caseChip);
     await tester.pumpAndSettle();
-    expect(find.text('Toplam · 1 koli (20 adet)'), findsOneWidget);
+    expect(find.text('Toplam · 1 koli (12 adet)'), findsOneWidget);
     final incButton = find.byKey(const Key('offer_qty_inc_$offerId'));
     await tester.tap(incButton);
     await tester.pumpAndSettle();
     await tester.tap(incButton);
     await tester.pumpAndSettle();
-    expect(find.text('Toplam · 3 koli (60 adet)'), findsOneWidget);
+    expect(find.text('Toplam · 3 koli (36 adet)'), findsOneWidget);
     await tester.enterText(qtyField, '2');
     await tester.pumpAndSettle();
-    expect(find.text('Toplam · 2 koli (40 adet)'), findsOneWidget);
+    expect(find.text('Toplam · 2 koli (24 adet)'), findsOneWidget);
     await tester.ensureVisible(orderButton);
     await tester.pumpAndSettle();
     await tester.tap(orderButton);
     await tester.pumpAndSettle();
-    expect(repo.slots[1]!.state.orders.last.quantity, 40);
+    expect(repo.slots[1]!.state.orders.last.quantity, 24);
     expect(repo.slots[1]!.state.orders.length, 2);
 
     // Siparişler listesinde koli bilgisi görünür.
@@ -360,7 +361,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Siparişler'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('40 adet (2 koli)'), findsOneWidget);
+    expect(find.textContaining('24 adet (2 koli)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -447,6 +448,42 @@ void main() {
     expect(find.textContaining('Gündem:'), findsOneWidget);
     expect(find.text(incoming.first.text), findsOneWidget);
     expect(repo.slots[1]!.state.social.unreadFor('npc_anne'), 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('banka sohbetine yazılan mesajla para çekilir', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Yeni Oyun').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('nav_3')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kredi Al'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Krediyi Kullan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Krediyi Kullan'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.banking.demandOf('bank_tarim'), 10000000);
+
+    await tester.tap(find.byKey(const Key('nav_4')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Banka').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tarım Bankası Temsilcisi'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Gündem:'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('chat_message_field')), '5.000 TL çek');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('chat_send_button')));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.banking.demandOf('bank_tarim'), 9500000);
+    expect(find.textContaining('serbest nakde çekildi'), findsOneWidget);
+    expect(find.text('5.000 TL çek'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

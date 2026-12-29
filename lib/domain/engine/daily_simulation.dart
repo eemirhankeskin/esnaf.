@@ -3,6 +3,7 @@ import '../content/content_models.dart';
 import '../entities/finance.dart';
 import '../entities/game_state.dart';
 import '../finance/ledger.dart';
+import 'bakery_engine.dart';
 import 'contract_engine.dart';
 import 'economy_engine.dart';
 import 'event_engine.dart';
@@ -70,6 +71,9 @@ abstract final class DailySimulation {
 
     // 1.5) Kira sözleşmeleri: yıllık artış ve süre sonu yenilemesi
     ContractEngine.run(state: state, content: content, targetDay: targetDay);
+
+    // 1.75) Fırın: her sabah ekmek stoğunu hedefe tamamlar
+    BakeryEngine.run(state: state, content: content, targetDay: targetDay, ledger: ledger);
 
     // 2) Teslimatlar
     OperationsEngine.receiveOrders(

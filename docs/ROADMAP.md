@@ -135,7 +135,10 @@ genişletilebilir tutulur (henüz oyunda aktif olmayanlar için taslak sözleşm
 - Ekonomi ve bankacılık: üç banka, POS, kredi/mevduat, 0–1900 kredi notu, ilişki seviyeleri.
 - **Sıfır sermaye başlangıcı:** oyun 0 TL ile başlar; `startupLoanLimitKurus` tabanıyla
   kuruluş kredisi çekilir, kredi bankanın vadesiz hesabına yatar ve ilk siparişler buradan ödenir.
-- Yaşam ve sosyal katman: 15 NPC, kural tabanlı sohbet, hafıza, güven/ilişki/sadakat,
-  zaman blokları, enerji/moral/sosyal ihtiyaç, müşteri şikâyet çözümü.
+- Yaşam ve sosyal katman: 15 NPC, kural tabanlı sohbet, ihtiyaç/hedef, puanlı utility AI,
+  önemli olay hafızası, NPC inisiyatifi, zaman blokları, enerji/moral/sosyal ihtiyaç, müşteri şikâyet çözümü.
+- Mesajla işlem: tedarikçiye yazılan sipariş (“20 tane cips”, “2 koli süt”), bankaya yazılan
+  talimatlar (yatır/çek/kredi/mevduat/POS) ve çalışanın satış verisine dayalı sipariş/indirim
+  önerileri; Mahalle Fırını’nın günlük otomatik ekmek teslimatı.
 - Arayüz: 5 sekme (Yaşam, Şirket, Pazar, Finans, Sohbet), pixel-art asset sistemi ve
   `esnaf.` markası.
