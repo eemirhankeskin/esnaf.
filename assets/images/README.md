@@ -6,7 +6,7 @@ Klasör düzeni:
 - `gida/`: `product_ekmek.png`, `product_sut.png`, `product_yumurta.png`, `product_peynir.png`
 - `markalar/`: `supplier_anadolu.png`, `supplier_marmara.png`, `supplier_zafer.png`, `supplier_berrak.png`
 - `nesneler/`: `parcel.png`
-- Kök: `app_icon.png`
+- Kök: `app_icon.png` (esnaf. uygulama logosu: mavi zemin üzerinde beyaz monoblok sandalye; iOS AppIcon seti ve açılış ekranı için kaynak)
 
 Kurallar:
 - Orijinal şeffaf alfa kanalı korunur; yalnızca boş kenarlar kırpılır, arka plan yeniden kaldırılmaz.

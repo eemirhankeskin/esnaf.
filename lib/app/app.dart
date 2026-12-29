@@ -12,7 +12,7 @@ class IsletmeApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'İş Simülasyonu',
+      title: 'esnaf.',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       home: const RootGate(),

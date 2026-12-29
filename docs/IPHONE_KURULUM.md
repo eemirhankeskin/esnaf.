@@ -14,7 +14,7 @@ Bu proje GitHub Actions’ta **imzasız** bir IPA üretir (`is-simulasyonu-unsig
 2. Telefonda “Bu bilgisayara güven” uyarısını onayla; iTunes/Apple Devices sürücüleri kurulu olsun.
 3. Sideloadly’de **IPA** alanına `is-simulasyonu-unsigned.ipa` dosyasını sürükle.
 4. **Apple ID** alanına kendi Apple ID’ni yaz. Ücretsiz hesaplarda Sideloadly bir uygulama şifresi isteyebilir; Apple ID sayfasından uygulamaya özel şifre oluşturup onu kullanabilirsin.
-5. **Start** ile imzalama ve yüklemeyi başlat. İşlem bitince uygulama ana ekranda “İş Simülasyonu” adıyla görünür.
+5. **Start** ile imzalama ve yüklemeyi başlat. İşlem bitince uygulama ana ekranda **esnaf.** adıyla ve mavi zeminli beyaz sandalye logosuyla görünür.
 
 ## 3. İlk açılışta iPhone ayarları
 

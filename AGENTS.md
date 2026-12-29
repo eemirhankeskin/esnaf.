@@ -21,6 +21,7 @@
 
 ## Ürün yönü
 - Flutter, Dart, Riverpod, Hive CE, JSON, Flutter Test; oyun tamamen çevrimdışı.
+- Uygulamanın adı **esnaf.** (küçük harf, sonda nokta); logosu mavi zemin üzerinde beyaz monoblok plastik sandalye pixel-art görselidir (`assets/images/app_icon.png`, iOS `AppIcon.appiconset` ve LaunchScreen).
 - Mobil öncelikli, dikey ve ferah kart arayüzü: açık pastel mavi/lavanta zemin, yumuşak gölgeli beyaz kartlar, tek mavi vurgu, pill etiketler, yüzen alt navigasyon.
 - Kart içi görseller: **detaylı pixel-art** (net koyu kontur, hafif doku, 3/4 veya yan görünüm, ortak palet/ışık). Oyun hamuru/clay stili kullanılmaz. Görseller `assets/images/` altına şeffaf PNG olarak konur; yoksa ikon yedeği gösterilir.
 - **Her dükkânın adı değiştirilebilir olmalıdır** (`StoreCommands.renameStore`). Varsayılan adlar marka gibi sabitlenmez. Bu yüzden mağaza görsellerinde tabelada sabit isim/isim yazısı olmamalıdır (boş tabela veya yazısız vitrin).

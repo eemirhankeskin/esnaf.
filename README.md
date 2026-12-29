@@ -1,6 +1,6 @@
-# İş Kurma ve Büyütme Simülasyonu
+# esnaf. — İş ve Yaşam Simülasyonu
 
-iPhone 13 hedefli, dikey ve çevrimdışı çalışan bir perakende işletme simülasyonu. Küçük bir marketi sipariş, fiyat, stok, personel ve nakit kararlarıyla yönetip 365 gün boyunca büyütmeye çalışırsın.
+iPhone 13 hedefli, dikey ve çevrimdışı çalışan bir işletme, yaşam ve sosyal simülasyonu. Küçük bir marketi sipariş, fiyat, stok, personel ve nakit kararlarıyla yönetip büyütürken ilişkiler kurar, günlük zamanını ve kendi hayatını yönetirsin.
 
 ## Şu an çalışanlar (MVP)
 
@@ -59,7 +59,7 @@ Bu proje yalnızca iOS hedeflidir (`ios/`), iPhone’a özeldir ve dikey kilitli
 - `main`/`master` dalına yapılan her push iş akışını tetikler. `v*` etiketi push edilirse IPA ayrıca GitHub Release’e eklenir.
 - İmzasız IPA doğrudan kurulamaz. Windows’ta **Sideloadly** (veya AltStore) ile kendi Apple ID’ni kullanarak imzalayıp iPhone’a yükleyebilirsin. Ücretsiz Apple ID imzaları genellikle 7 gün geçerlidir.
 - İmzalı dağıtım için Apple Developer sertifikası ve provisioning profile GitHub Secrets ile eklenmelidir; bu depo şu an yalnızca imzasız paket üretir.
-- Bundle kimliği: `com.eemirhankeskin.ekonomioyun`; görünen ad: “İş Simülasyonu”.
+- Bundle kimliği: `com.eemirhankeskin.ekonomioyun`; görünen ad: **esnaf.**; uygulama ikonu ve açılış ekranı mavi zemin üzerindeki beyaz monoblok sandalye pixel-art logosudur (`assets/images/app_icon.png`).
 - Adım adım Sideloadly kurulumu için: [`docs/IPHONE_KURULUM.md`](docs/IPHONE_KURULUM.md).
 
 ### Push kuralı

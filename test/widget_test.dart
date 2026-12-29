@@ -29,6 +29,8 @@ void main() {
     final repo = MemoryGameRepository();
     await pumpApp(tester, repo);
 
+    expect(find.text('esnaf.'), findsOneWidget);
+    expect(find.text('İş ve Yaşam Simülasyonu'), findsOneWidget);
     expect(find.text('Merhaba, Patron'), findsOneWidget);
     expect(find.text('Yeni Oyun'), findsNWidgets(3));
 

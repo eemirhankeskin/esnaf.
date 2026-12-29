@@ -49,23 +49,47 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                 children: [
                   Row(
                     children: [
-                      const Expanded(
-                        child: Text('İŞLETME  ·  İŞ KURMA SİMÜLASYONU', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary, letterSpacing: 0.7)),
-                      ),
                       Container(
-                        width: 46,
-                        height: 46,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(color: AppColors.surface, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Color(0x18506B8F), blurRadius: 18, offset: Offset(0, 8))]),
-                        child: const Text('B', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: const [BoxShadow(color: Color(0x28506B8F), blurRadius: 18, offset: Offset(0, 8))],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: const PixelIllustration(
+                            assetName: 'app_icon.png',
+                            fallbackIcon: Icons.chair_rounded,
+                            width: 48,
+                            height: 48,
+                            fallbackCircle: false,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'esnaf.',
+                              style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, height: 1.0, letterSpacing: -0.9, color: AppColors.text),
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              'İş ve Yaşam Simülasyonu',
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary, letterSpacing: 0.4),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                   const Text('Merhaba, Patron', style: AppText.display),
                   const SizedBox(height: 8),
                   Text(
-                    'Küçük bir marketle başla; fiyat, stok ve nakit kararlarınla işini büyüt.',
+                    'Küçük bir marketle başla; işini büyüt, ilişkiler kur, kendi hayatını kur.',
                     style: AppText.body.copyWith(color: AppColors.textSecondary),
                   ),
                   const SizedBox(height: 22),
