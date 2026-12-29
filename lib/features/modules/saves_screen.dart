@@ -8,7 +8,9 @@ import '../../domain/repositories/game_repositories.dart';
 import '../shared/soft_widgets.dart';
 
 class SavesScreen extends ConsumerStatefulWidget {
-  const SavesScreen({super.key});
+  const SavesScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   ConsumerState<SavesScreen> createState() => _SavesScreenState();
@@ -65,6 +67,7 @@ class _SavesScreenState extends ConsumerState<SavesScreen> {
     final s = session.state;
 
     return SubPageScaffold(
+      embedded: widget.embedded,
       title: 'Kayıtlar',
       eyebrow: 'Kayıt yuvaları ve otomatik kayıt',
       trailing: const SoftPill('3 yuva'),

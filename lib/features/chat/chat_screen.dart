@@ -4,25 +4,14 @@ import '../../application/session/game_session.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/content/content_models.dart';
 import '../../domain/social/social_ops.dart';
-import '../inbox/inbox_screen.dart';
 import '../shared/soft_widgets.dart';
 import 'chat_thread_screen.dart';
 
-/// Sohbet sekmesi: üstte "Sohbet | Bildirimler" geçişi, sohbette kişi kategorileri.
-/// Bildirimler bölümü eski Gelen Kutusu ekranını içerir.
+/// WhatsApp benzeri sohbet uygulaması: kişi kategorileri ve birebir sohbetler.
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({
-    super.key,
-    required this.session,
-    required this.onOpenTarget,
-    required this.modeNotifier,
-  });
+  const ChatScreen({super.key, required this.session});
 
   final GameSession session;
-  final ValueChanged<String> onOpenTarget;
-
-  /// 0 = sohbetler, 1 = bildirimler. HomeShell bildirim hedeflerinde 1'e çeker.
-  final ValueNotifier<int> modeNotifier;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -33,32 +22,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.session.state;
-    final content = widget.session.content;
-    final unread = s.inbox.where((m) => !m.read).length;
-
-    return ValueListenableBuilder<int>(
-      valueListenable: widget.modeNotifier,
-      builder: (context, mode, _) {
-        return Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-              child: SegmentedPills(
-                labels: ['Sohbet', unread > 0 ? 'Bildirimler ($unread)' : 'Bildirimler'],
-                selectedIndex: mode,
-                onChanged: (i) => widget.modeNotifier.value = i,
-              ),
-            ),
-            Expanded(
-              child: mode == 1
-                  ? InboxScreen(session: widget.session, onOpenTarget: widget.onOpenTarget)
-                  : _buildChats(context, content),
-            ),
-          ],
-        );
-      },
-    );
+    return _buildChats(context, widget.session.content);
   }
 
   Widget _buildChats(BuildContext context, GameContent content) {

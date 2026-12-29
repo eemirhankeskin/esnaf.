@@ -14,11 +14,17 @@ import '../modules/buildings_screen.dart';
 import '../modules/companies_screen.dart';
 import '../modules/employees_screen.dart';
 import '../modules/management_screen.dart';
-import '../modules/reports_screen.dart';
 import '../modules/saves_screen.dart';
+import '../phone/app_registry.dart';
+import '../phone/edevlet_screen.dart';
+import '../phone/mail_screen.dart';
+import '../phone/phone_dock.dart';
+import '../phone/phone_home_screen.dart';
 import '../shared/soft_widgets.dart';
 import 'daily_report_sheet.dart';
 
+/// Telefon kabuğu: ana ekran + uygulamalar + alt dock.
+/// Uygulama adları/ikonları [phoneApps] kaydından gelir; ekran mantığı buradan bağımsızdır.
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key, required this.session});
 
@@ -29,56 +35,76 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> {
-  // 0 Yaşam, 1 Şirket, 2 Pazar, 3 Finans, 4 Sohbet
-  int _tab = 0;
+  /// null = telefon ana ekranı; aksi halde açık uygulamanın kimliği.
+  String? _appId;
   final ValueNotifier<int> _companyView = ValueNotifier(0); // 0 özet, 1 modüller
-  final ValueNotifier<int> _chatMode = ValueNotifier(0); // 0 sohbet, 1 bildirimler
+  final ValueNotifier<int> _mailMode = ValueNotifier(0); // 0 bildirimler, 1 raporlar
+
+  /// IndexedStack içindeki uygulama sırası (0 = telefon ana ekranı).
+  static const _indexedAppIds = [
+    'whatsapp',
+    'mail',
+    'bank',
+    'company',
+    'market',
+    'employees',
+    'classifieds',
+    'edevlet',
+    'life',
+    'settings',
+  ];
 
   @override
   void dispose() {
     _companyView.dispose();
-    _chatMode.dispose();
+    _mailMode.dispose();
     super.dispose();
   }
 
-  void _goTab(int index) {
-    if (_tab == index) return;
-    setState(() => _tab = index);
+  void _openApp(String id) {
+    if (_appId == id) return;
+    setState(() => _appId = id);
   }
 
-  void _openInbox() {
-    _chatMode.value = 1;
-    _goTab(4);
+  void _goHome() {
+    if (_appId == null) return;
+    setState(() => _appId = null);
+  }
+
+  void _openMail({int mode = 0}) {
+    _mailMode.value = mode;
+    _openApp('mail');
   }
 
   void _openTarget(String target) {
     switch (target) {
       case 'market':
-        _goTab(2);
+        _openApp('market');
       case 'finance':
-        _goTab(3);
+        _openApp('bank');
       case 'inbox':
-        _openInbox();
+        _openMail(mode: 0);
       case 'chat':
-        _chatMode.value = 0;
-        _goTab(4);
+        _openApp('whatsapp');
+      case 'life':
+        _openApp('life');
       case 'modules':
         _companyView.value = 1;
-        _goTab(1);
+        _openApp('company');
+      case 'contracts':
+        _openApp('classifieds');
+      case 'personnel':
+        _openApp('employees');
+      case 'reports':
+        _openMail(mode: 1);
+      case 'saves':
+        _openApp('settings');
       case 'companies':
         _push(const CompaniesScreen());
-      case 'personnel':
-        _push(const EmployeesScreen());
       case 'buildings':
         _push(const BuildingsScreen());
-      case 'contracts':
-        _push(const ContractsScreen());
       case 'management':
         _push(const ManagementScreen());
-      case 'reports':
-        _push(const ReportsScreen());
-      case 'saves':
-        _push(const SavesScreen());
     }
   }
 
@@ -99,7 +125,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     if (updated == null || report == null) return;
     final goInbox = await showDailyReportSheet(context, session: updated, report: report);
     if (goInbox == true && mounted) {
-      _openInbox();
+      _openMail(mode: 0);
     }
   }
 
@@ -107,7 +133,16 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Widget build(BuildContext context) {
     final s = widget.session;
     final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
-    final unread = s.state.inbox.where((m) => !m.read).length + s.state.social.totalUnreadMessages;
+    final inboxUnread = s.state.inbox.where((m) => !m.read).length;
+    final socialUnread = s.state.social.totalUnreadMessages;
+    final bankAlerts = s.state.finance.loans.where((l) => l.wasLate || l.nextDueDay <= s.state.day + 1).length;
+    final badges = <String, int>{
+      'mail': inboxUnread,
+      'whatsapp': socialUnread,
+      'bank': bankAlerts,
+    };
+    final rawIndex = _appId == null ? -1 : _indexedAppIds.indexOf(_appId!);
+    final stackIndex = _appId == null || rawIndex < 0 ? 0 : rawIndex + 1;
 
     return Scaffold(
       backgroundColor: AppColors.bgTop,
@@ -121,18 +156,24 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
                   child: IndexedStack(
-                    index: _tab,
+                    index: stackIndex,
                     children: [
-                      LifeScreen(session: s),
+                      PhoneHomeScreen(session: s, onOpenApp: _openApp, badges: badges),
+                      ChatScreen(session: s),
+                      MailScreen(session: s, onOpenTarget: _openTarget, modeNotifier: _mailMode),
+                      FinanceScreen(session: s),
                       CompanyScreen(
                         session: s,
-                        onOpenInbox: _openInbox,
+                        onOpenInbox: () => _openMail(mode: 0),
                         onOpenTarget: _openTarget,
                         viewNotifier: _companyView,
                       ),
                       MarketScreen(session: s),
-                      FinanceScreen(session: s),
-                      ChatScreen(session: s, onOpenTarget: _openTarget, modeNotifier: _chatMode),
+                      const EmployeesScreen(embedded: true),
+                      const ContractsScreen(embedded: true),
+                      EDevletScreen(session: s, onOpenApp: _openApp),
+                      LifeScreen(session: s),
+                      const SavesScreen(embedded: true),
                     ],
                   ),
                 ),
@@ -171,10 +212,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                         const SizedBox(height: 10),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: _SoftBottomNav(
-                            index: _tab,
-                            unreadCount: unread,
-                            onChanged: _goTab,
+                          child: PhoneDock(
+                            activeAppId: _appId,
+                            onOpenApp: _openApp,
+                            onHome: _goHome,
+                            badges: badges,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -185,106 +227,6 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _NavSpec {
-  const _NavSpec(this.label, this.icon, this.activeIcon);
-  final String label;
-  final IconData icon;
-  final IconData activeIcon;
-}
-
-const _navSpecs = [
-  _NavSpec('Yaşam', Icons.favorite_border_rounded, Icons.favorite_rounded),
-  _NavSpec('Şirket', Icons.apartment_outlined, Icons.apartment_rounded),
-  _NavSpec('Pazar', Icons.storefront_outlined, Icons.storefront_rounded),
-  _NavSpec('Finans', Icons.bar_chart_outlined, Icons.bar_chart_rounded),
-  _NavSpec('Sohbet', Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded),
-];
-
-class _SoftBottomNav extends StatelessWidget {
-  const _SoftBottomNav({required this.index, required this.onChanged, required this.unreadCount});
-
-  final int index;
-  final ValueChanged<int> onChanged;
-  final int unreadCount;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 68,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      decoration: BoxDecoration(
-        color: AppColors.surface.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(32),
-        boxShadow: const [
-          BoxShadow(color: Color(0x24506B8F), blurRadius: 30, offset: Offset(0, 12)),
-          BoxShadow(color: Color(0x14FFFFFF), blurRadius: 2, offset: Offset(0, -1)),
-        ],
-      ),
-      child: Row(
-        children: List.generate(_navSpecs.length, (i) {
-          final spec = _navSpecs[i];
-          final selected = i == index;
-          return Expanded(
-            child: GestureDetector(
-              key: Key('nav_$i'),
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onChanged(i),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeOut,
-                    width: 42,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: selected ? AppColors.primarySoft : Colors.transparent,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      alignment: Alignment.center,
-                      children: [
-                        Icon(selected ? spec.activeIcon : spec.icon, size: 22, color: selected ? AppColors.primary : AppColors.textSecondary),
-                        if (i == 4 && unreadCount > 0)
-                          Positioned(
-                            right: 4,
-                            top: 3,
-                            child: Container(
-                              constraints: const BoxConstraints(minWidth: 15, minHeight: 15),
-                              padding: const EdgeInsets.symmetric(horizontal: 3),
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(99), border: Border.all(color: AppColors.surface, width: 1.5)),
-                              child: Text(
-                                unreadCount > 9 ? '9+' : '$unreadCount',
-                                style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, color: Colors.white, height: 1.0),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    spec.label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                      color: selected ? AppColors.primary : AppColors.textSecondary,
-                      height: 1.1,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }),
       ),
     );
   }

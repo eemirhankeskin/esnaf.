@@ -18,17 +18,23 @@ iPhone 13 hedefli, dikey ve çevrimdışı çalışan bir işletme, yaşam ve so
 - **Yaşam ve sosyal katman (yeni vizyon – ilk dilim):** 15 NPC (aile, arkadaşlar, çalışan, banka temsilcileri, tedarikçiler, müşteriler) kişilik, güven, ilişki, sadakat, hafıza ve konu bekleme süresiyle tutulur. Oyuncunun enerji, moral, sosyal ihtiyaç ve günlük 4 zaman bloğu vardır; sohbet/vakit geçirme/dinlenme zaman harcar, sipariş/fiyat/kredi işlemleri harcamaz. Kural/template tabanlı deterministik diyalog motoru (banka faiz/POS, tedarikçi teklifleri, çalışan memnuniyeti, müşteri fiyat/deneyim yorumları gibi güncel oyun verisini kullanır) çalışır; yerel LLM sonradan aynı arayüze adaptör olarak bağlanacak. İhmal edilen yakın ilişkiler gün geçtikçe zayıflar. Müşteri sohbetlerinde bozuk ürün şikâyetini çözmek gibi seçenekler şirket itibarını ve segment memnuniyetini etkiler. **NPC zekâsı:** Her NPC’nin bir ihtiyacı/gündemi vardır (aile/arkadaş vakit ister, çalışan zam veya moral desteği bekler, tedarikçi sipariş bekler, müşteri fiyat/ürün geri bildirimi verir, banka mevduat teklif eder). Deterministik **utility AI** her gün olası eylemleri puanlar (vakit iste, zam iste, sipariş hatırlat, şikâyet et, öv, mevduat teklif et, küs) ve eşiği geçen en yüksek puanlı eylemi seçer. NPC’ler **kendiliğinden mesaj atar** (Sohbet sekmesinde okunmamış “yeni” rozeti, sohbette gündem çubuğu). **Olay hafızası** önem puanıyla tutulur: ödeme gecikmesi (85), doğum gününü unutma (90), sipariş verme (35), zam yapma (55), fiyat şikâyeti (50) gibi kayıtlar; düşük önemli eski anılar silinir, önemliler kalıcıdır. Doğum günleri `npcs.json` içinde tanımlıdır.
 - **Sözleşmeler ve dükkân kiralama/satın alma:** 4 mülk ilanı (Merkez, Cumhuriyet Caddesi, Sakin Sokak, Şehir AVM) ve 4 konum (farklı yaya trafiği, kapasite ve kira). Mevcut dükkân devralınan sözleşmeyle başlar; `Sözleşmeler` ekranından başka bir dükkâna taşınılabilir (eski sözleşme erken fesih tazminatıyla kapatılır, yeni depozito ödenir, stok/sipariş kapasitesi kontrol edilir) veya mevcut dükkân peşin satın alınarak kiradan kurtulunur. Kira sözleşmesi maddeleri: süre (6/12/24/36 ay), yıllık kira artışı (%10–40), depozito (1–3 ay), erken fesih tazminatı (0–3 ay) ve bakım sorumluluğu (kiracı ise aylık kiranın %3’ü gider yazılır). Ev sahibi kabulü deterministik pazarlık kurallarıyla hesaplanır; yıllık artış ve süre sonu yenilemesi günlük simülasyonda işler.
 - **Kayıt:** Hive CE üzerinde 3 yuva, her işlemde otomatik kayıt, yedek başlık, kontrol toplamı ve **v1 → v2 → v3 → v4 kayıt migrasyonu** (v2: banka kimlikleri, 0–1000 kredi notu → 0–1900, yeni bankacılık alanları; v3: sosyal/yaşam durumu; v4: sözleşmeler, mülk alanları, kira depozitosu/gayrimenkul varlıkları ve fesih tazminatı hesabı).
-- **Arayüz:** Referans tasarıma uygun açık pastel, yumuşak kartlar; mobil öncelikli 390×844 (iPhone 13) düzeni; Yaşam / Şirket / Pazar / Finans / Sohbet sekmeleri; sağ altta “Devam Et”.
+- **Arayüz (telefon kabuğu – Aşama 1):** Referans tasarıma uygun açık pastel, yumuşak kartlar; mobil öncelikli 390×844 (iPhone 13) düzeni. Oyun artık bir **telefon ana ekranı** üzerinden oynanır: durum çubuğu, karşılama/günün özeti widget’ı, uygulama ikonları ızgarası ve altta **dock** (Ana Ekran + WhatsApp/Bankacılık/Pazar/Sahibinden). “Devam Et” dock’un üstünde yüzen düğme olarak kalır. Uygulama adları/ikonları tek bir kayıttan (`lib/features/phone/app_registry.dart`) yönetilir; sonradan isim/ikon revizyonu ekran kodunu değiştirmez.
 
-## Ekran görüntüsü düzeni
+## Telefon uygulamaları
 
-| Sekme | İçerik |
+| Uygulama (id) | İçerik |
 |---|---|
-| Yaşam | Oyuncu profili, günlük zaman blokları (4), enerji/moral/sosyal ihtiyaç, “Evde dinlen”, yakınlar listesi ve ilişki durumları |
-| Şirket | “Özet” (şirket nabzı, şirket değeri + 7 günlük grafik, günlük özet, öncelikli işler, gelen kutusu önizlemesi, kasa ve depo) ve “Modüller” (Şirketlerim, Personel, Binalar, Yönetim, Raporlar, Kayıtlar, Sözleşmeler) |
-| Pazar | Ürün listesi, kategori filtresi, fiyat ve sipariş alt kartı (adet/koli modu, klavyeyle miktar girişi), Mahalle Fırını günlük ekmek tedariki, tedarikçiler, açık siparişler, Hızlı Sipariş |
-| Finans | Net varlık, grafik, kasa/stok/borç kartları, yaklaşan ödemeler, kredi/mevduat pozisyonları, gelir tablosu, bilanço, işlemler |
-| Sohbet | “Sohbet” (Aile, Sosyal, Şirket, Banka, Ticaret, Müşteriler kategorileri; kişi kartları ve okunmamış “yeni” rozeti; birebir sohbet, gündem/ihtiyaç çubuğu, cevap seçenekleri, tedarikçi/banka için serbest mesaj kutusu, çalışan öneri düğmeleri, önem sıralı hafıza, aile/arkadaşlarla vakit geçirme) ve “Bildirimler” (eski Gelen Kutusu: kategori filtreli mesajlar, okundu işaretleme, ilgili ekrana gitme) |
+| **Ana Ekran** | Tarih/durum çubuğu, “Merhaba, Patron” kartı (kasa, enerji, zaman blokları), günün özeti/yönlendirme widget’ı, uygulama ızgarası |
+| **WhatsApp** (`whatsapp`) | Aile, Sosyal, Şirket, Banka, Ticaret, Müşteriler kategorileri; kişi kartları ve okunmamış “yeni” rozeti; birebir sohbet, gündem/ihtiyaç çubuğu, cevap seçenekleri, tedarikçi/banka için serbest mesaj kutusu, çalışan öneri düğmeleri, önem sıralı hafıza, aile/arkadaşlarla vakit geçirme |
+| **Mail** (`mail`) | “Bildirimler” (eski Gelen Kutusu: kategori filtreli mesajlar, okundu işaretleme, ilgili uygulamaya gitme) ve “Raporlar” (haftalık/aylık performans) |
+| **Bankacılık** (`bank`) | Finans ekranı: Net varlık, grafik, kasa/stok/borç kartları, yaklaşan ödemeler, kredi/mevduat pozisyonları, gelir tablosu, bilanço, işlemler, bankalar/POS |
+| **Pazar** (`market`) | Ürün listesi, kategori filtresi, fiyat ve sipariş alt kartı (adet/koli modu, klavyeyle miktar girişi), Mahalle Fırını günlük ekmek tedariki, tedarikçiler, açık siparişler, Hızlı Sipariş |
+| **Şirketim** (`company`) | “Özet” (şirket nabzı, şirket değeri + 7 günlük grafik, günlük özet, öncelikli işler, gelen kutusu önizlemesi, kasa ve depo) ve “Modüller” (Şirketlerim, Personel, Binalar, Yönetim, Raporlar, Kayıtlar, Sözleşmeler) |
+| **Çalışanlar** (`employees`) | Personel listesi, işe alım, maaş düzenleme, işten çıkarma; ekip ve maaş yükü |
+| **Sahibinden** (`classifieds`) | Dükkân ilanları, kira sözleşmeleri, satın alma/taşınma işlemleri (`contracts_screen`) — ileride araç/ev/arsa ilanları |
+| **e-Devlet** (`edevlet`) | Şirket kaydı, tapu/mülk durumu, sözleşme erişimi, borç ve yükümlülük özeti; tapu devri/araç tescili/vergi “yakında” |
+| **Yaşam** (`life`) | Oyuncu profili, günlük zaman blokları (4), enerji/moral/sosyal ihtiyaç, “Evde dinlen”, yakınlar listesi ve ilişki durumları |
+| **Ayarlar** (`settings`) | Kayıt yuvaları, oturum yönetimi, ana menüye dönüş |
 
 ## Mimari
 
@@ -52,7 +58,7 @@ flutter analyze
 flutter test
 ```
 
-Test kapsamı: içerik ve başlangıç bilançosu, defter ve komutlar, fiyat esnekliği, günlük simülasyon değişmezleri, kredi/mevduat/gecikme, Hive kayıt-kurtarma-migrasyon (v1 → v3), sosyal/yaşam komutları ve diyalog motoru, 30 ve 365 günlük denge simülasyonları, iPhone 13 boyutunda widget akışları (Yaşam, Şirket, Pazar, Finans, Sohbet).
+Test kapsamı: içerik ve başlangıç bilançosu, defter ve komutlar, fiyat esnekliği, günlük simülasyon değişmezleri, kredi/mevduat/gecikme, Hive kayıt-kurtarma-migrasyon (v1 → v4), sosyal/yaşam komutları, NPC utility AI, sözleşme/gayrimenkul, fırın ve mesajla işlemler, 30 ve 365 günlük denge simülasyonları, iPhone 13 boyutunda telefon kabuğu ve uygulama akışları.
 
 ## iOS / IPA
 

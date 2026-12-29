@@ -16,7 +16,9 @@ import 'purchase_sheet.dart';
 /// Sözleşmeler ve dükkân ilanları ekranı: aktif kira/satın alma sözleşmeleri,
 /// maddeleri, geçmiş sözleşmeler ve taşınma/satın alma işlemleri.
 class ContractsScreen extends ConsumerWidget {
-  const ContractsScreen({super.key});
+  const ContractsScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -29,6 +31,7 @@ class ContractsScreen extends ConsumerWidget {
     final history = s.contracts.contracts.where((x) => x != lease).toList().reversed.toList();
 
     return SubPageScaffold(
+      embedded: embedded,
       title: 'Sözleşmeler',
       eyebrow: s.store.owned ? 'Dükkân sahibi' : 'Kira · Taşınma · Satın alma',
       trailing: SoftPill(s.store.owned ? 'Kira yok' : (lease == null ? 'Sözleşme yok' : '1 aktif kira')),

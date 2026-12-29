@@ -9,7 +9,9 @@ import '../../domain/entities/operations.dart';
 import '../shared/soft_widgets.dart';
 
 class EmployeesScreen extends ConsumerWidget {
-  const EmployeesScreen({super.key});
+  const EmployeesScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -21,6 +23,7 @@ class EmployeesScreen extends ConsumerWidget {
     final payroll = s.employees.fold<int>(0, (a, e) => a + e.salaryKurus);
 
     return SubPageScaffold(
+      embedded: embedded,
       title: 'Personel',
       eyebrow: 'Ekip ve maaş yönetimi',
       trailing: SoftPill('${s.employees.length} / $maxEmployees'),

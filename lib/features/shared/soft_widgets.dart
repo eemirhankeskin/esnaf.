@@ -419,6 +419,7 @@ class SubPageScaffold extends StatelessWidget {
     this.eyebrow,
     this.trailing,
     this.scrollable = true,
+    this.embedded = false,
   });
 
   final String title;
@@ -427,8 +428,44 @@ class SubPageScaffold extends StatelessWidget {
   final Widget child;
   final bool scrollable;
 
+  /// Telefon kabuğu içinde uygulama sayfası olarak gömülüyken kendi Scaffold ve
+  /// geri düğmesi yerine yalnızca başlık + içerik sütununu kullanır.
+  final bool embedded;
+
   @override
   Widget build(BuildContext context) {
+    if (embedded) {
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 18, 22, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (eyebrow != null) Text(eyebrow!, style: AppText.meta, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(title, style: AppText.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ],
+                  ),
+                ),
+                if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+              ],
+            ),
+          ),
+          Expanded(
+            child: scrollable
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 190),
+                    child: child,
+                  )
+                : Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 0), child: child),
+          ),
+        ],
+      );
+    }
     return Scaffold(
       backgroundColor: AppColors.bgTop,
       resizeToAvoidBottomInset: true,

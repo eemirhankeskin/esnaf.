@@ -140,5 +140,6 @@ genişletilebilir tutulur (henüz oyunda aktif olmayanlar için taslak sözleşm
 - Mesajla işlem: tedarikçiye yazılan sipariş (“20 tane cips”, “2 koli süt”), bankaya yazılan
   talimatlar (yatır/çek/kredi/mevduat/POS) ve çalışanın satış verisine dayalı sipariş/indirim
   önerileri; Mahalle Fırını’nın günlük otomatik ekmek teslimatı.
-- Arayüz: 5 sekme (Yaşam, Şirket, Pazar, Finans, Sohbet), pixel-art asset sistemi ve
-  `esnaf.` markası.
+- Arayüz: **telefon kabuğu (Aşama 1)** — ana ekran, uygulama ızgarası ve dock; WhatsApp, Mail,
+  Bankacılık, Pazar, Şirketim, Çalışanlar, Sahibinden, e-Devlet, Yaşam, Ayarlar uygulamaları tek
+  kayıttan yönetilir; pixel-art asset sistemi ve `esnaf.` markası.
