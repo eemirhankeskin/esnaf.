@@ -58,6 +58,7 @@ Bu proje yalnızca iOS hedeflidir (`ios/`), iPhone’a özeldir ve dikey kilitli
 - İmzasız IPA doğrudan kurulamaz. Windows’ta **Sideloadly** (veya AltStore) ile kendi Apple ID’ni kullanarak imzalayıp iPhone’a yükleyebilirsin. Ücretsiz Apple ID imzaları genellikle 7 gün geçerlidir.
 - İmzalı dağıtım için Apple Developer sertifikası ve provisioning profile GitHub Secrets ile eklenmelidir; bu depo şu an yalnızca imzasız paket üretir.
 - Bundle kimliği: `com.eemirhankeskin.ekonomioyun`; görünen ad: “İş Simülasyonu”.
+- Adım adım Sideloadly kurulumu için: [`docs/IPHONE_KURULUM.md`](docs/IPHONE_KURULUM.md).
 
 ### Push kuralı
 
