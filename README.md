@@ -68,10 +68,10 @@ Bu depoya **kullanıcı açıkça onay vermeden `git push` yapılmaz**. Uzak dep
 
 Arayüz modern ve yumuşak kalır; kart içi görseller detaylı pixel-art olarak eklendi. `assets/images/` altına konan dosyalar `PixelIllustration` bileşeniyle kullanılır.
 
-- **Eklenenler:** `store_market.png` (şeffaf arka planlı, tabelası boş; dükkân adı tabelaya dinamik yazılır), `van.png` (tedarik sekmesi), `app_icon.png` (iOS uygulama ikonu).
-- **Beklenen diğerleri:** `warehouse.png`, `factory.png`, `office.png`, `mall_store.png`, `truck.png`, `parcel.png`, `bank.png`, `owner.png`, `employee_1.png` … `employee_4.png`, `cat_gida.png`, `cat_icecek.png`, `cat_temizlik.png`, `cat_atistirmalik.png`, `cat_temel.png`.
+- **Eklenenler:** `store_market.png` (şeffaf arka planlı, tabelası boş; dükkân adı tabelaya dinamik yazılır), `van.png` (tedarik sekmesi), `warehouse.png` ve `factory.png` (Binalar ekranındaki büyüme kartları), `app_icon.png` (iOS uygulama ikonu).
+- **Beklenen diğerleri:** `office.png`, `mall_store.png`, `truck.png`, `parcel.png`, `bank.png`, `owner.png`, `employee_1.png` … `employee_4.png`, `cat_gida.png`, `cat_icecek.png`, `cat_temizlik.png`, `cat_atistirmalik.png`, `cat_temel.png`.
 
-Kurallar: şeffaf arka planlı PNG, yaklaşık 96–160 px mantıksal pixel çözünürlüğün nearest-neighbor ile büyütülmüş hali, 3/4 veya yan görünüm, net koyu kontur, hafif doku, ortak palet ve ışık, yazı/logo yok. **Dükkân adları oyuncu tarafından değiştirilebildiği için mağaza görselindeki tabelada sabit bir isim olmamalıdır; tabelası boş/yazısız market görseli gerekir.**
+Kurallar: şeffaf arka planlı PNG, yaklaşık 96–160 px mantıksal pixel çözünürlüğün nearest-neighbor ile büyütülmüş hali, 3/4 veya yan görünüm, net koyu kontur, hafif doku, ortak palet ve ışık, yazı/logo yok. **Dükkân adları oyuncu tarafından değiştirilebildiği için mağaza görselindeki tabelada sabit bir isim olmamalıdır; tabelası boş/yazısız market görseli gerekir.** Görsellerin kendi şeffaf alfa kanalı korunur; yalnızca taşan boş kenarlar kırpılır.
 
 ## Kapsam dışı (sonraki sürümler)
 

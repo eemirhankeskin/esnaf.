@@ -4,7 +4,7 @@ import '../../core/theme/app_theme.dart';
 
 /// Market görselindeki boş tabelanın, kırpılmış görsele göre normalize dikdörtgeni.
 /// Dükkân adı bu alanın üzerine yazılır; böylece her dükkân kendi tabelasını taşır.
-const Rect kStoreSignRect = Rect.fromLTWH(0.3002, 0.0946, 0.3996, 0.1194);
+const Rect kStoreSignRect = Rect.fromLTWH(0.3004, 0.0953, 0.3992, 0.1193);
 
 /// `assets/images/` altındaki pixel-art görseli gösterir; görsel yoksa aynı
 /// ölçüde yumuşak bir ikon yedeği kullanır. Pixel görseller bulanıklaşmaması

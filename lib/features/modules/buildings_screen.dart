@@ -59,7 +59,7 @@ class BuildingsScreen extends ConsumerWidget {
                           assetName: 'store_market.png',
                           fallbackIcon: Icons.storefront_rounded,
                           width: 244,
-                          height: 155,
+                          height: 154.6,
                           fallbackCircle: false,
                           overlayText: s.store.name,
                           overlayRect: kStoreSignRect,
@@ -140,19 +140,25 @@ class BuildingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 12),
-          GridView.count(
-            crossAxisCount: 2,
+          GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.35,
-            children: const [
-              _RoadmapTile(icon: Icons.warehouse_outlined, title: 'Depo', note: 'Daha fazla stok alanı'),
-              _RoadmapTile(icon: Icons.factory_outlined, title: 'Fabrika', note: 'Üretim ve tedarik gücü'),
-              _RoadmapTile(icon: Icons.apartment_rounded, title: 'Plaza', note: 'Şirket merkezi ve ofisler'),
-              _RoadmapTile(icon: Icons.local_shipping_outlined, title: 'Lojistik', note: 'Kendi dağıtım ağın'),
-            ],
+            itemCount: _roadmap.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              mainAxisExtent: 166,
+            ),
+            itemBuilder: (context, index) {
+              final item = _roadmap[index];
+              return _RoadmapTile(
+                icon: item.$1,
+                title: item.$2,
+                note: item.$3,
+                assetName: item.$4,
+              );
+            },
           ),
         ],
       ),
@@ -160,39 +166,62 @@ class BuildingsScreen extends ConsumerWidget {
   }
 }
 
+const _roadmap = <(IconData, String, String, String?)>[
+  (Icons.warehouse_outlined, 'Depo', 'Daha fazla stok alanı', 'warehouse.png'),
+  (Icons.factory_outlined, 'Fabrika', 'Üretim ve tedarik gücü', 'factory.png'),
+  (Icons.apartment_rounded, 'Plaza', 'Şirket merkezi ve ofisler', null),
+  (Icons.local_shipping_outlined, 'Lojistik', 'Kendi dağıtım ağın', null),
+];
+
 class _RoadmapTile extends StatelessWidget {
-  const _RoadmapTile({required this.icon, required this.title, required this.note});
+  const _RoadmapTile({required this.icon, required this.title, required this.note, this.assetName});
 
   final IconData icon;
   final String title;
   final String note;
+  final String? assetName;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
       decoration: BoxDecoration(
-        color: AppColors.surface.withValues(alpha: 0.62),
+        color: AppColors.surface.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: const Color(0x99FFFFFF), width: 1.2),
+        boxShadow: const [BoxShadow(color: Color(0x0E506B8F), blurRadius: 18, offset: Offset(0, 8))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(13)),
-                child: Icon(icon, size: 19, color: AppColors.textSecondary),
-              ),
-              const Spacer(),
-              const SoftPill.neutral('Yakında', fontSize: 11, padding: EdgeInsets.symmetric(horizontal: 9, vertical: 5)),
-            ],
+          SizedBox(
+            height: 82,
+            width: double.infinity,
+            child: Center(
+              child: assetName != null
+                  ? PixelIllustration(
+                      assetName: assetName!,
+                      fallbackIcon: icon,
+                      width: 126,
+                      height: 80,
+                      fallbackCircle: false,
+                    )
+                  : Container(
+                      width: 126,
+                      height: 80,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(18)),
+                      child: Icon(icon, size: 32, color: AppColors.textSecondary),
+                    ),
+            ),
           ),
           const Spacer(),
-          Text(title, style: AppText.bodyStrong.copyWith(color: AppColors.textSecondary)),
+          Row(
+            children: [
+              Expanded(child: Text(title, style: AppText.bodyStrong.copyWith(color: AppColors.textSecondary), maxLines: 1, overflow: TextOverflow.ellipsis)),
+              const SoftPill.neutral('Yakında', fontSize: 10.5, padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+            ],
+          ),
           const SizedBox(height: 2),
           Text(note, style: AppText.small.copyWith(color: AppColors.textMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
         ],

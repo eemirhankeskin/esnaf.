@@ -125,6 +125,13 @@ void main() {
     await tester.tap(find.byKey(const Key('subpage_back')));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Binalar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Büyüme planı'), findsOneWidget);
+    expect(find.text('Depo'), findsWidgets);
+    await tester.tap(find.byKey(const Key('subpage_back')));
+    await tester.pumpAndSettle();
+
     expect(tester.takeException(), isNull);
   });
 

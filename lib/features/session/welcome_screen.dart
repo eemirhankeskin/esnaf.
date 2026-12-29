@@ -148,7 +148,7 @@ class _IntroCard extends StatelessWidget {
               assetName: 'store_market.png',
               fallbackIcon: Icons.storefront_rounded,
               width: 236,
-              height: 150,
+              height: 149.5,
               fallbackCircle: false,
             ),
           ),

@@ -14,6 +14,9 @@ coverage/
 .DS_Store
 *.ipa
 
+# Ham kullanıcı görselleri (işlenmiş halleri assets/images altında tutulur)
+benim yüklediğim assetler/
+
 # iOS (ek kurallar ios/.gitignore içinde)
 ios/Pods/
 ios/.symlinks/
