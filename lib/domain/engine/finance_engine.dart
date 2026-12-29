@@ -24,7 +24,55 @@ abstract final class FinanceEngine {
     _processPosSettlements(state, content, targetDay, ledger);
     _processLoans(state, content, targetDay, ledger, b);
     _processPosFee(state, content, targetDay, date, ledger, b);
+    _updateDistress(state, content, targetDay, b);
     _driftCreditScore(state, content, b);
+  }
+
+  /// Özkaynak negatifken ödenmemiş borçla geçen günleri sayar; 10 günde iflas ettirir.
+  static void _updateDistress(GameState state, GameContent content, int targetDay, BalanceConfig b) {
+    if (state.finance.bankrupt) return;
+    final insolvent = LedgerMath.netAssets(state) < 0 && state.finance.overduePayableDays > 0;
+    if (!insolvent) {
+      state.finance.distressDays = 0;
+      return;
+    }
+    state.finance.distressDays += 1;
+    final days = state.finance.distressDays;
+    if (days == 3) {
+      pushMessage(
+        state,
+        maxInbox: b.maxInbox,
+        day: targetDay,
+        category: 'finans',
+        severity: 'warning',
+        title: 'İflas riski',
+        body: 'Üst üste 3 gündür özkaynağın negatif ve ödenmemiş borcun var. Borçlarını kapatmazsan işletme iflas edebilir.',
+        target: 'finance',
+      );
+    } else if (days == 6) {
+      pushMessage(
+        state,
+        maxInbox: b.maxInbox,
+        day: targetDay,
+        category: 'finans',
+        severity: 'warning',
+        title: 'İflas riski büyüyor',
+        body: '6 gündür borçlarını ödeyemiyorsun ve özkaynağın negatifte. Kritik eşiğe yaklaştın; acil nakit sağlamalısın.',
+        target: 'finance',
+      );
+    } else if (days >= 10) {
+      state.finance.bankrupt = true;
+      pushMessage(
+        state,
+        maxInbox: b.maxInbox,
+        day: targetDay,
+        category: 'finans',
+        severity: 'danger',
+        title: 'İşletme iflas etti',
+        body: 'Üst üste 10 gün özkaynağın negatif kaldı ve borçlarını ödeyemedin. Bu kayıtta yeni gün ilerletilemez; Ayarlar’dan yeni bir oyun başlatabilirsin.',
+        target: 'saves',
+      );
+    }
   }
 
   static void _processDeposits(

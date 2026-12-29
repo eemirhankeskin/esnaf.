@@ -82,6 +82,26 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
     final loanFees = LedgerMath.loanLateFees(state);
 
     return [
+      if (state.finance.bankrupt)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: SoftCard(
+            color: AppColors.dangerSoft,
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Row(
+              children: [
+                const Icon(Icons.gpp_bad_outlined, color: AppColors.danger, size: 22),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'İşletme iflas etti. Bu kayıtta yeni gün ilerletilemez; Ayarlar’dan yeni bir oyun başlatabilirsin.',
+                    style: AppText.small.copyWith(color: AppColors.danger, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       // Net varlık + grafik
       SoftCard(
         padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
@@ -326,6 +346,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
           ('Ödenecek kira', -fin.balance(Accounts.rentPayable)),
           ('Ödenecek faturalar', -fin.balance(Accounts.utilitiesPayable)),
           ('Diğer ödenecekler', -fin.balance(Accounts.otherPayable)),
+          ('Fırın borcu', -fin.balance(Accounts.bakeryPayable)),
         ],
       ),
       const SizedBox(height: 12),

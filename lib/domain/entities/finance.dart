@@ -16,6 +16,7 @@ abstract final class Accounts {
   static const rentPayable = 'liability.rentPayable';
   static const utilitiesPayable = 'liability.utilitiesPayable';
   static const otherPayable = 'liability.otherPayable';
+  static const bakeryPayable = 'liability.bakeryPayable';
 
   static const capital = 'equity.capital';
 
@@ -35,7 +36,7 @@ abstract final class Accounts {
   static const contractPenalty = 'expense.contractPenalty';
 
   static const assetAccounts = [cash, inventory, goodsInTransit, posReceivable, deposits, interestReceivable, rentDeposit, property];
-  static const liabilityAccounts = [loanPrincipal, lateFees, wagesPayable, rentPayable, utilitiesPayable, otherPayable];
+  static const liabilityAccounts = [loanPrincipal, lateFees, wagesPayable, rentPayable, utilitiesPayable, otherPayable, bakeryPayable];
   static const equityAccounts = [capital];
   static const incomeAccounts = [sales, interestIncome];
   static const expenseAccounts = [cogs, salary, rent, utilities, other, severance, interest, fees, posCommission, bankFees, contractPenalty];
@@ -63,6 +64,7 @@ abstract final class Accounts {
     rentPayable: 'Ödenecek kira',
     utilitiesPayable: 'Ödenecek faturalar',
     otherPayable: 'Diğer ödenecekler',
+    bakeryPayable: 'Fırın borcu',
     capital: 'Sermaye',
     sales: 'Satış geliri',
     interestIncome: 'Faiz geliri',
@@ -258,6 +260,9 @@ class FinanceState {
     required this.deposits,
     required this.recentTransactions,
     required this.reportPnlBaseline,
+    this.overduePayableDays = 0,
+    this.distressDays = 0,
+    this.bankrupt = false,
   });
 
   int creditScore;
@@ -270,6 +275,15 @@ class FinanceState {
   /// Komutlarla yapılan harcamalar bir sonraki günlük rapora dahil olur.
   Map<String, int> reportPnlBaseline;
 
+  /// Ödeme gününden sonra ödenmemiş yükümlülükle geçen gün sayısı.
+  int overduePayableDays;
+
+  /// Özkaynak negatifken ödenmemiş borçla geçen üst üste gün sayısı.
+  int distressDays;
+
+  /// İflas bayrağı: true olduğunda bu kayıtta gün ilerletilemez.
+  bool bankrupt;
+
   int balance(String account) => accounts[account] ?? 0;
 
   Map<String, dynamic> toJson() => {
@@ -279,6 +293,9 @@ class FinanceState {
         'deposits': deposits.map((e) => e.toJson()).toList(),
         'recentTransactions': recentTransactions.map((e) => e.toJson()).toList(),
         'reportPnlBaseline': reportPnlBaseline,
+        'overduePayableDays': overduePayableDays,
+        'distressDays': distressDays,
+        'bankrupt': bankrupt,
       };
 
   factory FinanceState.fromJson(Map<String, dynamic> j) => FinanceState(
@@ -292,6 +309,9 @@ class FinanceState {
         reportPnlBaseline: (j['reportPnlBaseline'] as Map? ??
                 {for (final a in Accounts.incomeAccounts) a: 0, for (final a in Accounts.expenseAccounts) a: 0})
             .map((k, v) => MapEntry(k as String, (v as num).round())),
+        overduePayableDays: (j['overduePayableDays'] as num?)?.round() ?? 0,
+        distressDays: (j['distressDays'] as num?)?.round() ?? 0,
+        bankrupt: j['bankrupt'] as bool? ?? false,
       );
 }
 

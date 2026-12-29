@@ -6,6 +6,7 @@ import 'package:is_simulasyonu/application/session/providers.dart';
 import 'package:is_simulasyonu/domain/entities/finance.dart';
 
 import 'support/fakes.dart';
+import 'test_helpers.dart';
 
 void main() {
   Future<void> openApp(WidgetTester tester, String id) async {
@@ -534,6 +535,25 @@ void main() {
     await goHome(tester);
     await openApp(tester, 'settings');
     expect(find.text('Kayıtlar'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('iflas eden kayıtta ana ekran uyarı verir ve gün ilerletilemez', (tester) async {
+    final repo = MemoryGameRepository();
+    final content = loadTestContent();
+    final bankrupt = runDays(content, newTestGame(content), 14).state;
+    expect(bankrupt.finance.bankrupt, isTrue);
+    await repo.createSlot(slotId: 1, name: 'İflas Kaydı', initialState: bankrupt);
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Devam Et').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('İşletme iflas etti'), findsOneWidget);
+    expect(find.textContaining('yeni bir oyun başlatabilirsin'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('advance_day_button')));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.day, 14, reason: 'İflas eden kayıtta gün ilerlemez');
+    expect(find.textContaining('İşletme iflas etti'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }

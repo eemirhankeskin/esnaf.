@@ -64,7 +64,7 @@
 - Banka logoları geldiğinde `assets/images/bankalar/bank_<id>.png` olarak eklenir ve `banks.json` içindeki bankaya `logoAsset` yazılır; `BankLogo` görseli kullanır, dosya yoksa vektör amblem yedeği çalışır.
 - POS: kartlı satışta brüt gelir `income.sales`, net alacak `asset.posReceivable`, komisyon `expense.posCommission` olarak kaydedilir; tahsilat `posReceivable` → `asset.cash` + vadesiz hesap olarak `posSettlementDays` sonra gerçekleşir. POS aylık ücreti `expense.bankFees`’tir.
 - Transfer ücreti `expense.bankFees`; transferin kendisi toplam nakdi değiştirmez. `assertBalanced` ayrıca `asset.posReceivable = bekleyen net POS tahsilatları` eşitliğini doğrular.
-- Kayıt biçimi v4’tür; v1→v2→v3→v4 zinciri işler. v1→v2 kredi notunu 1.9 ile ölçekler, banka kimliklerini eşler, bankacılık alanlarını ekler; v2→v3 sosyal/yaşam durumunu; v3→v4 sözleşmeleri, `asset.rentDeposit`, `asset.property`, `expense.contractPenalty` hesaplarını, `store.propertyId/owned` alanlarını ve devralınan kira sözleşmesini ekler.
+- Kayıt biçimi v5’tir; v1→v2→v3→v4→v5 zinciri işler. v1→v2 kredi notunu 1.9 ile ölçekler, banka kimliklerini eşler, bankacılık alanlarını ekler; v2→v3 sosyal/yaşam durumunu; v3→v4 sözleşmeleri, maliyet hesaplarını ve devralınan kira sözleşmesini; v4→v5 `liability.bakeryPayable` hesabını, `FinanceState.overduePayableDays / distressDays / bankrupt` alanlarını ekler.
 
 ## Sözleşme ve gayrimenkul kuralları (v1.2)
 - İlanlar `assets/data/properties.json` içindedir (`id`, `name`, `type`, `locationId`, `sizeM2`, `capacityUnits`, `monthlyRentKurus`, `depositMonths`, `salePriceKurus` [0 = satılık değil], `landlordName`). Konumlar `locations.json`: `loc_merkez`, `loc_cadde`, `loc_semt`, `loc_avm` (farklı `baseTraffic` ve kapasite).
@@ -106,6 +106,12 @@
 - Rozetler: `mail` = okunmamış gelen kutusu, `whatsapp` = okunmamış NPC mesajları, `bank` = gecikmiş ya da 2 gün içinde vadesi gelen kredi sayısı. Ana ekran widget’ı (günün özeti) duruma göre Bankacılık/Pazar uygulamasına yönlendirir.
 - Test anahtarları: `phone_home_button`, `dock_app_<id>`, `app_icon_<id>`, `advance_day_button`, `edevlet_contracts_button`. Widget testleri 390×844’te telefon kabuğu üzerinden akar.
 - Sonraki aşamalar: Aşama 2 denge/borç kuralları, Aşama 3 Sahibinden ilanları + sözleşme derinleştirme, Aşama 4 müdür/roller, Aşama 5 yaşam/e-Devlet/araçlar. Uygulama adları ve ikonları kullanıcı isteğiyle sonra revize edilecek; mantık değişmeyecek.
+
+### Denge ve borç kuralları (Aşama 2)
+- **Fırın borcu:** `Assets`: `liability.bakeryPayable`; `bakery.json → creditLimitKurus = 340000` (₺3.400). `BakeryEngine` her sabah eksik stoğu hesaplar; borç limiti dolduysa teslim etmez ve `bakery_credit_limit` uyarısı verir, limit azsa `creditLeft ~/ unitPriceKurus` kadar kısmi teslim eder (`bakery_credit_limited`). Bedel `ExpenseEngine` ödeme listesinde 'Fırın ödemesi' olarak kasadan ödenir; ödenince teslimat yeniden başlar.
+- **Gecikme:** `ExpenseEngine` ödeme gününde (date.day >= payDay) ödenemeyen maaş/kira/fatura/diğer/fırın borcu için `ExpenseEngine.overdueDailyPenaltyBps = 25` (günlük %0,25) tazminatı `expense.fees` / `liability.otherPayable` yazar; `FinanceState.overduePayableDays` artar, ilk günde kredi notu −10, `BankMath.creditScoreTarget` her gecikme günü için −6 (en fazla −180) uygular. Ödenmemiş borç yoksa sayaç sıfırlanır. Ödenmeyen maaş her gün çalışan memnuniyeti/sadakati −2 ve `NpcEvents.wagesUnpaid` (3 günde bir “Maaşını ödemedin.”, önem 90, ilişki −4, güven −5, sadakat −4) doğurur.
+- **İflas:** `FinanceEngine._updateDistress`: `netAssets < 0 && overduePayableDays > 0` iken `distressDays` artar, aksi halde sıfırlanır. 3. gün “İflas riski”, 6. gün “İflas riski büyüyor”, 10. günde `FinanceState.bankrupt = true` + “İşletme iflas etti” (target `saves`). İflas eden kayıtta `DailySimulation.advance` `GameException` fırlatır; `HomeShell._advance` engeller ve ana ekran/Bankacılık ekranı uyarı gösterir; Ayarlar’dan yeni oyun başlatılabilir.
+- Testler: `test/domain/balance_rules_test.dart` (fırın limite takılma/kısmi teslim, ödeme günü fırın ödemesi, gecikme tazminatı + maaş memnuniyet/hafıza + kredi notu, 3/6/10 gün iflas ve 30 gün sağlıklı oyun), widget testinde iflas ekranı.
 
 ## Kayıt
 - Hive CE; `slot_<id>` kutularında `head`, `backup` ve `journal_<revision>`.

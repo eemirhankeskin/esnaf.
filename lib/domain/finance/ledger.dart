@@ -267,6 +267,7 @@ abstract final class LedgerMath {
         Accounts.rentPayable,
         Accounts.utilitiesPayable,
         Accounts.otherPayable,
+        Accounts.bakeryPayable,
       ].fold<int>(0, (sum, a) => sum + balance(state, a));
 
   static int loanPrincipal(GameState state) => -balance(state, Accounts.loanPrincipal);

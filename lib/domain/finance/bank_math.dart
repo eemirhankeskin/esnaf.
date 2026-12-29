@@ -188,6 +188,9 @@ abstract final class BankMath {
     final lateHistory = state.banking.relationships.values.fold<int>(0, (a, r) => a + r.latePayments);
     target -= math.min(260, lateHistory * 25);
 
+    // Ödenmemiş yükümlülükler (maaş, kira, fatura, fırın) kredi notu hedefini düşürür.
+    target -= math.min(180, state.finance.overduePayableDays * 6);
+
     return target.clamp(b.creditScoreMin, b.creditScoreMax);
   }
 }

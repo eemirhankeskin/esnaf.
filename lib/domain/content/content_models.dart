@@ -285,12 +285,16 @@ class BakeryConfig {
       : name = j['name'] as String,
         productId = j['productId'] as String,
         dailyTargetStock = _i(j, 'dailyTargetStock'),
-        unitPriceKurus = _i(j, 'unitPriceKurus');
+        unitPriceKurus = _i(j, 'unitPriceKurus'),
+        creditLimitKurus = _i(j, 'creditLimitKurus');
 
   final String name;
   final String productId;
   final int dailyTargetStock;
   final int unitPriceKurus;
+
+  /// Fırına borçlanılabilecek azami tutar; dolunca teslimat durur.
+  final int creditLimitKurus;
 }
 
 class BankDef {
@@ -564,7 +568,7 @@ class GameContent {
     if (!productsById.containsKey(bakery.productId)) {
       throw FormatException('Fırın ürünü bulunamadı: ${bakery.productId}');
     }
-    if (bakery.dailyTargetStock <= 0 || bakery.unitPriceKurus <= 0) {
+    if (bakery.dailyTargetStock <= 0 || bakery.unitPriceKurus <= 0 || bakery.creditLimitKurus <= 0) {
       throw const FormatException('Fırın ayarları geçersiz.');
     }
     for (final p in properties) {

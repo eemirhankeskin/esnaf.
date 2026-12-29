@@ -106,8 +106,8 @@ class PhoneHomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
 
-              // Günün özeti / yönlendirme widget'ı
-              if (last == null)
+              // Günün özeti / yönlendirme widget'ı (iflas durumunda her zaman uyarı)
+              if (s.finance.bankrupt || last == null)
                 _HintWidget(session: session, onOpenApp: onOpenApp)
               else
                 SoftCard(
@@ -263,8 +263,14 @@ class _HintWidget extends StatelessWidget {
     late final String title;
     late final String body;
     String? target;
+    final bankrupt = s.finance.bankrupt;
 
-    if (cash == 0 && s.finance.loans.isEmpty) {
+    if (bankrupt) {
+      icon = Icons.gpp_bad_outlined;
+      title = 'İşletme iflas etti';
+      body = 'Bu kayıtta yeni gün ilerletilemez. Ayarlar uygulamasından yeni bir oyun başlatabilirsin.';
+      target = 'settings';
+    } else if (cash == 0 && s.finance.loans.isEmpty) {
       icon = Icons.account_balance_wallet_outlined;
       title = 'Kuruluş kredisiyle başla';
       body = 'Banka uygulamasından kuruluş kredisi çekerek işine sermaye oluştur.';
@@ -293,8 +299,8 @@ class _HintWidget extends StatelessWidget {
           Container(
             width: 40,
             height: 40,
-            decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(14)),
-            child: Icon(icon, color: AppColors.primary, size: 20),
+            decoration: BoxDecoration(color: bankrupt ? AppColors.dangerSoft : AppColors.primarySoft, borderRadius: BorderRadius.circular(14)),
+            child: Icon(icon, color: bankrupt ? AppColors.danger : AppColors.primary, size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(

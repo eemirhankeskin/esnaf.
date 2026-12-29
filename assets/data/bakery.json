@@ -2,5 +2,6 @@
   "name": "Mahalle Fırını",
   "productId": "p_ekmek",
   "dailyTargetStock": 40,
-  "unitPriceKurus": 850
+  "unitPriceKurus": 850,
+  "creditLimitKurus": 340000
 }

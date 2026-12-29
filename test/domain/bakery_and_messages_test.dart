@@ -30,7 +30,8 @@ void main() {
     expect(cost, 40 * 850);
     expect(state.products['p_ekmek']!.stockUnits, 40);
     expect(state.finance.balance(Accounts.inventory), 34000);
-    expect(state.finance.balance(Accounts.otherPayable), -34000);
+    expect(state.finance.balance(Accounts.bakeryPayable), -34000);
+    expect(state.finance.balance(Accounts.otherPayable), 0);
     expect(state.inbox.any((m) => m.title == 'Mahalle Fırını ekmek getirmeye başladı'), isTrue);
     LedgerMath.assertBalanced(state);
 

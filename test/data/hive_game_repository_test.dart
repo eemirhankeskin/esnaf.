@@ -138,7 +138,7 @@ void main() {
     expect(() => SaveCodec.decodeHead(box.get('head')!), throwsA(isA<SaveException>()));
   });
 
-  test('ileri sürüm kaydı açılmaz; eski v1 kaydı v4e migrate edilir', () {
+  test('ileri sürüm kaydı açılmaz; eski v1 kaydı v5e migrate edilir', () {
     final futureHead = jsonEncode({'formatVersion': 999, 'revision': 0, 'state': <String, dynamic>{}});
     expect(() => SaveCodec.decodeHead(futureHead), throwsA(isA<SaveException>()));
 
@@ -164,7 +164,11 @@ void main() {
     accounts.remove('asset.rentDeposit');
     accounts.remove('asset.property');
     accounts.remove('expense.contractPenalty');
+    accounts.remove('liability.bakeryPayable');
     fin['accounts'] = accounts;
+    fin.remove('overduePayableDays');
+    fin.remove('distressDays');
+    fin.remove('bankrupt');
     final baseline = Map<String, dynamic>.from(fin['reportPnlBaseline'] as Map);
     baseline.remove('expense.posCommission');
     baseline.remove('expense.bankFees');
@@ -198,7 +202,11 @@ void main() {
     });
 
     final migrated = SaveCodec.decodeHead(v1Head);
-    expect(migrated.toJson()['stateVersion'], 4);
+    expect(migrated.toJson()['stateVersion'], 5);
+    expect(migrated.finance.accounts['liability.bakeryPayable'], 0);
+    expect(migrated.finance.overduePayableDays, 0);
+    expect(migrated.finance.distressDays, 0);
+    expect(migrated.finance.bankrupt, isFalse);
     expect(migrated.social.player.timeSlotsLeft, 4);
     expect(migrated.social.messages, isEmpty);
     expect(migrated.finance.accounts['asset.rentDeposit'], 0);

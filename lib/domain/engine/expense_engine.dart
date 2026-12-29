@@ -1,12 +1,18 @@
+import '../../core/money.dart';
 import '../content/content_models.dart';
 import '../entities/finance.dart';
 import '../entities/game_state.dart';
 import '../finance/ledger.dart';
+import '../social/npc_events.dart';
 import 'market_math.dart';
 import 'message_sink.dart';
 
-/// Kira, fatura ve diğer giderlerin günlük tahakkuku ve vadesi gelen ödemeleri.
+/// Kira, fatura, maaş, diğer giderler ve fırın borcunun günlük tahakkuku; ödeme günü
+/// ödemeleri, gecikme tazminatı ve ödenemeyen maaşların çalışanlara etkisi.
 abstract final class ExpenseEngine {
+  /// Ödenmemiş yükümlülükler için günlük gecikme tazminatı (baz puan, %0,25).
+  static const int overdueDailyPenaltyBps = 25;
+
   static void run({
     required GameState state,
     required GameContent content,
@@ -50,17 +56,19 @@ abstract final class ExpenseEngine {
 
     if (date.day < b.payDay) return;
 
-    const payables = [
-      (Accounts.wagesPayable, 'Maaş ödemesi', 'personel'),
-      (Accounts.rentPayable, 'Kira ödemesi', 'finans'),
-      (Accounts.utilitiesPayable, 'Fatura ödemesi', 'finans'),
-      (Accounts.otherPayable, 'Diğer gider ödemesi', 'finans'),
+    final items = <(String, String, String, String)>[
+      (Accounts.wagesPayable, 'Maaş ödemesi', 'personel', 'personnel'),
+      (Accounts.rentPayable, 'Kira ödemesi', 'finans', 'finance'),
+      (Accounts.utilitiesPayable, 'Fatura ödemesi', 'finans', 'finance'),
+      (Accounts.otherPayable, 'Diğer gider ödemesi', 'finans', 'finance'),
+      (Accounts.bakeryPayable, 'Fırın ödemesi', 'tedarik', 'market'),
     ];
 
-    for (final item in payables) {
+    for (final item in items) {
       final account = item.$1;
       final label = item.$2;
       final category = item.$3;
+      final target = item.$4;
       final amount = -state.finance.balance(account);
       if (amount <= 0) continue;
 
@@ -70,6 +78,9 @@ abstract final class ExpenseEngine {
           tx.credit(Accounts.cash, amount);
         });
       } else {
+        if (account == Accounts.wagesPayable) {
+          _applyUnpaidWages(state, content);
+        }
         emitOnce(
           state,
           currentDay: targetDay,
@@ -79,21 +90,67 @@ abstract final class ExpenseEngine {
           category: category,
           severity: 'warning',
           title: 'Ödeme yapılamadı: $label',
-          body: '${_formatAmount(amount)} ödenemedi; kasada yeterli nakit yok. Ödeme, nakit yeterli olunca otomatik alınacak.',
-          target: 'finance',
+          body: '${formatMoney(amount, whole: true)} ödenemedi; kasada yeterli nakit yok. '
+              'Ödeme, nakit yeterli olunca otomatik alınacak; gecikme tazminatı işliyor.',
+          target: target,
         );
       }
     }
+
+    _applyOverdueConsequences(state, content, targetDay, ledger, b.maxInbox);
   }
 
-  static String _formatAmount(int kurus) {
-    final lira = (kurus / 100).round();
-    final s = lira.toString();
-    final buf = StringBuffer();
-    for (var i = 0; i < s.length; i++) {
-      if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
-      buf.write(s[i]);
+  static void _applyUnpaidWages(GameState state, GameContent content) {
+    if (state.employees.isEmpty) return;
+    for (final e in state.employees) {
+      e.satisfaction = (e.satisfaction - 2).clamp(5, 98);
+      e.loyalty = (e.loyalty - 2).clamp(5, 98);
     }
-    return '₺$buf';
+    NpcEvents.wagesUnpaid(
+      state: state,
+      content: content,
+      employeeNames: state.employees.map((e) => e.name).toList(),
+    );
+  }
+
+  static void _applyOverdueConsequences(
+    GameState state,
+    GameContent content,
+    int targetDay,
+    LedgerWriter ledger,
+    int maxInbox,
+  ) {
+    final remaining = LedgerMath.payables(state);
+    if (remaining <= 0) {
+      state.finance.overduePayableDays = 0;
+      return;
+    }
+
+    state.finance.overduePayableDays += 1;
+    final penalty = remaining * overdueDailyPenaltyBps ~/ 10000;
+    if (penalty > 0) {
+      ledger.post('payable_late_fee', 'Ödenmeyen yükümlülükler için gecikme tazminatı', (tx) {
+        tx.debit(Accounts.fees, penalty);
+        tx.credit(Accounts.otherPayable, penalty);
+      });
+    }
+    if (state.finance.overduePayableDays == 1) {
+      final b = content.balance;
+      state.finance.creditScore = (state.finance.creditScore - 10).clamp(b.creditScoreMin, b.creditScoreMax);
+    }
+    emitOnce(
+      state,
+      currentDay: targetDay,
+      maxInbox: maxInbox,
+      key: 'overdue_payables',
+      cooldownDays: 3,
+      category: 'finans',
+      severity: 'warning',
+      title: 'Ödenmemiş yükümlülükler var',
+      body: '${formatMoney(remaining + penalty, whole: true)} tutarında ödenmemiş borç var. '
+          'Her gün gecikme tazminatı işliyor ve kredi notun düşüyor '
+          '(${state.finance.overduePayableDays} gündür gecikme).',
+      target: 'finance',
+    );
   }
 }

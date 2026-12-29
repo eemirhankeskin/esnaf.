@@ -1,3 +1,4 @@
+import '../../core/game_exception.dart';
 import '../../core/game_random.dart';
 import '../content/content_models.dart';
 import '../entities/finance.dart';
@@ -31,6 +32,9 @@ abstract final class DailySimulation {
     required GameContent content,
     required int newRevision,
   }) {
+    if (base.finance.bankrupt) {
+      throw const GameException('İşletme iflas etti. Bu kayıtta yeni gün ilerletilemez; Ayarlar’dan yeni bir oyun başlatabilirsin.');
+    }
     final state = base.deepCopy();
     state.revision = newRevision;
 

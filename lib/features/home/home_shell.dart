@@ -114,6 +114,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   Future<void> _advance() async {
     if (widget.session.busy) return;
+    if (widget.session.state.finance.bankrupt) {
+      showAppSnack(context, 'İşletme iflas etti. Ayarlar’dan yeni bir oyun başlatabilirsin.', error: true);
+      return;
+    }
     final result = await ref.read(gameSessionProvider.notifier).advanceDay();
     if (!mounted) return;
     if (!result.ok) {

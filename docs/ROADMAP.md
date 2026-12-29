@@ -135,6 +135,10 @@ genişletilebilir tutulur (henüz oyunda aktif olmayanlar için taslak sözleşm
 - Ekonomi ve bankacılık: üç banka, POS, kredi/mevduat, 0–1900 kredi notu, ilişki seviyeleri.
 - **Sıfır sermaye başlangıcı:** oyun 0 TL ile başlar; `startupLoanLimitKurus` tabanıyla
   kuruluş kredisi çekilir, kredi bankanın vadesiz hesabına yatar ve ilk siparişler buradan ödenir.
+- **Denge ve borç kuralları (Aşama 2):** ödenmeyen yükümlülüklerde günlük %0,25 gecikme tazminatı,
+  kredi notu düşüşü, ödenmeyen maaşlarda çalışan memnuniyeti ve hafıza kaybı, fırın borç limiti
+  (₺3.400) ve teslimat kesintisi, 3/6/10 günlük iflas riski eşikleri ve iflas eden kayıtta
+  gün ilerletmenin engellenmesi.
 - Yaşam ve sosyal katman: 15 NPC, kural tabanlı sohbet, ihtiyaç/hedef, puanlı utility AI,
   önemli olay hafızası, NPC inisiyatifi, zaman blokları, enerji/moral/sosyal ihtiyaç, müşteri şikâyet çözümü.
 - Mesajla işlem: tedarikçiye yazılan sipariş (“20 tane cips”, “2 koli süt”), bankaya yazılan

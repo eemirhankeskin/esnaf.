@@ -119,6 +119,33 @@ abstract final class NpcEvents {
     );
   }
 
+  /// Maaş ödemesi yapılamadığında çalışan NPC'lerin hafızasına yazılır (3 günde bir).
+  static void wagesUnpaid({
+    required GameState state,
+    required GameContent content,
+    required List<String> employeeNames,
+  }) {
+    final day = state.currentDayNumber;
+    for (final name in employeeNames) {
+      final npc = employeeNpc(state, content, name);
+      if (npc == null) continue;
+      final last = npc.topicLastUsedAt['event:wages_unpaid'];
+      if (last != null && day - last < 3) continue;
+      npc.topicLastUsedAt['event:wages_unpaid'] = day;
+      record(
+        state,
+        npc,
+        day: day,
+        text: 'Maaşını ödemedin.',
+        importance: 90,
+        relationshipDelta: -4,
+        trustDelta: -5,
+        loyaltyDelta: -4,
+        needDelta: 20,
+      );
+    }
+  }
+
   static void loanPaid({
     required GameState state,
     required GameContent content,
