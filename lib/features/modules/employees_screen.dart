@@ -158,8 +158,12 @@ class _HireSheetState extends ConsumerState<_HireSheet> {
     final result = await ref.read(gameSessionProvider.notifier).hireEmployee();
     if (!mounted) return;
     setState(() => _busy = false);
-    showAppSnack(context, result.message, error: !result.ok);
-    if (result.ok) Navigator.of(context).pop();
+    if (result.ok) {
+      showAppSnack(context, result.message);
+      Navigator.of(context).pop();
+    } else {
+      await showMessageDialog(context, title: 'İşe alım yapılamadı', body: result.message);
+    }
   }
 
   @override
@@ -248,7 +252,12 @@ class _EmployeeSheetState extends ConsumerState<_EmployeeSheet> {
     final result = await ref.read(gameSessionProvider.notifier).setSalary(widget.employeeId, newSalary);
     if (!mounted) return;
     setState(() => _busy = false);
-    showAppSnack(context, result.message, error: !result.ok);
+    if (result.ok) {
+      showAppSnack(context, result.message);
+      Navigator.of(context).pop();
+    } else {
+      await showMessageDialog(context, title: 'Maaş güncellenemedi', body: result.message);
+    }
   }
 
   Future<void> _fire(Employee employee) async {
@@ -266,8 +275,12 @@ class _EmployeeSheetState extends ConsumerState<_EmployeeSheet> {
     final result = await ref.read(gameSessionProvider.notifier).fireEmployee(employee.id);
     if (!mounted) return;
     setState(() => _busy = false);
-    showAppSnack(context, result.message, error: !result.ok);
-    if (result.ok) Navigator.of(context).pop();
+    if (result.ok) {
+      showAppSnack(context, result.message);
+      Navigator.of(context).pop();
+    } else {
+      await showMessageDialog(context, title: 'Çalışan çıkarılamadı', body: result.message);
+    }
   }
 
   @override

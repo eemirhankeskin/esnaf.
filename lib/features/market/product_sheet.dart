@@ -63,14 +63,15 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
     });
     final result = await ref.read(gameSessionProvider.notifier).setPrice(widget.productId, kurus);
     if (!mounted) return;
+    if (result.ok) {
+      showAppSnack(context, result.message);
+      Navigator.of(context).pop();
+      return;
+    }
     setState(() {
       _savingPrice = false;
-      _priceError = result.ok ? null : result.message;
+      _priceError = result.message;
     });
-    if (result.ok) {
-      _priceCtrl.text = _editablePrice(kurus);
-      showAppSnack(context, result.message);
-    }
   }
 
   Future<void> _order(String offerId, int quantity) async {
@@ -79,7 +80,12 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
     final result = await ref.read(gameSessionProvider.notifier).placeOrder(offerId, quantity);
     if (!mounted) return;
     setState(() => _busyOfferId = null);
-    showAppSnack(context, result.message, error: !result.ok);
+    if (result.ok) {
+      showAppSnack(context, result.message);
+      Navigator.of(context).pop();
+    } else {
+      await showMessageDialog(context, title: 'Sipariş oluşturulamadı', body: result.message);
+    }
   }
 
   @override

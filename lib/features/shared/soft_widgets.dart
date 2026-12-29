@@ -648,6 +648,31 @@ Future<bool> showConfirmDialog(
   return result ?? false;
 }
 
+Future<void> showMessageDialog(BuildContext context, {required String title, required String body}) async {
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) {
+      return Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title, style: AppText.sheetTitle),
+              const SizedBox(height: 10),
+              Text(body, style: AppText.body.copyWith(color: AppColors.textSecondary)),
+              const SizedBox(height: 22),
+              SoftButton(label: 'Tamam', onPressed: () => Navigator.of(ctx).pop(), expand: true),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
 /// Kart içi ayırıcı çizgi.
 class SoftRowDivider extends StatelessWidget {
   const SoftRowDivider({super.key, this.height = 1, this.vertical = 14});

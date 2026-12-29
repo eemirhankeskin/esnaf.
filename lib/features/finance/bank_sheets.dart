@@ -152,8 +152,12 @@ class _LoanSheetState extends ConsumerState<_LoanSheet> {
     final result = await ref.read(gameSessionProvider.notifier).takeLoan(bank.id, amount, term);
     if (!mounted) return;
     setState(() => _busy = false);
-    showAppSnack(context, result.message, error: !result.ok);
-    if (result.ok && mounted) Navigator.of(context).pop();
+    if (result.ok) {
+      showAppSnack(context, result.message);
+      Navigator.of(context).pop();
+    } else {
+      await showMessageDialog(context, title: 'Kredi kullanılamadı', body: result.message);
+    }
   }
 }
 
@@ -293,8 +297,12 @@ class _DepositSheetState extends ConsumerState<_DepositSheet> {
     final result = await ref.read(gameSessionProvider.notifier).openDeposit(bank.id, amount, term);
     if (!mounted) return;
     setState(() => _busy = false);
-    showAppSnack(context, result.message, error: !result.ok);
-    if (result.ok && mounted) Navigator.of(context).pop();
+    if (result.ok) {
+      showAppSnack(context, result.message);
+      Navigator.of(context).pop();
+    } else {
+      await showMessageDialog(context, title: 'Mevduat açılamadı', body: result.message);
+    }
   }
 }
 
