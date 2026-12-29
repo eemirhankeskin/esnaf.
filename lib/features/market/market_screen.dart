@@ -8,6 +8,7 @@ import '../../application/session/providers.dart';
 import '../../core/money.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/content/content_models.dart';
+import '../../domain/entities/operations.dart';
 import '../shared/pixel_illustration.dart';
 import '../shared/soft_widgets.dart';
 import 'product_sheet.dart';
@@ -298,6 +299,11 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
     }
     final orders = [...state.orders]..sort((a, b) => a.arrivalDay.compareTo(b.arrivalDay));
     final inTransit = session.state.finance.balance('asset.goodsInTransit');
+    String qtyLabel(SupplierOrder order) {
+      final caseSize = session.content.product(order.productId).caseSize;
+      final cases = caseSize > 1 && order.quantity % caseSize == 0 ? ' (${order.quantity ~/ caseSize} koli)' : '';
+      return '${order.quantity} adet$cases';
+    }
     return [
       SoftCard(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
@@ -322,7 +328,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
                         children: [
                           Text(session.content.productName(orders[i].productId), style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
                           const SizedBox(height: 2),
-                          Text('${orders[i].quantity} adet  ·  ${session.content.supplierName(orders[i].supplierId)}', style: AppText.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text('${qtyLabel(orders[i])}  ·  ${session.content.supplierName(orders[i].supplierId)}', style: AppText.small, maxLines: 1, overflow: TextOverflow.ellipsis),
                         ],
                       ),
                     ),

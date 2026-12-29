@@ -26,6 +26,9 @@ void main() {
         expect(p.baseRetailKurus, greaterThan(p.baseWholesaleKurus));
       }
       expect(content.seasonFor(content.product('p_su')).length, 12);
+      expect(content.products.every((p) => p.caseSize >= 1), isTrue, reason: 'Her ürünün koli adedi tanımlı');
+      expect(content.product('p_ekmek').caseSize, 20);
+      expect(content.product('p_su').caseSize, 6);
     });
 
     test('yeni oyun başlangıç bilançosu ve stoğu doğru kurulur', () {

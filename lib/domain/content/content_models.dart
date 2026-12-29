@@ -149,6 +149,7 @@ class ProductDef {
         baseRetailKurus = _i(j, 'baseRetailKurus'),
         appealBps = _i(j, 'appealBps'),
         defaultMinStock = _i(j, 'defaultMinStock'),
+        caseSize = _i(j, 'caseSize', 1),
         seasonProfile = j['seasonProfile'] as String,
         imageAsset = j['imageAsset'] as String?;
 
@@ -160,6 +161,9 @@ class ProductDef {
   final int baseRetailKurus;
   final int appealBps;
   final int defaultMinStock;
+
+  /// Bir koli/kolideki ürün adedi. Koli ile sipariş bu katın adet karşılığıdır.
+  final int caseSize;
   final String seasonProfile;
 
   /// Ürünün pixel görseli (assets/images altındaki göreli yol); yoksa kategori ikonu kullanılır.
@@ -478,6 +482,9 @@ class GameContent {
     for (final p in products) {
       if (!categoriesById.containsKey(p.categoryId)) {
         throw FormatException('Ürün kategorisi bulunamadı: ${p.id} -> ${p.categoryId}');
+      }
+      if (p.caseSize < 1) {
+        throw FormatException('Koli adedi geçersiz: ${p.id}');
       }
       if (!balance.seasonProfiles.containsKey(p.seasonProfile)) {
         throw FormatException('Mevsim profili bulunamadı: ${p.id} -> ${p.seasonProfile}');

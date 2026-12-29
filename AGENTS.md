@@ -23,6 +23,7 @@
 - Flutter, Dart, Riverpod, Hive CE, JSON, Flutter Test; oyun tamamen çevrimdışı.
 - Uygulamanın adı **esnaf.** (küçük harf, sonda nokta); logosu mavi zemin üzerinde beyaz monoblok plastik sandalye pixel-art görselidir (`assets/images/app_icon.png`, iOS `AppIcon.appiconset` ve LaunchScreen).
 - Mobil öncelikli, dikey ve ferah kart arayüzü: açık pastel mavi/lavanta zemin, yumuşak gölgeli beyaz kartlar, tek mavi vurgu, pill etiketler, yüzen alt navigasyon.
+- Pazar sipariş kartı: her tedarikçi teklifinde adet/koli modu, +/- düğmeleri ve klavyeyle miktar girişi vardır. Koli adedi `products.json → caseSize` alanından gelir; koli modunda miktar koli sayısıdır, siparişe `koli × caseSize` adet olarak yazılır (min. koli = `ceil(minOrderQty / caseSize)`). `ProductDef.caseSize` en az 1 olmalıdır.
 - Kart içi görseller: **detaylı pixel-art** (net koyu kontur, hafif doku, 3/4 veya yan görünüm, ortak palet/ışık). Oyun hamuru/clay stili kullanılmaz. Görseller `assets/images/` altına şeffaf PNG olarak konur; yoksa ikon yedeği gösterilir.
 - **Her dükkânın adı değiştirilebilir olmalıdır** (`StoreCommands.renameStore`). Varsayılan adlar marka gibi sabitlenmez. Bu yüzden mağaza görsellerinde tabelada sabit isim/isim yazısı olmamalıdır (boş tabela veya yazısız vitrin).
 - Ana sekmeler: Yaşam, Şirket, Pazar, Finans, Sohbet. Şirket sekmesi “Özet” ve “Modüller” görünümlerini içerir; eski Gelen Kutusu, Sohbet sekmesindeki “Bildirimler” bölümüdür.

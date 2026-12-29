@@ -199,15 +199,19 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
           const SizedBox(height: 10),
           for (final offer in offers) ...[
             _OfferCard(
+              key: ValueKey('offer_card_${offer.id}'),
+              offerId: offer.id,
               supplierName: offer.supplierName,
               leadTimeDays: offer.leadTimeDays,
               minOrderQty: offer.minOrderQty,
+              maxOrderQty: content.balance.maxOrderQty,
+              caseSize: product.caseSize,
               unitPriceKurus: MarketMath.offerPrice(state, offer),
               quantity: _quantities[offer.id] ?? offer.minOrderQty,
               busy: _busyOfferId == offer.id,
               disabled: _busyOfferId != null && _busyOfferId != offer.id,
               onChanged: (value) => setState(() => _quantities[offer.id] = value),
-              onOrder: () => _order(offer.id, _quantities[offer.id] ?? offer.minOrderQty),
+              onOrder: (value) => _order(offer.id, value),
             ),
             const SizedBox(height: 10),
           ],
@@ -248,11 +252,15 @@ class _MiniStat extends StatelessWidget {
   }
 }
 
-class _OfferCard extends StatelessWidget {
+class _OfferCard extends StatefulWidget {
   const _OfferCard({
+    super.key,
+    required this.offerId,
     required this.supplierName,
     required this.leadTimeDays,
     required this.minOrderQty,
+    required this.maxOrderQty,
+    required this.caseSize,
     required this.unitPriceKurus,
     required this.quantity,
     required this.busy,
@@ -261,19 +269,128 @@ class _OfferCard extends StatelessWidget {
     required this.onOrder,
   });
 
+  final String offerId;
   final String supplierName;
   final int leadTimeDays;
   final int minOrderQty;
+  final int maxOrderQty;
+  final int caseSize;
   final int unitPriceKurus;
   final int quantity;
   final bool busy;
   final bool disabled;
   final ValueChanged<int> onChanged;
-  final VoidCallback onOrder;
+  final ValueChanged<int> onOrder;
+
+  @override
+  State<_OfferCard> createState() => _OfferCardState();
+}
+
+class _OfferCardState extends State<_OfferCard> {
+  late final TextEditingController _qtyCtrl;
+  late final FocusNode _qtyFocus;
+  late int _units;
+  bool _byCase = false;
+
+  int get _caseSize => widget.caseSize < 1 ? 1 : widget.caseSize;
+  int get _maxUnits => widget.maxOrderQty < widget.minOrderQty ? widget.minOrderQty : widget.maxOrderQty;
+  int get _minCases => (widget.minOrderQty / _caseSize).ceil();
+  int get _maxCases => _maxUnits ~/ _caseSize;
+  bool get _caseAvailable => _caseSize > 1 && _maxCases >= _minCases && _maxCases > 0;
+  bool get _interactive => !widget.busy && !widget.disabled;
+  int get _minDisplay => _byCase ? _minCases : widget.minOrderQty;
+  int get _maxDisplay => _byCase ? _maxCases : _maxUnits;
+  int get _displayCount => _byCase ? _units ~/ _caseSize : _units;
+
+  @override
+  void initState() {
+    super.initState();
+    _units = widget.quantity.clamp(widget.minOrderQty, _maxUnits).toInt();
+    _qtyCtrl = TextEditingController(text: '$_units');
+    _qtyFocus = FocusNode();
+    _qtyFocus.addListener(() {
+      if (!_qtyFocus.hasFocus) _normalize();
+    });
+  }
+
+  @override
+  void dispose() {
+    _qtyCtrl.dispose();
+    _qtyFocus.dispose();
+    super.dispose();
+  }
+
+  void _syncText([int? count]) {
+    final value = '${count ?? _displayCount}';
+    if (_qtyCtrl.text == value) return;
+    _qtyCtrl.value = TextEditingValue(text: value, selection: TextSelection.collapsed(offset: value.length));
+  }
+
+  void _applyCount(int count) {
+    final clamped = count.clamp(_minDisplay, _maxDisplay).toInt();
+    final units = _byCase ? clamped * _caseSize : clamped;
+    if (units == _units) return;
+    setState(() => _units = units);
+    widget.onChanged(units);
+  }
+
+  void _step(int delta) {
+    final parsed = int.tryParse(_qtyCtrl.text.trim());
+    final base = parsed == null ? _displayCount : parsed.clamp(_minDisplay, _maxDisplay).toInt();
+    final next = (base + delta).clamp(_minDisplay, _maxDisplay).toInt();
+    _applyCount(next);
+    _syncText(next);
+  }
+
+  void _onTextChanged(String raw) {
+    final parsed = int.tryParse(raw.trim());
+    if (parsed == null || parsed <= 0) return;
+    if (parsed < _minDisplay || parsed > _maxDisplay) return;
+    _applyCount(parsed);
+  }
+
+  void _normalize() {
+    final parsed = int.tryParse(_qtyCtrl.text.trim());
+    final count = (parsed == null || parsed <= 0) ? _minDisplay : parsed.clamp(_minDisplay, _maxDisplay).toInt();
+    final units = _byCase ? count * _caseSize : count;
+    if (units != _units) {
+      setState(() => _units = units);
+      widget.onChanged(units);
+    }
+    _syncText(count);
+  }
+
+  void _setMode(bool byCase) {
+    if (byCase == _byCase) return;
+    if (byCase && !_caseAvailable) return;
+    _normalize();
+    final nextUnits = byCase
+        ? ((_units / _caseSize).ceil().clamp(_minCases, _maxCases).toInt()) * _caseSize
+        : _units.clamp(widget.minOrderQty, _maxUnits).toInt();
+    setState(() {
+      _byCase = byCase;
+      _units = nextUnits;
+    });
+    widget.onChanged(nextUnits);
+    _syncText(byCase ? nextUnits ~/ _caseSize : nextUnits);
+  }
+
+  void _submitOrder() {
+    _normalize();
+    _qtyFocus.unfocus();
+    widget.onOrder(_units);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final total = unitPriceKurus * quantity;
+    final total = widget.unitPriceKurus * _units;
+    final decEnabled = _interactive && _displayCount > _minDisplay;
+    final incEnabled = _interactive && _displayCount < _maxDisplay;
+    final priceLine = _byCase
+        ? 'Koli ${formatMoney(widget.unitPriceKurus * _caseSize)} ($_caseSize adet)  ·  Min. $_minCases koli'
+        : 'Birim ${formatMoney(widget.unitPriceKurus)}  ·  Min. ${widget.minOrderQty} adet';
+    final countLabel = _byCase ? '${_units ~/ _caseSize} koli ($_units adet)' : '$_units adet';
+
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
       decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(20)),
@@ -282,40 +399,110 @@ class _OfferCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(supplierName, style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              Expanded(child: Text(widget.supplierName, style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis)),
               const SizedBox(width: 8),
-              SoftPill('$leadTimeDays gün', icon: Icons.schedule_rounded, padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), fontSize: 11),
+              SoftPill('${widget.leadTimeDays} gün', icon: Icons.schedule_rounded, padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), fontSize: 11),
             ],
           ),
           const SizedBox(height: 4),
-          Text('Birim ${formatMoney(unitPriceKurus)}  ·  Min. $minOrderQty adet', style: AppText.small),
+          Text(priceLine, style: AppText.small),
+          if (_caseAvailable) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                _ModeChip(
+                  key: Key('offer_unit_${widget.offerId}'),
+                  label: 'Adet',
+                  selected: !_byCase,
+                  onTap: _interactive ? () => _setMode(false) : null,
+                ),
+                const SizedBox(width: 6),
+                _ModeChip(
+                  key: Key('offer_case_${widget.offerId}'),
+                  label: 'Koli · $_caseSize adet',
+                  selected: _byCase,
+                  onTap: _interactive ? () => _setMode(true) : null,
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 10),
           Row(
             children: [
-              _QtyButton(icon: Icons.remove_rounded, enabled: quantity > minOrderQty && !busy, onTap: () => onChanged(quantity - 1)),
-              SizedBox(
-                width: 40,
-                child: Text('$quantity', textAlign: TextAlign.center, style: AppText.numberSmall),
+              _QtyButton(
+                key: Key('offer_qty_dec_${widget.offerId}'),
+                icon: Icons.remove_rounded,
+                enabled: decEnabled,
+                onTap: () => _step(-1),
               ),
-              _QtyButton(icon: Icons.add_rounded, enabled: quantity < 500 && !busy, onTap: () => onChanged(quantity + 1)),
-              const Spacer(),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  const Text('Toplam', style: AppText.small),
-                  Text(formatMoney(total, whole: true), style: AppText.bodyStrong),
-                ],
+              const SizedBox(width: 6),
+              Container(
+                width: 76,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: _interactive ? AppColors.surface : const Color(0xFFE3E9F2),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: TextField(
+                  key: Key('offer_qty_field_${widget.offerId}'),
+                  controller: _qtyCtrl,
+                  focusNode: _qtyFocus,
+                  enabled: _interactive,
+                  textAlign: TextAlign.center,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.done,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+                  style: AppText.numberSmall,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    filled: false,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                  ),
+                  onChanged: _onTextChanged,
+                  onSubmitted: (_) => _normalize(),
+                ),
+              ),
+              const SizedBox(width: 6),
+              _QtyButton(
+                key: Key('offer_qty_inc_${widget.offerId}'),
+                icon: Icons.add_rounded,
+                enabled: incEnabled,
+                onTap: () => _step(1),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text('Toplam · $countLabel', style: AppText.small),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(formatMoney(total, whole: true), style: AppText.bodyStrong),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
           const SizedBox(height: 10),
           SoftButton(
+            key: Key('offer_order_${widget.offerId}'),
             label: 'Sipariş Ver',
             icon: Icons.local_shipping_outlined,
             dense: true,
             variant: SoftButtonVariant.primary,
-            busy: busy,
-            onPressed: disabled ? null : onOrder,
+            busy: widget.busy,
+            onPressed: widget.disabled ? null : _submitOrder,
             expand: true,
           ),
         ],
@@ -324,8 +511,39 @@ class _OfferCard extends StatelessWidget {
   }
 }
 
+class _ModeChip extends StatelessWidget {
+  const _ModeChip({super.key, required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : AppColors.surface,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: selected ? Colors.white : AppColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _QtyButton extends StatelessWidget {
-  const _QtyButton({required this.icon, required this.enabled, required this.onTap});
+  const _QtyButton({super.key, required this.icon, required this.enabled, required this.onTap});
 
   final IconData icon;
   final bool enabled;
