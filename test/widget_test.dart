@@ -94,6 +94,19 @@ void main() {
     expect(find.text('Modüller'), findsOneWidget);
     expect(find.text('Şirketlerim'), findsOneWidget);
 
+    await tester.tap(find.text('Şirketlerim'));
+    await tester.pumpAndSettle();
+    expect(find.text('Merkez Mağaza'), findsWidgets);
+    await tester.tap(find.byKey(const Key('rename_store_button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Yıldız Market');
+    await tester.tap(find.text('Adı Kaydet'));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.store.name, 'Yıldız Market');
+    expect(find.text('Yıldız Market'), findsWidgets);
+    await tester.tap(find.byKey(const Key('subpage_back')));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Personel'));
     await tester.pumpAndSettle();
     expect(find.text('Ekip'), findsOneWidget);

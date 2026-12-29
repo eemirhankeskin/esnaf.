@@ -9,6 +9,7 @@ import '../../domain/engine/market_math.dart';
 import '../../domain/finance/ledger.dart';
 import '../shared/pixel_illustration.dart';
 import '../shared/soft_widgets.dart';
+import 'rename_store_sheet.dart';
 
 class CompaniesScreen extends ConsumerWidget {
   const CompaniesScreen({super.key});
@@ -86,7 +87,13 @@ class CompaniesScreen extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    const PixelIllustration(assetName: 'store_market.png', fallbackIcon: Icons.storefront_rounded, size: 48),
+                    const PixelIllustration(
+                      assetName: 'store_market.png',
+                      fallbackIcon: Icons.storefront_rounded,
+                      width: 82,
+                      height: 50,
+                      fallbackCircle: false,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -103,6 +110,18 @@ class CompaniesScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(location.description, style: AppText.meta),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SoftButton(
+                    key: const Key('rename_store_button'),
+                    label: 'Dükkân adını değiştir',
+                    icon: Icons.edit_outlined,
+                    dense: true,
+                    variant: SoftButtonVariant.secondary,
+                    onPressed: () => showRenameStoreSheet(context, storeId: s.store.id),
+                  ),
+                ),
                 const SizedBox(height: 14),
                 ProgressStat(
                   label: 'Depo kapasitesi (stok + yoldaki mal)',

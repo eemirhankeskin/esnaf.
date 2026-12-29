@@ -142,12 +142,20 @@ class _IntroCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          const SizedBox(height: 12),
+          const Center(
+            child: PixelIllustration(
+              assetName: 'store_market.png',
+              fallbackIcon: Icons.storefront_rounded,
+              width: 236,
+              height: 104,
+              fallbackCircle: false,
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Row(
             children: [
-              const SizedBox(width: 14),
-              const PixelIllustration(assetName: 'store_market.png', fallbackIcon: Icons.storefront_rounded, size: 52, fallbackCircle: false),
-              const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -157,10 +165,10 @@ class _IntroCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SoftPill('Yeni işletme'),
+              SoftPill('Yeni işletme'),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           const Row(
             children: [
               Expanded(child: _IntroStat(label: 'Başlangıç nakdi', value: '₺150.000')),

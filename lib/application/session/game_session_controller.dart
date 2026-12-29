@@ -6,6 +6,7 @@ import '../../domain/commands/command_outcome.dart';
 import '../../domain/commands/inbox_commands.dart';
 import '../../domain/commands/market_commands.dart';
 import '../../domain/commands/staff_commands.dart';
+import '../../domain/commands/store_commands.dart';
 import '../../domain/content/content_models.dart';
 import '../../domain/engine/daily_simulation.dart';
 import '../../domain/engine/new_game_factory.dart';
@@ -176,6 +177,10 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
 
   Future<CommandResult> withdrawDeposit(String depositId) => _mutate(
         (s, c, _) => BankCommands.withdrawDeposit(base: s, content: c, depositId: depositId),
+      );
+
+  Future<CommandResult> renameStore(String storeId, String newName) => _mutate(
+        (s, c, _) => StoreCommands.renameStore(base: s, content: c, storeId: storeId, newName: newName),
       );
 
   Future<CommandResult> markRead(String messageId) {

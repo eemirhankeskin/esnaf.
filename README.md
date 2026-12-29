@@ -5,7 +5,7 @@ iPhone 13 hedefli, dikey ve çevrimdışı çalışan bir perakende işletme sim
 ## Şu an çalışanlar (MVP)
 
 - **Günlük simülasyon:** Ekonomi → teslimat → müşteri/seçim/satış → memnuniyet, sadakat, itibar → personel → gider/ödeme → kredi/mevduat → olaylar → günlük rapor.
-- **Şirket ve mağaza:** Tek şirket, tek mağaza, 1.000 birim kapasite, kira/fatura/maaş tahakkukları.
+- **Şirket ve mağaza:** Tek şirket, tek mağaza (her dükkânın adı `Şirketlerim` veya `Binalar` ekranından değiştirilebilir), 1.000 birim kapasite, kira/fatura/maaş tahakkukları. Varsayılanlar: “Yeni İşletme” / “Merkez Mağaza”.
 - **Ürün ve tedarik:** 26 ürün, 5 kategori, 4 tedarikçi; teslim süresi, minimum sipariş, fiyat karşılaştırması, peşin ödeme, yoldaki mal, ağırlıklı ortalama maliyet.
 - **Fiyat ve müşteri:** Manuel fiyat; ekonomik, standart ve premium segment; fiyat/kalite/itibar/stok etkisi; memnuniyet ve sadakat.
 - **Personel:** İşe alım, çıkarma, maaş düzenleme; piyasa maaşı, memnuniyet, sadakat, hizmet kapasitesi.
@@ -70,7 +70,7 @@ Arayüz modern ve yumuşak kalır; kart içi görseller detaylı pixel-art olaca
 
 Beklenen dosyalar: `store_market.png` (mağaza), `warehouse.png`, `factory.png`, `office.png`, `mall_store.png`, `van.png`, `truck.png`, `parcel.png`, `bank.png`, `owner.png`, `cat_gida.png`, `cat_icecek.png`, `cat_temizlik.png`, `cat_atistirmalik.png`, `cat_temel.png`, `app_icon.png`.
 
-Kurallar: şeffaf arka planlı PNG, yaklaşık 96–160 px mantıksal pixel çözünürlüğün nearest-neighbor ile 1024×1024’e büyütülmüş hali, 3/4 veya yan görünüm, net koyu kontur, hafif doku, ortak palet ve ışık, yazı/logo yok. Uygulama ikonu şu an Flutter varsayılanıdır; `app_icon.png` geldiğinde değiştirilecektir.
+Kurallar: şeffaf arka planlı PNG, yaklaşık 96–160 px mantıksal pixel çözünürlüğün nearest-neighbor ile 1024×1024’e büyütülmüş hali, 3/4 veya yan görünüm, net koyu kontur, hafif doku, ortak palet ve ışık, yazı/logo yok. **Dükkân adları oyuncu tarafından değiştirilebildiği için mağaza görselindeki tabelada sabit bir isim olmamalıdır; tabelası boş/yazısız market görseli gerekir.** Uygulama ikonu şu an Flutter varsayılanıdır; `app_icon.png` geldiğinde değiştirilecektir.
 
 ## Kapsam dışı (sonraki sürümler)
 

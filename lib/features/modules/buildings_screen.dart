@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../domain/engine/market_math.dart';
 import '../shared/pixel_illustration.dart';
 import '../shared/soft_widgets.dart';
+import 'rename_store_sheet.dart';
 
 class BuildingsScreen extends ConsumerWidget {
   const BuildingsScreen({super.key});
@@ -38,7 +39,7 @@ class BuildingsScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Container(
-                  height: 132,
+                  height: 150,
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
@@ -57,7 +58,9 @@ class BuildingsScreen extends ConsumerWidget {
                         child: PixelIllustration(
                           assetName: 'store_market.png',
                           fallbackIcon: Icons.storefront_rounded,
-                          size: 96,
+                          width: 244,
+                          height: 126,
+                          fallbackCircle: false,
                         ),
                       ),
                     ],
@@ -76,6 +79,18 @@ class BuildingsScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 4),
                       Text('${location.name}  ·  ${location.description}', style: AppText.small),
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: SoftButton(
+                          key: const Key('rename_store_button_buildings'),
+                          label: 'Dükkân adını değiştir',
+                          icon: Icons.edit_outlined,
+                          dense: true,
+                          variant: SoftButtonVariant.secondary,
+                          onPressed: () => showRenameStoreSheet(context, storeId: s.store.id),
+                        ),
+                      ),
                       const SizedBox(height: 14),
                       ProgressStat(
                         label: 'Depo doluluğu (stok + yoldaki mal)',
