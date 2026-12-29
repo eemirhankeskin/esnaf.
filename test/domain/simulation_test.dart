@@ -32,10 +32,12 @@ void main() {
       final s = newTestGame(content);
       expect(s.day, 0);
       expect(s.revision, 0);
-      expect(LedgerMath.cash(s), 15000000);
-      expect(LedgerMath.capital(s), 15000000);
-      expect(LedgerMath.netAssets(s), 15000000);
+      expect(LedgerMath.cash(s), 0, reason: 'Oyuna sıfır parayla başlanır');
+      expect(LedgerMath.capital(s), 0);
+      expect(LedgerMath.netAssets(s), 0);
       expect(LedgerMath.totalLiabilities(s), 0);
+      expect(s.finance.loans, isEmpty);
+      expect(LedgerMath.availableLoanLimit(s, content), greaterThan(0), reason: 'Kuruluş kredisi limiti açık');
       expect(s.products.values.every((p) => p.stockUnits == 0), isTrue);
       expect(s.employees.length, 1);
       expect(s.customers.segments.length, 3);
@@ -44,8 +46,19 @@ void main() {
       expect(() => LedgerMath.assertBalanced(s), returnsNormally);
     });
 
-    test('hızlı sipariş nakit, yoldaki mal ve kapasiteyi tutarlı değiştirir', () {
+    test('sıfır sermayeli oyun kredi çekmeden ilerleyebilir; ödenemeyen giderler borç olarak kalır', () {
       final start = newTestGame(content);
+      final s = runDays(content, start, 6).state;
+      expect(s.day, 6);
+      expect(LedgerMath.cash(s), 0);
+      expect(s.finance.loans, isEmpty);
+      expect(LedgerMath.payables(s), greaterThan(0));
+      expect(s.inbox.any((m) => m.title.contains('Ödeme yapılamadı')), isTrue);
+      LedgerMath.assertBalanced(s);
+    });
+
+    test('hızlı sipariş nakit, yoldaki mal ve kapasiteyi tutarlı değiştirir', () {
+      final start = fundedTestGame(content);
       final out = MarketCommands.quickOrder(base: start, content: content);
       final s = out.state;
       expect(out.journal, isNotEmpty);
@@ -194,7 +207,7 @@ void main() {
     });
 
     test('sipariş minimum miktar, kapasite ve nakit kontrolleri', () {
-      final start = newTestGame(content);
+      final start = fundedTestGame(content);
       final offer = content.offersByProduct['p_sut']!.first;
       expect(
         () => MarketCommands.placeOrder(base: start, content: content, offerId: offer.id, quantity: offer.minOrderQty - 1),
@@ -218,7 +231,7 @@ void main() {
     });
 
     test('personel işe alım, maaş ve çıkış kuralları', () {
-      final start = newTestGame(content);
+      final start = fundedTestGame(content);
       final hired = StaffCommands.hireEmployee(base: start, content: content);
       expect(hired.state.employees.length, 2);
       expect(hired.state.employees.last.salaryKurus, MarketMath.marketSalary(start, content));

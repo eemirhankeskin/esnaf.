@@ -185,7 +185,7 @@ class _IntroCard extends StatelessWidget {
                   children: [
                     Text('Küçük Market', style: AppText.cardTitle),
                     SizedBox(height: 3),
-                    Text('Tek dükkân, 26 ürün, 3 müşteri profili', style: AppText.meta),
+                    Text('Sıfır sermaye · kuruluş kredisiyle ilk adım', style: AppText.meta),
                   ],
                 ),
               ),
@@ -195,7 +195,7 @@ class _IntroCard extends StatelessWidget {
           const SizedBox(height: 14),
           const Row(
             children: [
-              Expanded(child: _IntroStat(label: 'Başlangıç nakdi', value: '₺150.000')),
+              Expanded(child: _IntroStat(label: 'Başlangıç sermayesi', value: '₺0')),
               SizedBox(width: 8),
               Expanded(child: _IntroStat(label: 'Depo kapasitesi', value: '1.000 birim')),
               SizedBox(width: 8),

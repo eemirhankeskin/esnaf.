@@ -6,6 +6,7 @@ import 'package:is_simulasyonu/domain/commands/market_commands.dart';
 import 'package:is_simulasyonu/domain/content/content_models.dart';
 import 'package:is_simulasyonu/domain/engine/daily_simulation.dart';
 import 'package:is_simulasyonu/domain/engine/new_game_factory.dart';
+import 'package:is_simulasyonu/domain/entities/finance.dart';
 import 'package:is_simulasyonu/domain/entities/game_state.dart';
 
 /// Testlerde gerçek JSON içerik dosyalarını doğrudan diskten okur.
@@ -35,9 +36,19 @@ GameContent loadTestContent() {
 GameState newTestGame(GameContent content, {int seed = 42}) =>
     NewGameFactory.create(content: content, seed: seed);
 
+/// Eski senaryolar için 150.000 TL özkaynakla başlayan test oyunu.
+/// Gerçek oyun sıfır sermayeyle başlar ([newTestGame]); sermaye gerektiren
+/// kredi, mevduat ve sipariş testleri bu yardımcıyı kullanır.
+GameState fundedTestGame(GameContent content, {int seed = 42}) {
+  final state = newTestGame(content, seed: seed);
+  state.finance.accounts[Accounts.cash] = 15000000;
+  state.finance.accounts[Accounts.capital] = -15000000;
+  return state;
+}
+
 /// Hazır stokla başlayan test oyunu (hızlı sipariş komutuyla).
 GameState stockedTestGame(GameContent content, {int seed = 42}) {
-  final start = newTestGame(content, seed: seed);
+  final start = fundedTestGame(content, seed: seed);
   return MarketCommands.quickOrder(base: start, content: content).state;
 }
 

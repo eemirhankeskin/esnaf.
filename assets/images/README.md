@@ -2,6 +2,7 @@
 
 Klasör düzeni:
 - `binalar/`: `store_market.png`, `warehouse.png`, `factory.png`, `mall_store.png`
+- `bankalar/`: banka logoları (`bank_tarim.png`, `bank_netpara.png`, `bank_emek.png`) — kullanıcıdan bekleniyor; `banks.json` içindeki `logoAsset` alanına yazılır
 - `araclar/`: `van.png`, `truck.png`
 - `gida/`: `product_ekmek.png`, `product_sut.png`, `product_yumurta.png`, `product_peynir.png`
 - `markalar/`: `supplier_anadolu.png`, `supplier_marmara.png`, `supplier_zafer.png`, `supplier_berrak.png`

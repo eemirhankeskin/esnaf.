@@ -258,6 +258,9 @@ class _PriorityCard extends StatelessWidget {
       items.add(_PriorityData(title: m.title, pill: 'Acil', target: m.target, icon: Icons.error_outline_rounded, warning: true));
       if (items.length == 3) break;
     }
+    if (items.length < 3 && LedgerMath.cash(s) == 0 && s.finance.loans.isEmpty) {
+      items.add(const _PriorityData(title: 'Kuruluş kredisi çek ve işini kur', pill: 'Finans', target: 'finance', icon: Icons.account_balance_wallet_outlined, warning: false));
+    }
     if (items.length < 3 && s.totalStockUnits == 0 && s.orders.isEmpty) {
       items.add(const _PriorityData(title: 'İlk siparişini ver', pill: 'Bugün', target: 'market', icon: Icons.local_shipping_outlined, warning: false));
     }

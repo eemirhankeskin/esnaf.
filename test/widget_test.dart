@@ -32,6 +32,8 @@ void main() {
     expect(find.text('esnaf.'), findsOneWidget);
     expect(find.text('İş ve Yaşam Simülasyonu'), findsOneWidget);
     expect(find.text('Merhaba, Patron'), findsOneWidget);
+    expect(find.text('₺0'), findsOneWidget, reason: 'Yeni oyun sıfır sermayeyle başlar');
+    expect(find.text('Sıfır sermaye · kuruluş kredisiyle ilk adım'), findsOneWidget);
     expect(find.text('Yeni Oyun'), findsNWidgets(3));
 
     await tester.tap(find.text('Yeni Oyun').first);
@@ -56,6 +58,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Şirket nabzı'), findsOneWidget);
     expect(find.text('Şirket değeri'), findsOneWidget);
+
+    // Sıfır sermaye: önce kuruluş kredisi çekilir (Finans → Kredi Al)
+    expect(repo.slots[1]!.state.finance.loans, isEmpty);
+    await tester.tap(find.byKey(const Key('nav_3')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kredi Al'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kuruluş Kredisi'), findsOneWidget);
+    await tester.ensureVisible(find.text('Krediyi Kullan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Krediyi Kullan'));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.finance.loans.length, 1);
+    expect(repo.slots[1]!.state.finance.accounts[Accounts.loanPrincipal], -10000000);
+    expect(repo.slots[1]!.state.banking.hasAccount('bank_tarim'), isTrue);
 
     // Pazar sekmesi
     await tester.tap(find.byKey(const Key('nav_2')));
@@ -107,10 +124,7 @@ void main() {
     await tester.ensureVisible(find.text('Tarım Bankası'));
     await tester.tap(find.text('Tarım Bankası'));
     await tester.pumpAndSettle();
-    expect(find.text('Vadesiz Hesap Aç'), findsOneWidget);
-    await tester.tap(find.text('Vadesiz Hesap Aç'));
-    await tester.pumpAndSettle();
-    expect(repo.slots[1]!.state.banking.hasAccount('bank_tarim'), isTrue);
+    expect(find.text('Para Yatır'), findsOneWidget, reason: 'Kuruluş kredisiyle vadesiz hesap zaten açıldı');
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
@@ -227,13 +241,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Kredi Al'));
     await tester.pumpAndSettle();
+    expect(find.text('Kuruluş Kredisi'), findsOneWidget);
     expect(find.text('Krediyi Kullan'), findsOneWidget);
     await tester.ensureVisible(find.text('Krediyi Kullan'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Krediyi Kullan'));
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.finance.loans.length, 1);
-    expect(repo.slots[1]!.state.finance.accounts[Accounts.loanPrincipal], -2000000);
+    expect(repo.slots[1]!.state.finance.accounts[Accounts.loanPrincipal], -10000000);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Mevduat Aç'));
     await tester.pumpAndSettle();

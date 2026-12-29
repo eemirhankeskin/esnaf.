@@ -14,7 +14,7 @@ void main() {
 
   group('Vadesiz hesaplar', () {
     test('hesap açma, para yatırma ve çekme toplam nakdi değiştirmez', () {
-      final start = newTestGame(content);
+      final start = fundedTestGame(content);
       final opened = BankingCommands.openDemandAccount(base: start, content: content, bankId: 'bank_tarim');
       expect(opened.state.banking.hasAccount('bank_tarim'), isTrue);
       expect(opened.state.banking.demandOf('bank_tarim'), 0);
@@ -55,7 +55,7 @@ void main() {
 
   group('Bankalar arası transfer', () {
     test('transfer toplam nakdi değiştirmez; yalnızca ücret gider yazılır', () {
-      var s = BankingCommands.openDemandAccount(base: newTestGame(content), content: content, bankId: 'bank_tarim').state;
+      var s = BankingCommands.openDemandAccount(base: fundedTestGame(content), content: content, bankId: 'bank_tarim').state;
       s = BankingCommands.openDemandAccount(base: s, content: content, bankId: 'bank_netpara').state;
       s = BankingCommands.depositToDemand(base: s, content: content, bankId: 'bank_tarim', amountKurus: 2000000).state;
       final cashBefore = LedgerMath.cash(s); // 15.000.000
@@ -97,7 +97,7 @@ void main() {
     });
 
     test('NetPara transfer ücreti 100 kuruş, Emek 700 kuruştur', () {
-      var s = BankingCommands.openDemandAccount(base: newTestGame(content), content: content, bankId: 'bank_netpara').state;
+      var s = BankingCommands.openDemandAccount(base: fundedTestGame(content), content: content, bankId: 'bank_netpara').state;
       s = BankingCommands.openDemandAccount(base: s, content: content, bankId: 'bank_emek').state;
       s = BankingCommands.depositToDemand(base: s, content: content, bankId: 'bank_netpara', amountKurus: 1000000).state;
       final out = BankingCommands.transferBetweenBanks(base: s, content: content, fromBankId: 'bank_netpara', toBankId: 'bank_emek', amountKurus: 500000);
@@ -109,7 +109,7 @@ void main() {
 
   group('POS sistemi', () {
     test('POS başvurusu hesabı otomatik açar ve komisyon/settlement politikasını belirler', () {
-      final start = newTestGame(content);
+      final start = fundedTestGame(content);
       final out = BankingCommands.applyPos(base: start, content: content, bankId: 'bank_netpara');
       expect(out.state.banking.posBankId, 'bank_netpara');
       expect(out.state.banking.hasAccount('bank_netpara'), isTrue);
@@ -164,7 +164,7 @@ void main() {
 
   group('Kredi notu hedefi', () {
     test('faaliyet süresi ve kârlılık hedefi yükseltir, borçluluk düşürür', () {
-      final start = newTestGame(content);
+      final start = fundedTestGame(content);
       final baseTarget = BankMath.creditScoreTarget(start, content);
 
       final aged = start.deepCopy();

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:is_simulasyonu/core/game_exception.dart';
 import 'package:is_simulasyonu/domain/commands/bank_commands.dart';
+import 'package:is_simulasyonu/domain/commands/market_commands.dart';
 import 'package:is_simulasyonu/domain/content/content_models.dart';
 import 'package:is_simulasyonu/domain/entities/finance.dart';
 import 'package:is_simulasyonu/domain/finance/bank_math.dart';
@@ -37,16 +38,17 @@ void main() {
     });
 
     test('üç bankanın limit, faiz ve değerlendirme farkları', () {
-      final start = newTestGame(content);
+      final start = fundedTestGame(content);
       expect(start.finance.creditScore, 1150);
       final tarim = content.bank('bank_tarim');
       final netpara = content.bank('bank_netpara');
       final emek = content.bank('bank_emek');
 
-      expect(LedgerMath.availableLoanLimit(start, content), 7000000);
-      expect(BankMath.bankLoanLimit(start, content, tarim), 8000000);
+      // 150.000 TL özkaynaklı işletmede kuruluş kredisi tabanı (150.000 TL) devrede.
+      expect(LedgerMath.availableLoanLimit(start, content), 11700000);
+      expect(BankMath.bankLoanLimit(start, content, tarim), 13400000);
       expect(BankMath.bankLoanLimit(start, content, netpara), 0, reason: 'NetPara yüksek kredi notu ister');
-      expect(BankMath.bankLoanLimit(start, content, emek), 7000000);
+      expect(BankMath.bankLoanLimit(start, content, emek), 11700000);
 
       expect(BankMath.loanRateBps(start, content, tarim), 3550);
       expect(BankMath.loanRateBps(start, content, netpara), 3450);
@@ -54,7 +56,7 @@ void main() {
 
       final a = BankMath.assessLoan(state: start, content: content, bank: tarim, amountKurus: 3000000, termMonths: 12);
       expect(a.approved, isTrue);
-      expect(a.bankLimitKurus, 8000000);
+      expect(a.bankLimitKurus, 13400000);
       expect(a.annualRateBps, 3550);
       expect(a.riskPremiumBps, 250);
       expect(a.relationshipDiscountBps, 0);
@@ -76,7 +78,7 @@ void main() {
     });
 
     test('politika faizi, vade ve müşteri ilişkisi oranları değiştirir', () {
-      final start = newTestGame(content);
+      final start = fundedTestGame(content);
       final tarim = content.bank('bank_tarim');
       final netpara = content.bank('bank_netpara');
       final emek = content.bank('bank_emek');
@@ -106,7 +108,7 @@ void main() {
 
   group('Kredi komutları ve muhasebe', () {
     test('Tarım Bankası kredisi onaylanır, vadesiz hesaba yatar ve muhasebeleşir', () {
-      final start = newTestGame(content);
+      final start = fundedTestGame(content);
       final installment = LedgerMath.monthlyInstallment(3000000, 3550, 12);
       final out = BankCommands.takeLoan(
         base: start,
@@ -131,8 +133,8 @@ void main() {
       final rel = s.banking.relationships['bank_tarim']!;
       expect(rel.totalLoansTaken, 1);
       expect(rel.points, 8);
-      expect(LedgerMath.availableLoanLimit(s, content), 4000000);
-      expect(BankMath.bankLoanLimit(s, content, content.bank('bank_tarim')), 4600000);
+      expect(LedgerMath.availableLoanLimit(s, content), 8700000);
+      expect(BankMath.bankLoanLimit(s, content, content.bank('bank_tarim')), 10000000);
       LedgerMath.assertBalanced(s);
 
       expect(
@@ -186,7 +188,7 @@ void main() {
     });
 
     test('likit yetmezse taksit gecikmeye düşer, gecikme ücreti işler, not ve ilişki geriler', () {
-      final start = newTestGame(content);
+      final start = fundedTestGame(content);
       final borrowed = BankCommands.takeLoan(
         base: start,
         content: content,
@@ -243,11 +245,37 @@ void main() {
       expect(closed.reports.fold<int>(0, (a, r) => a + r.netProfitKurus), LedgerMath.cumulativeProfit(closed));
       LedgerMath.assertBalanced(closed);
     });
+
+    test('sıfır sermayeli yeni işletme kuruluş kredisi çeker ve krediyle sipariş verebilir', () {
+      final start = newTestGame(content);
+      expect(LedgerMath.cash(start), 0);
+      expect(start.finance.loans, isEmpty);
+      final tarim = content.bank('bank_tarim');
+      expect(LedgerMath.availableLoanLimit(start, content), 11700000);
+      expect(BankMath.bankLoanLimit(start, content, tarim), 13400000);
+      expect(BankMath.bankLoanLimit(start, content, content.bank('bank_emek')), 11700000);
+      expect(BankMath.bankLoanLimit(start, content, content.bank('bank_netpara')), 0);
+
+      final out = BankCommands.takeLoan(base: start, content: content, bankId: 'bank_tarim', amountKurus: 10000000, termMonths: 12);
+      final s = out.state;
+      expect(LedgerMath.cash(s), 10000000);
+      expect(LedgerMath.freeCash(s), 0, reason: 'Kuruluş kredisi bankanın vadesiz hesabına yatar');
+      expect(s.banking.demandOf('bank_tarim'), 10000000);
+      expect(LedgerMath.netAssets(s), 0, reason: 'Kredi borcu özkaynak sayılmaz');
+      expect(LedgerMath.loanPrincipal(s), 10000000);
+      expect(LedgerMath.availableLoanLimit(s, content), 1700000);
+
+      final ordered = MarketCommands.quickOrder(base: s, content: content).state;
+      expect(ordered.orders, isNotEmpty);
+      expect(LedgerMath.cash(ordered), lessThan(LedgerMath.cash(s)));
+      expect(ordered.banking.demandOf('bank_tarim'), lessThan(10000000), reason: 'Sipariş ödemesi vadesiz hesaptan düşer');
+      LedgerMath.assertBalanced(ordered);
+    });
   });
 
   group('Mevduat', () {
     test('günlük faiz tahakkuk eder, vade sonunda anapara ve faiz banka hesabına döner', () {
-      final start = newTestGame(content);
+      final start = fundedTestGame(content);
       final daily = LedgerMath.depositDailyInterest(5000000, 3220);
       expect(daily, greaterThan(0));
       final out = BankCommands.openDeposit(
@@ -280,7 +308,7 @@ void main() {
     });
 
     test('erken bozdurma anaparayı banka hesabına döndürür, tahakkuk etmiş faizi geri alır', () {
-      final start = newTestGame(content);
+      final start = fundedTestGame(content);
       final opened = BankCommands.openDeposit(
         base: start,
         content: content,
@@ -311,7 +339,7 @@ void main() {
     });
 
     test('mevduat doğrulamaları ve vade aralığı', () {
-      final start = newTestGame(content);
+      final start = fundedTestGame(content);
       expect(content.balance.depositTermsDays, [7, 30, 90, 180, 365]);
       expect(
         () => BankCommands.openDeposit(base: start, content: content, bankId: 'bank_tarim', amountKurus: 100000, termDays: 30),

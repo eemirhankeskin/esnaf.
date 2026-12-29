@@ -50,6 +50,7 @@ class _LoanSheetState extends ConsumerState<_LoanSheet> {
     final score = state.finance.creditScore;
     final limit = BankMath.bankLoanLimit(state, content, bank);
     final minScoreFailed = score < bank.loanMinScore;
+    final isStartup = state.finance.loans.isEmpty && LedgerMath.cash(state) == 0;
 
     final children = <Widget>[
       Row(
@@ -98,7 +99,10 @@ class _LoanSheetState extends ConsumerState<_LoanSheet> {
     } else {
       final step = b.loanStepKurus;
       final int maxAmount = ((limit ~/ step) * step).toInt();
-      final int defaultAmount = maxAmount < (b.loanMinKurus * 2) ? maxAmount : (b.loanMinKurus * 2);
+      // Yeni işletmeye kuruluş kredisi için raf dolduracak makul bir başlangıç tutarı önerilir.
+      final int startupSuggested = step > 0 && maxAmount >= 10000000 ? 10000000 : maxAmount;
+      final int baseDefault = isStartup ? startupSuggested : (b.loanMinKurus * 2);
+      final int defaultAmount = maxAmount < baseDefault ? maxAmount : baseDefault;
       final int amount = (_amount ?? defaultAmount).clamp(b.loanMinKurus, maxAmount).toInt();
       final assessment = BankMath.assessLoan(state: state, content: content, bank: bank, amountKurus: amount, termMonths: term);
       final divisions = ((maxAmount - b.loanMinKurus) / step).round();
@@ -198,8 +202,10 @@ class _LoanSheetState extends ConsumerState<_LoanSheet> {
     }
 
     return SoftSheetBody(
-      title: 'Kredi Başvurusu',
-      subtitle: 'Banka; kredi notunu, borçluluğunu ve nakit akışını değerlendirir.',
+      title: isStartup ? 'Kuruluş Kredisi' : 'Kredi Başvurusu',
+      subtitle: isStartup
+          ? 'Sıfır sermayeyle başlıyorsun. Bankanın kuruluş kredisi limiti ve kredi notun değerlendirilir.'
+          : 'Banka; kredi notunu, borçluluğunu ve nakit akışını değerlendirir.',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
   }

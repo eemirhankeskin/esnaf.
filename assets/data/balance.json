@@ -38,6 +38,7 @@
   "companyValueProfitMultipleBps": 8000,
   "loanLimitNetAssetBps": 6000,
   "loanLimitProfitMultipleBps": 3000,
+  "startupLoanLimitKurus": 15000000,
   "creditScoreStart": 1150,
   "creditScoreMin": 0,
   "creditScoreMax": 1900,

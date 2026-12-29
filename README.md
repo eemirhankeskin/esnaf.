@@ -6,6 +6,7 @@ iPhone 13 hedefli, dikey ve çevrimdışı çalışan bir işletme, yaşam ve so
 
 - **Günlük simülasyon:** Ekonomi → teslimat → müşteri/seçim/satış → memnuniyet, sadakat, itibar → personel → gider/ödeme → kredi/mevduat → olaylar → günlük rapor.
 - **Şirket ve mağaza:** Tek şirket, tek mağaza (her dükkânın adı `Şirketlerim` veya `Binalar` ekranından değiştirilebilir), 1.000 birim kapasite, kira/fatura/maaş tahakkukları. Varsayılanlar: “Yeni İşletme” / “Merkez Mağaza”.
+- **Sıfır sermaye ve kuruluş kredisi:** Oyuna **0 TL** ile başlanır. Şirketin net varlığı ve kârı yokken `startupLoanLimitKurus` tabanı devreye girer; oyuncu Finans → Banka → Kredi Al ekranından kuruluş kredisi çeker. Kredi bankanın vadesiz hesabına yatar, ilk siparişler buradan ödenir; ilk taksit 30 gün sonradır. Yeni oyun mesajları, öncelikli işler kartı ve karşılama ekranı bu akışa göre yönlendirir.
 - **Ürün ve tedarik:** 26 ürün, 5 kategori, 4 tedarikçi; teslim süresi, minimum sipariş, fiyat karşılaştırması, peşin ödeme, yoldaki mal, ağırlıklı ortalama maliyet.
 - **Fiyat ve müşteri:** Manuel fiyat; ekonomik, standart ve premium segment; fiyat/kalite/itibar/stok etkisi; memnuniyet ve sadakat.
 - **Personel:** İşe alım, çıkarma, maaş düzenleme; piyasa maaşı, memnuniyet, sadakat, hizmet kapasitesi.
@@ -71,18 +72,21 @@ Bu depoya **kullanıcı açıkça onay vermeden `git push` yapılmaz**. Uzak dep
 Arayüz modern ve yumuşak kalır; kart içi görseller detaylı pixel-art olarak eklendi. `assets/images/` altına konan dosyalar `PixelIllustration` bileşeniyle kullanılır.
 
 - **Eklenenler:** `binalar/store_market.png` (şeffaf arka planlı, tabelası boş; dükkân adı tabelaya dinamik yazılır), `araclar/van.png`, `binalar/warehouse.png`, `binalar/factory.png`, `binalar/mall_store.png`, `araclar/truck.png` (Binalar ekranındaki büyüme kartları), `nesneler/parcel.png` (boş sipariş görseli), `gida/product_ekmek.png`, `gida/product_sut.png`, `gida/product_yumurta.png`, `gida/product_peynir.png` (ürün kartları), `markalar/supplier_anadolu.png`, `markalar/supplier_marmara.png`, `markalar/supplier_zafer.png`, `markalar/supplier_berrak.png` (tedarikçi logoları), `app_icon.png` (iOS uygulama ikonu).
-- **Klasör düzeni:** `assets/images/{binalar,araclar,gida,markalar,nesneler}/`; ham yüklemeler `benim yüklediğim assetler/{binalar,araclar,gida,markalar,nesneler}/` altında kategorilere ayrılmıştır.
-- **Beklenen diğerleri:** `office.png`, `bank.png`, `owner.png`, `employee_1.png` … `employee_4.png`, `cat_gida.png`, `cat_icecek.png`, `cat_temizlik.png`, `cat_atistirmalik.png`, `cat_temel.png`.
+- **Klasör düzeni:** `assets/images/{binalar,bankalar,araclar,gida,markalar,nesneler}/`; ham yüklemeler `benim yüklediğim assetler/{binalar,bankalar,araclar,gida,markalar,nesneler}/` altında kategorilere ayrılmıştır.
+- **Banka logoları (bekleniyor):** `bankalar/bank_tarim.png`, `bankalar/bank_netpara.png`, `bankalar/bank_emek.png`. Görseller geldiğinde `banks.json` içindeki ilgili bankaya `logoAsset` yazılır; `BankLogo` otomatik olarak görseli kullanır, dosya yoksa mevcut vektör amblem görünür.
+- **Beklenen diğerleri:** `office.png`, `bank.png`, `owner.png`, `employee_1.png` … `employee_4.png` (çalışan/NPC yüzleri), `cat_gida.png`, `cat_icecek.png`, `cat_temizlik.png`, `cat_atistirmalik.png`, `cat_temel.png`.
 
 Kurallar: şeffaf arka planlı PNG, yaklaşık 96–160 px mantıksal pixel çözünürlüğün nearest-neighbor ile büyütülmüş hali, 3/4 veya yan görünüm, net koyu kontur, hafif doku, ortak palet ve ışık, yazı/logo yok. **Dükkân adları oyuncu tarafından değiştirilebildiği için mağaza görselindeki tabelada sabit bir isim olmamalıdır; tabelası boş/yazısız market görseli gerekir.** Görsellerin kendi şeffaf alfa kanalı korunur; yalnızca taşan boş kenarlar kırpılır.
 
-## Henüz eklenmeyen yeni sistemler (sonraki aşama)
+## Genişleme yol haritası
 
-Avukat ve muhasebeci sistemi, reklam ve pazarlama kampanyaları, indirim/kampanya yönetimi, ek kredi türleri (rotatif, kredi kartı, teminatlı, yatırım), kredi yapılandırma ve fiziksel banka şubesi görselleri henüz uygulanmadı. Banka kimliği şimdilik özgün amblem, renk, banka kartı görünümü ve banka detay ekranıyla temsil edilir.
+Ayrıntılı sürüm planı, iş yeri/gayrimenkul ve sözleşme sistemi, yeni sektörler, çalışan yüzleri ve genişletilebilir mimari taslakları için: [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+Avukat ve muhasebeci sistemi, reklam ve pazarlama kampanyaları, indirim/kampanya yönetimi, ek kredi türleri (rotatif, kredi kartı, teminatlı, yatırım), kredi yapılandırma ve fiziksel banka şubesi görselleri henüz uygulanmadı. Banka kimliği şimdilik özgün amblem, renk, banka kartı görünümü ve banka detay ekranıyla temsil edilir; kullanıcıdan gelecek banka logoları `assets/images/bankalar/` klasörüne eklenecek.
 
 ## Kapsam dışı (sonraki sürümler)
 
-Çoklu sektör, fabrika/üretim, çoklu şube, şirket türleri, şirket satın alma, holding, borsa/yatırım araçları, gelişmiş rakip AI, vergi/KDV, ürün fire/raf ömrü, otomatik sipariş, bulut kayıt.
+Çoklu sektör, fabrika/üretim, çoklu şube, şirket türleri, şirket satın alma, holding, borsa/yatırım araçları, gelişmiş rakip AI, vergi/KDV, ürün fire/raf ömrü, otomatik sipariş, bulut kayıt. Sürüm bazlı plan için `docs/ROADMAP.md` esas alınır.
 
 ## Notlar
 

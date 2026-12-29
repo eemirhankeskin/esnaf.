@@ -41,7 +41,7 @@ void main() {
   });
 
   test('yeni yama oluşturma, listeleme, yükleme ve commit', () async {
-    final start = newTestGame(content);
+    final start = fundedTestGame(content);
     final created = await repo.createSlot(slotId: 1, name: 'İlk Kayıt', initialState: start);
     expect(created.state.day, 0);
     expect(created.name, 'İlk Kayıt');
@@ -81,7 +81,7 @@ void main() {
   });
 
   test('aynı revizyon iki kez commit edilmez (idempotent)', () async {
-    final start = newTestGame(content);
+    final start = fundedTestGame(content);
     await repo.createSlot(slotId: 2, name: 'Tekrar Testi', initialState: start);
     final ordered = MarketCommands.quickOrder(base: start, content: content);
     await repo.commitSlot(slotId: 2, name: 'Tekrar Testi', state: ordered.state, journal: ordered.journal);
@@ -96,7 +96,7 @@ void main() {
   });
 
   test('bozuk head yedekten kurtarılır ve onarılır', () async {
-    final start = newTestGame(content);
+    final start = fundedTestGame(content);
     await repo.createSlot(slotId: 1, name: 'Kurtarma', initialState: start);
 
     // Revizyon 1
@@ -125,7 +125,7 @@ void main() {
   });
 
   test('başlık kurcalanırsa kontrol toplamı reddedilir', () async {
-    final start = newTestGame(content);
+    final start = fundedTestGame(content);
     await repo.createSlot(slotId: 3, name: 'Bütünlük', initialState: start);
     final box = Hive.box<String>('slot_3');
     final raw = jsonDecode(box.get('head')!) as Map<String, dynamic>;
@@ -143,7 +143,7 @@ void main() {
     expect(() => SaveCodec.decodeHead(futureHead), throwsA(isA<SaveException>()));
 
     // Format 0 için migrasyon yoktur.
-    final current = newTestGame(content).toJson();
+    final current = fundedTestGame(content).toJson();
     final zeroHead = jsonEncode({
       'formatVersion': 0,
       'revision': 0,
@@ -153,7 +153,7 @@ void main() {
     expect(() => SaveCodec.decodeHead(zeroHead), throwsA(isA<SaveException>()));
 
     // v1 kaydı: banking alanı yok, eski banka kimlikleri, 0–1000 kredi notu.
-    final v1 = newTestGame(content).toJson();
+    final v1 = fundedTestGame(content).toJson();
     v1['stateVersion'] = 1;
     final fin = Map<String, dynamic>.from(v1['finance'] as Map);
     fin['creditScore'] = 650;
@@ -205,14 +205,14 @@ void main() {
   });
 
   test('silme ve yeni oyun aynı yuvada yeniden başlatılabilir', () async {
-    final start = newTestGame(content);
+    final start = fundedTestGame(content);
     await repo.createSlot(slotId: 1, name: 'Silinecek', initialState: start);
     await repo.deleteSlot(1);
     expect(await repo.listSlots(), isEmpty);
     expect(await repo.lastSlotId(), isNull);
     expect(() => repo.loadSlot(1), throwsA(isA<SaveException>()));
 
-    final fresh = newTestGame(content, seed: 5);
+    final fresh = fundedTestGame(content, seed: 5);
     await repo.createSlot(slotId: 1, name: 'Yeni', initialState: fresh);
     final loaded = await repo.loadSlot(1);
     expect(loaded.name, 'Yeni');
@@ -220,7 +220,7 @@ void main() {
   });
 
   test('yuvadaki özet bozuksa head üzerinden yeniden kurulur', () async {
-    final start = newTestGame(content);
+    final start = fundedTestGame(content);
     await repo.createSlot(slotId: 2, name: 'Özet Onarımı', initialState: start);
     await Hive.box<dynamic>('save_index').put('slot_2', 'bozuk');
     final slots = await repo.listSlots();

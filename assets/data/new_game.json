@@ -2,13 +2,13 @@
   "companyName": "Yeni İşletme",
   "storeName": "Merkez Mağaza",
   "locationId": "loc_merkez",
-  "startingCashKurus": 15000000,
+  "startingCashKurus": 0,
   "capacityUnits": 1000,
   "startDate": {"year": 2026, "month": 1, "day": 1},
   "initialEmployee": {"name": "Ayşe Kaya", "age": 29, "skill": 58, "salaryKurus": 2200000},
   "messages": [
-    {"category":"genel","severity":"info","title":"Hoş geldin, Patron","body":"Küçük marketin hazır. İlk adımın ürün siparişi vermek ve satış fiyatlarını kontrol etmek.","target":"market"},
-    {"category":"tedarik","severity":"info","title":"İlk siparişini ver","body":"Pazar ekranındaki 'Hızlı Sipariş' ile rafları doldurabilir, ardından günü ilerletebilirsin.","target":"market"},
-    {"category":"finans","severity":"info","title":"Nakit akışını izle","body":"Kira, maaş ve faturalar her ayın 5'inde ödenir. Finans ekranından kasa ve borçlarını takip et.","target":"finance"}
+    {"category":"finans","severity":"info","title":"Kuruluş kredisiyle başla","body":"Kasanda hiç nakit yok. Finans → Banka → Kredi Al adımıyla kuruluş kredisi çekerek işine sermaye oluştur.","target":"finance"},
+    {"category":"tedarik","severity":"info","title":"İlk siparişini ver","body":"Kredi hesabına geçince Pazar ekranındaki 'Hızlı Sipariş' ile rafları doldurabilir, ardından günü ilerletebilirsin.","target":"market"},
+    {"category":"finans","severity":"info","title":"Nakit akışını izle","body":"Kira, maaş ve faturalar her ayın 5'inde ödenir; ilk kredi taksitin 30 gün sonra başlar. Finans ekranından kasa ve borçlarını takip et.","target":"finance"}
   ]
 }

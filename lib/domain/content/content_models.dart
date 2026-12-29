@@ -49,6 +49,7 @@ class BalanceConfig {
         companyValueProfitMultipleBps = _i(j, 'companyValueProfitMultipleBps'),
         loanLimitNetAssetBps = _i(j, 'loanLimitNetAssetBps'),
         loanLimitProfitMultipleBps = _i(j, 'loanLimitProfitMultipleBps'),
+        startupLoanLimitKurus = _i(j, 'startupLoanLimitKurus'),
         creditScoreStart = _i(j, 'creditScoreStart'),
         creditScoreMin = _i(j, 'creditScoreMin'),
         creditScoreMax = _i(j, 'creditScoreMax'),
@@ -110,6 +111,9 @@ class BalanceConfig {
   final int companyValueProfitMultipleBps;
   final int loanLimitNetAssetBps;
   final int loanLimitProfitMultipleBps;
+
+  /// Kuruluş kredisi tabanı: net varlık ve kâr yokken de tanınan asgari kredi tabanı (kuruş).
+  final int startupLoanLimitKurus;
   final int creditScoreStart;
   final int creditScoreMin;
   final int creditScoreMax;
@@ -247,6 +251,7 @@ class BankDef {
         primaryColorHex = j['primaryColorHex'] as String,
         secondaryColorHex = j['secondaryColorHex'] as String,
         logoKey = j['logoKey'] as String,
+        logoAsset = j['logoAsset'] as String?,
         depositSpreadBps = _i(j, 'depositSpreadBps'),
         loanSpreadBps = _i(j, 'loanSpreadBps'),
         loanMinScore = _i(j, 'loanMinScore'),
@@ -266,6 +271,10 @@ class BankDef {
   final String primaryColorHex;
   final String secondaryColorHex;
   final String logoKey;
+
+  /// Banka logosu (assets/images altındaki göreli yol, ör. bankalar/bank_tarim.png).
+  /// Tanımlıysa özgün vektör amblem yerine bu görsel kullanılır.
+  final String? logoAsset;
   final int depositSpreadBps;
   final int loanSpreadBps;
   final int loanMinScore;

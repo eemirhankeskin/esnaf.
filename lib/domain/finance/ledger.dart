@@ -225,7 +225,9 @@ abstract final class LedgerMath {
     final b = content.balance;
     final assetPart = math.max(0, netAssets(state)) * b.loanLimitNetAssetBps ~/ 10000;
     final profitPart = math.max(0, trailingProfit(state)) * b.loanLimitProfitMultipleBps ~/ 10000;
-    final base = (assetPart + profitPart) * creditLimitFactorBps(state) ~/ 10000;
+    // Kuruluş kredisi tabanı: net varlık ve kâr düşükken de asgari kredi kapasitesi tanır.
+    final operatingBase = math.max(assetPart + profitPart, b.startupLoanLimitKurus);
+    final base = operatingBase * creditLimitFactorBps(state) ~/ 10000;
     final used = state.finance.loans.fold<int>(0, (sum, l) => sum + l.outstandingPrincipalKurus);
     final raw = math.max(0, base - used);
     final step = b.loanStepKurus;

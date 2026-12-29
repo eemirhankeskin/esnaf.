@@ -89,7 +89,23 @@ class BankLogo extends StatelessWidget {
           child: Icon(Icons.account_balance_rounded, size: iconSize, color: Colors.white),
         );
     }
-    return SizedBox(width: size, height: size, child: Center(child: mark));
+    final logoPath = bank.logoAsset;
+    if (logoPath == null || logoPath.isEmpty) {
+      return SizedBox(width: size, height: size, child: Center(child: mark));
+    }
+    return SizedBox(
+      width: size,
+      height: size,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size * 0.24),
+        child: Image.asset(
+          'assets/images/$logoPath',
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.none,
+          errorBuilder: (_, _, _) => Center(child: mark),
+        ),
+      ),
+    );
   }
 }
 
