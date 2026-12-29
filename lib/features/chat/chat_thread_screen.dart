@@ -5,6 +5,7 @@ import '../../application/session/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/entities/social.dart';
 import '../../domain/social/dialogue_engine.dart';
+import '../../domain/social/npc_utility_ai.dart';
 import '../../domain/social/social_ops.dart';
 import '../shared/soft_widgets.dart';
 
@@ -26,6 +27,19 @@ class ChatThreadScreen extends ConsumerStatefulWidget {
 
 class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   final ScrollController _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final session = ref.read(gameSessionProvider).valueOrNull;
+      if (session == null) return;
+      if (session.state.social.messages.any((m) => m.npcId == widget.npcId && !m.read)) {
+        ref.read(gameSessionProvider.notifier).markChatRead(widget.npcId);
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -73,7 +87,12 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     final options = DialogueEngine.optionsFor(state: state, content: content, def: def);
     final canSpendTime = def.category == 'aile' || def.category == 'sosyal';
     final busy = session.busy;
-    final recentMemories = npc.memories.reversed.take(3).toList();
+    final recentMemories = [...npc.memories]..sort((a, b) {
+        final byImportance = b.importance.compareTo(a.importance);
+        return byImportance != 0 ? byImportance : b.day.compareTo(a.day);
+      });
+    final topMemories = recentMemories.take(4).toList();
+    final goal = NpcUtilityAi.goalFor(state: state, content: content, def: def, npc: npc, targetDay: state.currentDayNumber);
 
     return Scaffold(
       backgroundColor: AppColors.bgTop,
@@ -130,8 +149,40 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                       controller: _scroll,
                       padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
                       children: [
+                        SoftCard(
+                          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                          color: const Color(0xFFF3F7FF),
+                          radius: 18,
+                          child: Row(
+                            children: [
+                              const Icon(Icons.flag_outlined, size: 17, color: AppColors.primary),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('Gündem: ${goal.label}', style: AppText.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w700)),
+                                    const SizedBox(height: 5),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(99),
+                                      child: LinearProgressIndicator(
+                                        value: (goal.needLevel / 100).clamp(0.0, 1.0).toDouble(),
+                                        minHeight: 6,
+                                        backgroundColor: const Color(0xFFE1E8F3),
+                                        valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text('${goal.needLevel}/100', style: AppText.small),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 10),
                         Text(def.bio, style: AppText.small, textAlign: TextAlign.center),
-                        if (recentMemories.isNotEmpty) ...[
+                        if (topMemories.isNotEmpty) ...[
                           const SizedBox(height: 10),
                           SoftCard(
                             padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
@@ -142,7 +193,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                               children: [
                                 const Text('Hafıza', style: AppText.label),
                                 const SizedBox(height: 4),
-                                for (final m in recentMemories)
+                                for (final m in topMemories)
                                   Padding(
                                     padding: const EdgeInsets.only(top: 2),
                                     child: Text(

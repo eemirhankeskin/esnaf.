@@ -1,18 +1,22 @@
 int _i(Map<String, dynamic> j, String k, [int fallback = 0]) => (j[k] as num?)?.round() ?? fallback;
 
 class NpcMemory {
-  NpcMemory({required this.day, required this.text, this.kind = 'note'});
+  NpcMemory({required this.day, required this.text, this.kind = 'note', this.importance = 30});
 
   int day;
   String text;
   String kind;
 
-  Map<String, dynamic> toJson() => {'day': day, 'text': text, 'kind': kind};
+  /// Önem puanı 0–100. Düşük önemli anılar zamanla silinir, yüksek olanlar kalıcıdır.
+  int importance;
+
+  Map<String, dynamic> toJson() => {'day': day, 'text': text, 'kind': kind, 'importance': importance};
 
   factory NpcMemory.fromJson(Map<String, dynamic> j) => NpcMemory(
         day: _i(j, 'day'),
         text: j['text'] as String,
         kind: j['kind'] as String? ?? 'note',
+        importance: _i(j, 'importance', 30),
       );
 }
 
@@ -23,6 +27,8 @@ class NpcState {
     required this.relationship,
     required this.loyalty,
     this.lastInteractionDay = 0,
+    this.needLevel = 20,
+    this.lastProactiveDay = 0,
     List<NpcMemory>? memories,
     Map<String, int>? topicLastUsedAt,
   })  : memories = memories ?? [],
@@ -33,6 +39,12 @@ class NpcState {
   int relationship;
   int loyalty;
   int lastInteractionDay;
+
+  /// NPC'nin güncel ihtiyaç/hedef gerilimi 0–100. Utility AI eylem puanını bu belirler.
+  int needLevel;
+
+  /// NPC'nin en son kendiliğinden mesaj attığı 1 tabanlı oyun günü.
+  int lastProactiveDay;
   List<NpcMemory> memories;
 
   /// Konu bazlı bekleme süresi takibi: topicId -> son kullanıldığı gün.
@@ -40,7 +52,24 @@ class NpcState {
 
   void addMemory(NpcMemory memory) {
     memories.add(memory);
-    if (memories.length > 10) memories.removeRange(0, memories.length - 10);
+    pruneMemories(memory.day);
+  }
+
+  /// Önem ve yaşa göre anı temizliği: önemsiz eski anılar silinir, en fazla 12 anı tutulur.
+  void pruneMemories(int currentDay) {
+    memories.removeWhere((m) {
+      final age = currentDay - m.day;
+      return (age >= 120 && m.importance < 70) || (age >= 60 && m.importance < 35);
+    });
+    while (memories.length > 12) {
+      var weakest = 0;
+      for (var i = 1; i < memories.length; i++) {
+        final a = memories[i];
+        final b = memories[weakest];
+        if (a.importance < b.importance || (a.importance == b.importance && a.day < b.day)) weakest = i;
+      }
+      memories.removeAt(weakest);
+    }
   }
 
   Map<String, dynamic> toJson() => {
@@ -49,6 +78,8 @@ class NpcState {
         'relationship': relationship,
         'loyalty': loyalty,
         'lastInteractionDay': lastInteractionDay,
+        'needLevel': needLevel,
+        'lastProactiveDay': lastProactiveDay,
         'memories': memories.map((e) => e.toJson()).toList(),
         'topicLastUsedAt': topicLastUsedAt,
       };
@@ -59,6 +90,8 @@ class NpcState {
         relationship: _i(j, 'relationship', 50),
         loyalty: _i(j, 'loyalty', 50),
         lastInteractionDay: _i(j, 'lastInteractionDay'),
+        needLevel: _i(j, 'needLevel', 20),
+        lastProactiveDay: _i(j, 'lastProactiveDay'),
         memories: ((j['memories'] as List?) ?? const [])
             .map((e) => NpcMemory.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList(),
@@ -68,7 +101,15 @@ class NpcState {
 }
 
 class ChatMessage {
-  ChatMessage({required this.id, required this.npcId, required this.fromPlayer, required this.text, required this.day});
+  ChatMessage({
+    required this.id,
+    required this.npcId,
+    required this.fromPlayer,
+    required this.text,
+    required this.day,
+    this.read = true,
+    this.proactive = false,
+  });
 
   final String id;
   final String npcId;
@@ -76,7 +117,19 @@ class ChatMessage {
   final String text;
   final int day;
 
-  Map<String, dynamic> toJson() => {'id': id, 'npcId': npcId, 'fromPlayer': fromPlayer, 'text': text, 'day': day};
+  /// NPC'nin kendiliğinden attığı mesajlar oyuncu sohbeti açana dek okunmamış sayılır.
+  bool read;
+  final bool proactive;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'npcId': npcId,
+        'fromPlayer': fromPlayer,
+        'text': text,
+        'day': day,
+        'read': read,
+        'proactive': proactive,
+      };
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
         id: j['id'] as String,
@@ -84,6 +137,8 @@ class ChatMessage {
         fromPlayer: j['fromPlayer'] as bool,
         text: j['text'] as String,
         day: _i(j, 'day'),
+        read: j['read'] as bool? ?? true,
+        proactive: j['proactive'] as bool? ?? false,
       );
 }
 
@@ -140,6 +195,10 @@ class SocialState {
   List<ChatMessage> messages;
 
   List<ChatMessage> messagesFor(String npcId) => messages.where((m) => m.npcId == npcId).toList();
+
+  int unreadFor(String npcId) => messages.where((m) => m.npcId == npcId && !m.fromPlayer && !m.read).length;
+
+  int get totalUnreadMessages => messages.where((m) => !m.fromPlayer && !m.read).length;
 
   Map<String, dynamic> toJson() => {
         'player': player.toJson(),

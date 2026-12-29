@@ -179,6 +179,7 @@ class _NpcCard extends StatelessWidget {
     final state = session.state;
     final npcState = SocialOps.viewNpc(state, npc);
     final last = SocialOps.lastMessage(state, npc.id);
+    final unread = state.social.unreadFor(npc.id);
     final preview = last == null
         ? npc.bio
         : '${last.fromPlayer ? 'Sen: ' : ''}${last.text}';
@@ -219,7 +220,10 @@ class _NpcCard extends StatelessWidget {
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SoftPill('%${npcState.relationship}', padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), fontSize: 11),
+              if (unread > 0)
+                SoftPill('$unread yeni', icon: Icons.mark_chat_unread_outlined, padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), fontSize: 11)
+              else
+                SoftPill('%${npcState.relationship}', padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), fontSize: 11),
               const SizedBox(height: 4),
               const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.textMuted),
             ],

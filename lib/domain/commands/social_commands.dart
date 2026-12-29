@@ -25,6 +25,9 @@ abstract final class SocialCommands {
     final state = nextRevisionState(base);
     final npc = SocialOps.ensureNpc(state, def);
     final day = state.currentDayNumber;
+    for (final m in state.social.messages) {
+      if (m.npcId == npcId) m.read = true;
+    }
     SocialOps.appendMessage(
       state,
       ChatMessage(id: state.allocateId('chat'), npcId: npcId, fromPlayer: true, text: option.playerText, day: day),
@@ -38,6 +41,7 @@ abstract final class SocialCommands {
     npc.relationship = (npc.relationship + option.relationshipDelta).clamp(0, 100);
     npc.loyalty = (npc.loyalty + option.loyaltyDelta).clamp(0, 100);
     npc.lastInteractionDay = day;
+    npc.needLevel = (npc.needLevel - 15).clamp(0, 100);
     npc.topicLastUsedAt['${def.id}:${option.id}'] = day;
     if (option.memory != null) {
       npc.addMemory(NpcMemory(day: day, text: option.memory!, kind: 'chat'));
@@ -76,6 +80,10 @@ abstract final class SocialCommands {
     player.timeSlotsLeft -= 1;
     final npc = SocialOps.ensureNpc(state, def);
     final day = state.currentDayNumber;
+    for (final m in state.social.messages) {
+      if (m.npcId == npcId) m.read = true;
+    }
+    npc.needLevel = (npc.needLevel - 40).clamp(0, 100);
     npc.relationship = (npc.relationship + 5).clamp(0, 100);
     npc.trust = (npc.trust + 2).clamp(0, 100);
     npc.loyalty = (npc.loyalty + 1).clamp(0, 100);
@@ -90,6 +98,18 @@ abstract final class SocialCommands {
       journal: const [],
       message: '${def.name} ile güzel vakit geçirdin. İlişkin güçlendi.',
     );
+  }
+
+  /// Bir kişinin kendiliğinden gelen mesajlarını okundu işaretler.
+  static CommandOutcome markChatRead({
+    required GameState base,
+    required String npcId,
+  }) {
+    final state = nextRevisionState(base);
+    for (final m in state.social.messages) {
+      if (m.npcId == npcId) m.read = true;
+    }
+    return CommandOutcome(state: state, journal: const [], message: '');
   }
 
   /// Evde dinlenir: 1 zaman bloğu harcar, enerji ve morali yükseltir.

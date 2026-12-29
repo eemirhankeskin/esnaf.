@@ -107,7 +107,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Widget build(BuildContext context) {
     final s = widget.session;
     final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
-    final unread = s.state.inbox.where((m) => !m.read).length;
+    final unread = s.state.inbox.where((m) => !m.read).length + s.state.social.totalUnreadMessages;
 
     return Scaffold(
       backgroundColor: AppColors.bgTop,

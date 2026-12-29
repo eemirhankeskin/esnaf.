@@ -1,88 +1,255 @@
 {
   "npcs": [
     {
-      "id": "npc_anne", "name": "Nermin Hanım", "category": "aile", "dialogueKind": "family",
-      "role": "Anne", "bio": "Seni her zaman destekleyen, sık sık arayan annen.",
-      "personality": ["şefkatli", "endişeli", "içten"],
-      "defaultTrust": 85, "defaultRelationship": 80, "defaultLoyalty": 90
+      "id": "npc_anne",
+      "name": "Nermin Hanım",
+      "category": "aile",
+      "dialogueKind": "family",
+      "role": "Anne",
+      "bio": "Seni her zaman destekleyen, sık sık arayan annen.",
+      "personality": [
+        "şefkatli",
+        "endişeli",
+        "içten"
+      ],
+      "defaultTrust": 85,
+      "defaultRelationship": 80,
+      "defaultLoyalty": 90,
+      "birthdayMonth": 1,
+      "birthdayDay": 12
     },
     {
-      "id": "npc_baba", "name": "Hasan Bey", "category": "aile", "dialogueKind": "family",
-      "role": "Baba", "bio": "Az konuşan ama işini ciddiye alan baban.",
-      "personality": ["sakin", "ilkeli", "destekleyici"],
-      "defaultTrust": 80, "defaultRelationship": 72, "defaultLoyalty": 85
+      "id": "npc_baba",
+      "name": "Hasan Bey",
+      "category": "aile",
+      "dialogueKind": "family",
+      "role": "Baba",
+      "bio": "Az konuşan ama işini ciddiye alan baban.",
+      "personality": [
+        "sakin",
+        "ilkeli",
+        "destekleyici"
+      ],
+      "defaultTrust": 80,
+      "defaultRelationship": 72,
+      "defaultLoyalty": 85,
+      "birthdayMonth": 3,
+      "birthdayDay": 8
     },
     {
-      "id": "npc_kardes", "name": "Emre", "category": "aile", "dialogueKind": "family",
-      "role": "Kardeş", "bio": "Yeni iş fikirleriyle seni şaşırtan küçük kardeşin.",
-      "personality": ["girişken", "şakacı", "meraklı"],
-      "defaultTrust": 72, "defaultRelationship": 68, "defaultLoyalty": 75
+      "id": "npc_kardes",
+      "name": "Emre",
+      "category": "aile",
+      "dialogueKind": "family",
+      "role": "Kardeş",
+      "bio": "Yeni iş fikirleriyle seni şaşırtan küçük kardeşin.",
+      "personality": [
+        "girişken",
+        "şakacı",
+        "meraklı"
+      ],
+      "defaultTrust": 72,
+      "defaultRelationship": 68,
+      "defaultLoyalty": 75,
+      "birthdayMonth": 2,
+      "birthdayDay": 20
     },
     {
-      "id": "npc_arkadas", "name": "Deniz", "category": "sosyal", "dialogueKind": "friend",
-      "role": "Çocukluk arkadaşı", "bio": "Uzun zamandır görüşemediğin ama hep yanında olan dostun.",
-      "personality": ["içten", "esprili", "güvenilir"],
-      "defaultTrust": 70, "defaultRelationship": 62, "defaultLoyalty": 70
+      "id": "npc_arkadas",
+      "name": "Deniz",
+      "category": "sosyal",
+      "dialogueKind": "friend",
+      "role": "Çocukluk arkadaşı",
+      "bio": "Uzun zamandır görüşemediğin ama hep yanında olan dostun.",
+      "personality": [
+        "içten",
+        "esprili",
+        "güvenilir"
+      ],
+      "defaultTrust": 70,
+      "defaultRelationship": 62,
+      "defaultLoyalty": 70,
+      "birthdayMonth": 4,
+      "birthdayDay": 15
     },
     {
-      "id": "npc_ayse", "name": "Ayşe Kaya", "category": "sirket", "dialogueKind": "employee",
-      "role": "Mağaza Çalışanı", "bio": "Mağazadaki ilk çalışanın.",
-      "personality": ["çalışkan", "düzenli", "ölçülü"],
-      "defaultTrust": 60, "defaultRelationship": 55, "defaultLoyalty": 65
+      "id": "npc_ayse",
+      "name": "Ayşe Kaya",
+      "category": "sirket",
+      "dialogueKind": "employee",
+      "role": "Mağaza Çalışanı",
+      "bio": "Mağazadaki ilk çalışanın.",
+      "personality": [
+        "çalışkan",
+        "düzenli",
+        "ölçülü"
+      ],
+      "defaultTrust": 60,
+      "defaultRelationship": 55,
+      "defaultLoyalty": 65,
+      "birthdayMonth": 5,
+      "birthdayDay": 5
     },
     {
-      "id": "npc_banka_tarim", "name": "Tarım Bankası Temsilcisi", "category": "banka", "dialogueKind": "bank",
-      "role": "Müşteri Temsilcisi", "bio": "Geleneksel bankacılık ve üretim finansmanı konusunda yardımcı olur.",
-      "personality": ["resmi", "sabırlı", "temkinli"], "linkedId": "bank_tarim",
-      "defaultTrust": 55, "defaultRelationship": 45, "defaultLoyalty": 50
+      "id": "npc_banka_tarim",
+      "name": "Tarım Bankası Temsilcisi",
+      "category": "banka",
+      "dialogueKind": "bank",
+      "role": "Müşteri Temsilcisi",
+      "bio": "Geleneksel bankacılık ve üretim finansmanı konusunda yardımcı olur.",
+      "personality": [
+        "resmi",
+        "sabırlı",
+        "temkinli"
+      ],
+      "linkedId": "bank_tarim",
+      "defaultTrust": 55,
+      "defaultRelationship": 45,
+      "defaultLoyalty": 50,
+      "birthdayMonth": 7,
+      "birthdayDay": 10
     },
     {
-      "id": "npc_banka_netpara", "name": "NetPara Temsilcisi", "category": "banka", "dialogueKind": "bank",
-      "role": "Dijital Bankacılık", "bio": "Hızlı, dijital ve düşük komisyonlu çözümler sunar.",
-      "personality": ["modern", "hızlı", "veri odaklı"], "linkedId": "bank_netpara",
-      "defaultTrust": 50, "defaultRelationship": 40, "defaultLoyalty": 45
+      "id": "npc_banka_netpara",
+      "name": "NetPara Temsilcisi",
+      "category": "banka",
+      "dialogueKind": "bank",
+      "role": "Dijital Bankacılık",
+      "bio": "Hızlı, dijital ve düşük komisyonlu çözümler sunar.",
+      "personality": [
+        "modern",
+        "hızlı",
+        "veri odaklı"
+      ],
+      "linkedId": "bank_netpara",
+      "defaultTrust": 50,
+      "defaultRelationship": 40,
+      "defaultLoyalty": 45,
+      "birthdayMonth": 8,
+      "birthdayDay": 22
     },
     {
-      "id": "npc_banka_emek", "name": "Emek Bankası Temsilcisi", "category": "banka", "dialogueKind": "bank",
-      "role": "Kurumsal İlişki Yöneticisi", "bio": "Uzun süreli müşteriler ve esnek kredi çözümleriyle ilgilenir.",
-      "personality": ["klasik", "ilişki odaklı", "güven veren"], "linkedId": "bank_emek",
-      "defaultTrust": 55, "defaultRelationship": 45, "defaultLoyalty": 50
+      "id": "npc_banka_emek",
+      "name": "Emek Bankası Temsilcisi",
+      "category": "banka",
+      "dialogueKind": "bank",
+      "role": "Kurumsal İlişki Yöneticisi",
+      "bio": "Uzun süreli müşteriler ve esnek kredi çözümleriyle ilgilenir.",
+      "personality": [
+        "klasik",
+        "ilişki odaklı",
+        "güven veren"
+      ],
+      "linkedId": "bank_emek",
+      "defaultTrust": 55,
+      "defaultRelationship": 45,
+      "defaultLoyalty": 50,
+      "birthdayMonth": 11,
+      "birthdayDay": 3
     },
     {
-      "id": "npc_supplier_anadolu", "name": "Anadolu Toptan Temsilcisi", "category": "ticaret", "dialogueKind": "supplier",
-      "role": "Satış Temsilcisi", "bio": "Hızlı teslimat ve geniş ürün ağıyla çalışır.",
-      "personality": ["girişken", "çözüm odaklı", "aceleci"], "linkedId": "sup_anadolu",
-      "defaultTrust": 55, "defaultRelationship": 45, "defaultLoyalty": 50
+      "id": "npc_supplier_anadolu",
+      "name": "Anadolu Toptan Temsilcisi",
+      "category": "ticaret",
+      "dialogueKind": "supplier",
+      "role": "Satış Temsilcisi",
+      "bio": "Hızlı teslimat ve geniş ürün ağıyla çalışır.",
+      "personality": [
+        "girişken",
+        "çözüm odaklı",
+        "aceleci"
+      ],
+      "linkedId": "sup_anadolu",
+      "defaultTrust": 55,
+      "defaultRelationship": 45,
+      "defaultLoyalty": 50
     },
     {
-      "id": "npc_supplier_marmara", "name": "Marmara Gıda Temsilcisi", "category": "ticaret", "dialogueKind": "supplier",
-      "role": "Satış Temsilcisi", "bio": "Gıda ve atıştırmalıkta dengeli fiyat sunar.",
-      "personality": ["ölçülü", "sıcakkanlı", "pazarlıkçı"], "linkedId": "sup_marmara",
-      "defaultTrust": 55, "defaultRelationship": 45, "defaultLoyalty": 50
+      "id": "npc_supplier_marmara",
+      "name": "Marmara Gıda Temsilcisi",
+      "category": "ticaret",
+      "dialogueKind": "supplier",
+      "role": "Satış Temsilcisi",
+      "bio": "Gıda ve atıştırmalıkta dengeli fiyat sunar.",
+      "personality": [
+        "ölçülü",
+        "sıcakkanlı",
+        "pazarlıkçı"
+      ],
+      "linkedId": "sup_marmara",
+      "defaultTrust": 55,
+      "defaultRelationship": 45,
+      "defaultLoyalty": 50
     },
     {
-      "id": "npc_supplier_zafer", "name": "Zafer Tedarik Temsilcisi", "category": "ticaret", "dialogueKind": "supplier",
-      "role": "Satış Temsilcisi", "bio": "Düşük fiyatlı, daha uzun teslim süreli teklifler sunar.",
-      "personality": ["pazarlıkçı", "sonuç odaklı", "sabırlı"], "linkedId": "sup_ege",
-      "defaultTrust": 50, "defaultRelationship": 40, "defaultLoyalty": 45
+      "id": "npc_supplier_zafer",
+      "name": "Zafer Tedarik Temsilcisi",
+      "category": "ticaret",
+      "dialogueKind": "supplier",
+      "role": "Satış Temsilcisi",
+      "bio": "Düşük fiyatlı, daha uzun teslim süreli teklifler sunar.",
+      "personality": [
+        "pazarlıkçı",
+        "sonuç odaklı",
+        "sabırlı"
+      ],
+      "linkedId": "sup_ege",
+      "defaultTrust": 50,
+      "defaultRelationship": 40,
+      "defaultLoyalty": 45
     },
     {
-      "id": "npc_supplier_berrak", "name": "Berrak Temizlik Temsilcisi", "category": "ticaret", "dialogueKind": "supplier",
-      "role": "Satış Temsilcisi", "bio": "Temizlik ve temel ihtiyaç ürünlerinde uzmandır.",
-      "personality": ["düzenli", "nazik", "detaycı"], "linkedId": "sup_temiz",
-      "defaultTrust": 55, "defaultRelationship": 45, "defaultLoyalty": 50
+      "id": "npc_supplier_berrak",
+      "name": "Berrak Temizlik Temsilcisi",
+      "category": "ticaret",
+      "dialogueKind": "supplier",
+      "role": "Satış Temsilcisi",
+      "bio": "Temizlik ve temel ihtiyaç ürünlerinde uzmandır.",
+      "personality": [
+        "düzenli",
+        "nazik",
+        "detaycı"
+      ],
+      "linkedId": "sup_temiz",
+      "defaultTrust": 55,
+      "defaultRelationship": 45,
+      "defaultLoyalty": 50
     },
     {
-      "id": "npc_musteri_mehmet", "name": "Mehmet Amca", "category": "musteri", "dialogueKind": "customer",
-      "role": "Mahalle sakini", "bio": "Her sabah gazetesini ve ekmeğini almaya gelen sadık müşteri.",
-      "personality": ["sadık", "pazarlıkçı", "sohbet sever"],
-      "defaultTrust": 60, "defaultRelationship": 55, "defaultLoyalty": 65
+      "id": "npc_musteri_mehmet",
+      "name": "Mehmet Amca",
+      "category": "musteri",
+      "dialogueKind": "customer",
+      "role": "Mahalle sakini",
+      "bio": "Her sabah gazetesini ve ekmeğini almaya gelen sadık müşteri.",
+      "personality": [
+        "sadık",
+        "pazarlıkçı",
+        "sohbet sever"
+      ],
+      "defaultTrust": 60,
+      "defaultRelationship": 55,
+      "defaultLoyalty": 65,
+      "birthdayMonth": 6,
+      "birthdayDay": 1
     },
     {
-      "id": "npc_musteri_zeynep", "name": "Zeynep Hanım", "category": "musteri", "dialogueKind": "customer",
-      "role": "Çalışan müşteri", "bio": "Kaliteye ve tazeliğe önem veren, hızlı alışveriş yapan müşteri.",
-      "personality": ["kalite odaklı", "aceleci", "nazik"],
-      "defaultTrust": 55, "defaultRelationship": 45, "defaultLoyalty": 50
+      "id": "npc_musteri_zeynep",
+      "name": "Zeynep Hanım",
+      "category": "musteri",
+      "dialogueKind": "customer",
+      "role": "Çalışan müşteri",
+      "bio": "Kaliteye ve tazeliğe önem veren, hızlı alışveriş yapan müşteri.",
+      "personality": [
+        "kalite odaklı",
+        "aceleci",
+        "nazik"
+      ],
+      "defaultTrust": 55,
+      "defaultRelationship": 45,
+      "defaultLoyalty": 50,
+      "birthdayMonth": 9,
+      "birthdayDay": 14
     }
   ]
 }

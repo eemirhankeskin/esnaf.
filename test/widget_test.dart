@@ -417,4 +417,36 @@ void main() {
     expect(find.text('Sözleşmeler'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('NPC kendiliğinden mesaj atar; sohbet açılınca okundu sayılır ve gündem görünür', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Yeni Oyun').first);
+    await tester.pumpAndSettle();
+
+    // Üç gün ilerlet: aile üyeleri vakit istemek için kendiliğinden yazar.
+    for (var day = 0; day < 3; day++) {
+      await tester.tap(find.byKey(const Key('advance_day_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tamam'));
+      await tester.pumpAndSettle();
+    }
+    final state = repo.slots[1]!.state;
+    final incoming = state.social.messages.where((m) => m.npcId == 'npc_anne' && m.proactive && !m.read).toList();
+    expect(incoming, isNotEmpty, reason: 'Nermin Hanım 3. günde kendiliğinden yazmalı');
+    expect(state.social.unreadFor('npc_anne'), greaterThan(0));
+
+    await tester.tap(find.byKey(const Key('nav_4')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('yeni'), findsWidgets);
+    await tester.tap(find.text('Aile').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Nermin Hanım'), findsOneWidget);
+    await tester.tap(find.text('Nermin Hanım'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Gündem:'), findsOneWidget);
+    expect(find.text(incoming.first.text), findsOneWidget);
+    expect(repo.slots[1]!.state.social.unreadFor('npc_anne'), 0);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -6,6 +6,7 @@ import '../entities/finance.dart';
 import '../entities/game_state.dart';
 import '../entities/operations.dart';
 import '../finance/ledger.dart';
+import '../social/npc_events.dart';
 import 'command_outcome.dart';
 
 /// Fiyat, tedarik siparişi ve stok komutları.
@@ -140,6 +141,13 @@ abstract final class MarketCommands {
       tx.credit(Accounts.cash, total);
     }, relatedId: order.id);
     state.orders.add(order);
+    NpcEvents.supplierOrdered(
+      state: state,
+      content: content,
+      supplierId: offer.supplierId,
+      productName: product.name,
+      quantity: quantity,
+    );
     return order;
   }
 }

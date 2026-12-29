@@ -28,7 +28,7 @@ bağlantılar doğurur.
 | Sürüm | İçerik | Durum |
 |---|---|---|
 | İlk sürüm | Market, ekonomi, personel, bankalar | **Büyük ölçüde tamam** — üç banka, POS, kredi/mevduat, kredi notu, 0 sermaye + kuruluş kredisi, kayıt v3. Banka logoları bekleniyor. |
-| Güncelleme 1 | NPC yüzleri, sosyal ilişkiler, sohbet | **Kısmen tamam** — NPC çekirdeği, kural tabanlı sohbet, hafıza, ilişki puanları, zaman blokları ve 5 sekmeli yapı çalışıyor. NPC/çalışan yüz portreleri henüz yok. |
+| Güncelleme 1 | NPC yüzleri, sosyal ilişkiler, sohbet | **Kısmen tamam** — NPC çekirdeği, kural tabanlı sohbet, ihtiyaç/hedef, puanlı utility AI kararları, önem puanlı olay hafızası, NPC inisiyatifi (kendiliğinden mesaj, okunmamış rozeti, gündem çubuğu), zaman blokları ve 5 sekmeli yapı çalışıyor. NPC/çalışan yüz portreleri (assetler) henüz yok. |
 | Güncelleme 2 | Aile, ev, kişisel yaşam | Planlandı — aile büyütme, ev, kişisel ihtiyaç ve günlük program derinleşecek. |
 | Güncelleme 3 | Araçlar ve araç galerisi | Planlandı — kişisel/ticari araç sahipliği, ikinci el piyasa, galeri sektörü. |
 | Güncelleme 4 | Dükkân kiralama, satın alma, sözleşmeler | **Kısmen tamam** — 4 dükkân ilanı, kira sözleşmesi maddeleri (süre, artış, depozito, erken fesih, bakım), deterministik pazarlık, taşınma, mevcut dükkânı satın alma, yıllık artış/yenileme, kayıt v4. İlan pazarına ilan verme, başkasına kiraya verme ve ihlal hukuku henüz yok. |

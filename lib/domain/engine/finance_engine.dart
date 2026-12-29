@@ -6,6 +6,7 @@ import '../entities/game_state.dart';
 import '../finance/bank_math.dart';
 import '../finance/banking_ops.dart';
 import '../finance/ledger.dart';
+import '../social/npc_events.dart';
 import 'message_sink.dart';
 
 /// Kredi taksitleri, gecikme ücretleri, mevduat faizi, POS tahsilatları,
@@ -127,6 +128,7 @@ abstract final class FinanceEngine {
             rel.latePayments++;
             BankingOps.addPoints(state, loan.bankId, -8);
           }
+          NpcEvents.loanLate(state: state, content: content, bankId: loan.bankId);
           pushMessage(
             state,
             maxInbox: b.maxInbox,
@@ -165,6 +167,7 @@ abstract final class FinanceEngine {
           BankingOps.addPoints(state, loan.bankId, 4);
         }
       }
+      NpcEvents.loanPaid(state: state, content: content, bankId: loan.bankId, onTime: !wasLate);
 
       if (loan.remainingInstallments <= 0 || loan.outstandingPrincipalKurus <= 0) {
         closed.add(loan.id);

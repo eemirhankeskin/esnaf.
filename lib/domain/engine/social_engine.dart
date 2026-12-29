@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../content/content_models.dart';
 import '../entities/game_state.dart';
 import '../entities/social.dart';
+import '../social/npc_utility_ai.dart';
 
 /// Gün sonu yaşam güncellemesi: zaman bloklarını yeniler, enerjiyi toparlar,
 /// sosyal ihtiyacı yavaşça azaltır ve ihmal edilen yakın ilişkileri zayıflatır.
@@ -29,5 +30,8 @@ abstract final class SocialEngine {
         if (gap.isEven) npc.trust = math.max(0, npc.trust - 1);
       }
     }
+
+    // İhtiyaç/hedef güncellemesi, olay hafızası ve NPC inisiyatifi (utility AI).
+    NpcUtilityAi.run(state: state, content: content, targetDay: targetDay);
   }
 }

@@ -256,6 +256,15 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         (s, c, _) => SocialCommands.restAtHome(base: s, content: c),
       );
 
+  Future<CommandResult> markChatRead(String npcId) {
+    final current = _session;
+    if (current == null) return Future.value(const CommandResult(false, 'Aktif oturum yok.'));
+    if (!current.state.social.messages.any((m) => m.npcId == npcId && !m.read)) {
+      return Future.value(CommandResult.okEmpty);
+    }
+    return _mutate((s, c, _) => SocialCommands.markChatRead(base: s, npcId: npcId));
+  }
+
   Future<CommandResult> markRead(String messageId) {
     final current = _session;
     if (current == null) return Future.value(const CommandResult(false, 'Aktif oturum yok.'));

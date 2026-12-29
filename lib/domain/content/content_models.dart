@@ -354,6 +354,8 @@ class NpcDef {
         bio = j['bio'] as String,
         personality = ((j['personality'] as List?) ?? const []).cast<String>(),
         linkedId = j['linkedId'] as String?,
+        birthdayMonth = _i(j, 'birthdayMonth', 0),
+        birthdayDay = _i(j, 'birthdayDay', 0),
         defaultTrust = _i(j, 'defaultTrust', 50),
         defaultRelationship = _i(j, 'defaultRelationship', 50),
         defaultLoyalty = _i(j, 'defaultLoyalty', 50);
@@ -366,9 +368,15 @@ class NpcDef {
   final String bio;
   final List<String> personality;
   final String? linkedId;
+
+  /// Doğum günü (ay 1–12, gün 1–31); 0 ise tanımlı değil.
+  final int birthdayMonth;
+  final int birthdayDay;
   final int defaultTrust;
   final int defaultRelationship;
   final int defaultLoyalty;
+
+  bool get hasBirthday => birthdayMonth >= 1 && birthdayMonth <= 12 && birthdayDay >= 1 && birthdayDay <= 31;
 }
 
 class InitialEmployeeConfig {

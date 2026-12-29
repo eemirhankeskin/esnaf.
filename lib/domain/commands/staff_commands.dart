@@ -7,6 +7,7 @@ import '../entities/finance.dart';
 import '../entities/game_state.dart';
 import '../entities/operations.dart';
 import '../finance/ledger.dart';
+import '../social/npc_events.dart';
 import 'command_outcome.dart';
 
 /// İşe alım, çıkarma ve maaş komutları.
@@ -112,6 +113,12 @@ abstract final class StaffCommands {
     employee.satisfaction = (employee.satisfaction + (ratio * 60).round()).clamp(5, 98);
     employee.loyalty = (employee.loyalty + (ratio * 30).round()).clamp(5, 98);
     employee.lastRaiseDay = state.currentDayNumber;
+    NpcEvents.salaryChanged(
+      state: state,
+      content: content,
+      employeeName: employee.name,
+      raised: newSalaryKurus > oldSalary,
+    );
     return CommandOutcome(
       state: state,
       journal: const [],
