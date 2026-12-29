@@ -69,8 +69,9 @@ Bu depoya **kullanıcı açıkça onay vermeden `git push` yapılmaz**. Uzak dep
 
 Arayüz modern ve yumuşak kalır; kart içi görseller detaylı pixel-art olarak eklendi. `assets/images/` altına konan dosyalar `PixelIllustration` bileşeniyle kullanılır.
 
-- **Eklenenler:** `store_market.png` (şeffaf arka planlı, tabelası boş; dükkân adı tabelaya dinamik yazılır), `van.png` (tedarik sekmesi), `warehouse.png` ve `factory.png` (Binalar ekranındaki büyüme kartları), `app_icon.png` (iOS uygulama ikonu).
-- **Beklenen diğerleri:** `office.png`, `mall_store.png`, `truck.png`, `parcel.png`, `bank.png`, `owner.png`, `employee_1.png` … `employee_4.png`, `cat_gida.png`, `cat_icecek.png`, `cat_temizlik.png`, `cat_atistirmalik.png`, `cat_temel.png`.
+- **Eklenenler:** `binalar/store_market.png` (şeffaf arka planlı, tabelası boş; dükkân adı tabelaya dinamik yazılır), `araclar/van.png`, `binalar/warehouse.png`, `binalar/factory.png`, `binalar/mall_store.png`, `araclar/truck.png` (Binalar ekranındaki büyüme kartları), `nesneler/parcel.png` (boş sipariş görseli), `gida/product_ekmek.png`, `gida/product_sut.png`, `gida/product_yumurta.png`, `gida/product_peynir.png` (ürün kartları), `markalar/supplier_anadolu.png`, `markalar/supplier_marmara.png`, `markalar/supplier_zafer.png`, `markalar/supplier_berrak.png` (tedarikçi logoları), `app_icon.png` (iOS uygulama ikonu).
+- **Klasör düzeni:** `assets/images/{binalar,araclar,gida,markalar,nesneler}/`; ham yüklemeler `benim yüklediğim assetler/{binalar,araclar,gida,markalar,nesneler}/` altında kategorilere ayrılmıştır.
+- **Beklenen diğerleri:** `office.png`, `bank.png`, `owner.png`, `employee_1.png` … `employee_4.png`, `cat_gida.png`, `cat_icecek.png`, `cat_temizlik.png`, `cat_atistirmalik.png`, `cat_temel.png`.
 
 Kurallar: şeffaf arka planlı PNG, yaklaşık 96–160 px mantıksal pixel çözünürlüğün nearest-neighbor ile büyütülmüş hali, 3/4 veya yan görünüm, net koyu kontur, hafif doku, ortak palet ve ışık, yazı/logo yok. **Dükkân adları oyuncu tarafından değiştirilebildiği için mağaza görselindeki tabelada sabit bir isim olmamalıdır; tabelası boş/yazısız market görseli gerekir.** Görsellerin kendi şeffaf alfa kanalı korunur; yalnızca taşan boş kenarlar kırpılır.
 

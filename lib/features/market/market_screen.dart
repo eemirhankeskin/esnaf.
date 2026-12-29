@@ -201,7 +201,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             const PixelIllustration(
-              assetName: 'van.png',
+              assetName: 'araclar/van.png',
               fallbackIcon: Icons.local_shipping_outlined,
               width: 112,
               height: 51,
@@ -228,12 +228,24 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(15)),
-                  child: const Icon(Icons.local_shipping_outlined, color: AppColors.primary, size: 22),
-                ),
+                if (supplier.logoAsset != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: PixelIllustration(
+                      assetName: supplier.logoAsset!,
+                      fallbackIcon: Icons.local_shipping_outlined,
+                      width: 66,
+                      height: 48,
+                      fallbackCircle: false,
+                    ),
+                  )
+                else
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(15)),
+                    child: const Icon(Icons.local_shipping_outlined, color: AppColors.primary, size: 22),
+                  ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -270,6 +282,13 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
       return [
         const SoftCard(
           child: SoftEmptyState(
+            leading: PixelIllustration(
+              assetName: 'nesneler/parcel.png',
+              fallbackIcon: Icons.inventory_2_outlined,
+              width: 92,
+              height: 82,
+              fallbackCircle: false,
+            ),
             icon: Icons.local_shipping_outlined,
             title: 'Açık sipariş yok',
             body: 'Ürün kartından tek kalem sipariş verebilir veya yukarıdaki “Hızlı Sipariş” ile rafları doldurabilirsin.',
@@ -382,12 +401,21 @@ class _ProductRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: AppColors.primarySoft.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(14)),
-              child: Icon(_categoryIcon(product.categoryId), color: AppColors.primary, size: 20),
-            ),
+            if (product.imageAsset != null)
+              PixelIllustration(
+                assetName: product.imageAsset!,
+                fallbackIcon: _categoryIcon(product.categoryId),
+                width: 46,
+                height: 42,
+                fallbackCircle: false,
+              )
+            else
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: AppColors.primarySoft.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(14)),
+                child: Icon(_categoryIcon(product.categoryId), color: AppColors.primary, size: 20),
+              ),
             const SizedBox(width: 11),
             Expanded(
               child: Column(

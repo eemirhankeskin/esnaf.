@@ -56,7 +56,7 @@ class BuildingsScreen extends ConsumerWidget {
                       ),
                       Center(
                         child: PixelIllustration(
-                          assetName: 'store_market.png',
+                          assetName: 'binalar/store_market.png',
                           fallbackIcon: Icons.storefront_rounded,
                           width: 244,
                           height: 154.6,
@@ -167,10 +167,12 @@ class BuildingsScreen extends ConsumerWidget {
 }
 
 const _roadmap = <(IconData, String, String, String?)>[
-  (Icons.warehouse_outlined, 'Depo', 'Daha fazla stok alanı', 'warehouse.png'),
-  (Icons.factory_outlined, 'Fabrika', 'Üretim ve tedarik gücü', 'factory.png'),
+  (Icons.warehouse_outlined, 'Depo', 'Daha fazla stok alanı', 'binalar/warehouse.png'),
+  (Icons.factory_outlined, 'Fabrika', 'Üretim ve tedarik gücü', 'binalar/factory.png'),
+  (Icons.store_mall_directory_rounded, 'AVM Mağazası', 'Yüksek trafikli yeni şube', 'binalar/mall_store.png'),
+  (Icons.local_shipping_outlined, 'Lojistik', 'Kendi dağıtım ağın', 'araclar/truck.png'),
   (Icons.apartment_rounded, 'Plaza', 'Şirket merkezi ve ofisler', null),
-  (Icons.local_shipping_outlined, 'Lojistik', 'Kendi dağıtım ağın', null),
+  (Icons.business_center_outlined, 'Ofis', 'Yönetim ve destek ekibi', null),
 ];
 
 class _RoadmapTile extends StatelessWidget {

@@ -1,9 +1,9 @@
 {
   "products": [
-    {"id":"p_ekmek","name":"Ekmek 250 g","categoryId":"cat_gida","quality":52,"baseWholesaleKurus":800,"baseRetailKurus":1250,"appealBps":115,"defaultMinStock":20,"seasonProfile":"stable"},
-    {"id":"p_sut","name":"Süt 1 L","categoryId":"cat_gida","quality":68,"baseWholesaleKurus":2500,"baseRetailKurus":3400,"appealBps":100,"defaultMinStock":15,"seasonProfile":"stable"},
-    {"id":"p_yumurta","name":"Yumurta 10'lu","categoryId":"cat_gida","quality":72,"baseWholesaleKurus":6800,"baseRetailKurus":8900,"appealBps":85,"defaultMinStock":10,"seasonProfile":"stable"},
-    {"id":"p_peynir","name":"Beyaz Peynir 400 g","categoryId":"cat_gida","quality":70,"baseWholesaleKurus":9500,"baseRetailKurus":12900,"appealBps":70,"defaultMinStock":8,"seasonProfile":"stable"},
+    {"id":"p_ekmek","name":"Ekmek 250 g","categoryId":"cat_gida","quality":52,"baseWholesaleKurus":800,"baseRetailKurus":1250,"appealBps":115,"defaultMinStock":20,"seasonProfile":"stable","imageAsset":"gida/product_ekmek.png"},
+    {"id":"p_sut","name":"Süt 1 L","categoryId":"cat_gida","quality":68,"baseWholesaleKurus":2500,"baseRetailKurus":3400,"appealBps":100,"defaultMinStock":15,"seasonProfile":"stable","imageAsset":"gida/product_sut.png"},
+    {"id":"p_yumurta","name":"Yumurta 10'lu","categoryId":"cat_gida","quality":72,"baseWholesaleKurus":6800,"baseRetailKurus":8900,"appealBps":85,"defaultMinStock":10,"seasonProfile":"stable","imageAsset":"gida/product_yumurta.png"},
+    {"id":"p_peynir","name":"Beyaz Peynir 400 g","categoryId":"cat_gida","quality":70,"baseWholesaleKurus":9500,"baseRetailKurus":12900,"appealBps":70,"defaultMinStock":8,"seasonProfile":"stable","imageAsset":"gida/product_peynir.png"},
     {"id":"p_zeytin","name":"Zeytin 250 g","categoryId":"cat_gida","quality":66,"baseWholesaleKurus":8000,"baseRetailKurus":10900,"appealBps":55,"defaultMinStock":8,"seasonProfile":"stable"},
     {"id":"p_makarna","name":"Makarna 500 g","categoryId":"cat_gida","quality":60,"baseWholesaleKurus":1100,"baseRetailKurus":1700,"appealBps":90,"defaultMinStock":15,"seasonProfile":"stable"},
 

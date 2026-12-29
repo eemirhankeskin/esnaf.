@@ -145,7 +145,8 @@ class ProductDef {
         baseRetailKurus = _i(j, 'baseRetailKurus'),
         appealBps = _i(j, 'appealBps'),
         defaultMinStock = _i(j, 'defaultMinStock'),
-        seasonProfile = j['seasonProfile'] as String;
+        seasonProfile = j['seasonProfile'] as String,
+        imageAsset = j['imageAsset'] as String?;
 
   final String id;
   final String name;
@@ -156,13 +157,17 @@ class ProductDef {
   final int appealBps;
   final int defaultMinStock;
   final String seasonProfile;
+
+  /// Ürünün pixel görseli (assets/images altındaki göreli yol); yoksa kategori ikonu kullanılır.
+  final String? imageAsset;
 }
 
 class SupplierDef {
-  const SupplierDef({required this.id, required this.name, required this.description});
+  const SupplierDef({required this.id, required this.name, required this.description, this.logoAsset});
   final String id;
   final String name;
   final String description;
+  final String? logoAsset;
 }
 
 class SupplierOfferDef {
@@ -474,7 +479,12 @@ class GameContent {
         .toList();
     final supplierList = (suppliers['suppliers'] as List).map((e) {
       final m = Map<String, dynamic>.from(e as Map);
-      return SupplierDef(id: m['id'] as String, name: m['name'] as String, description: m['description'] as String);
+      return SupplierDef(
+        id: m['id'] as String,
+        name: m['name'] as String,
+        description: m['description'] as String,
+        logoAsset: m['logoAsset'] as String?,
+      );
     }).toList();
     final supplierNames = {for (final s in supplierList) s.id: s.name};
 

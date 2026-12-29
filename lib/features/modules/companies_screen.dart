@@ -88,7 +88,7 @@ class CompaniesScreen extends ConsumerWidget {
                 Row(
                   children: [
                     const PixelIllustration(
-                      assetName: 'store_market.png',
+                      assetName: 'binalar/store_market.png',
                       fallbackIcon: Icons.storefront_rounded,
                       width: 82,
                       height: 52,

@@ -478,12 +478,15 @@ class SubPageScaffold extends StatelessWidget {
 }
 
 class SoftEmptyState extends StatelessWidget {
-  const SoftEmptyState({super.key, required this.icon, required this.title, required this.body, this.action});
+  const SoftEmptyState({super.key, required this.icon, required this.title, required this.body, this.action, this.leading});
 
   final IconData icon;
   final String title;
   final String body;
   final Widget? action;
+
+  /// İkon dairesi yerine gösterilecek özel görsel (ör. pixel-art nesne).
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -492,12 +495,13 @@ class SoftEmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: const BoxDecoration(color: AppColors.primarySoft, shape: BoxShape.circle),
-            child: Icon(icon, color: AppColors.primary, size: 28),
-          ),
+          leading ??
+              Container(
+                width: 64,
+                height: 64,
+                decoration: const BoxDecoration(color: AppColors.primarySoft, shape: BoxShape.circle),
+                child: Icon(icon, color: AppColors.primary, size: 28),
+              ),
           const SizedBox(height: 14),
           Text(title, style: AppText.cardTitle, textAlign: TextAlign.center),
           const SizedBox(height: 6),

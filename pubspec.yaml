@@ -25,3 +25,8 @@ flutter:
   assets:
     - assets/data/
     - assets/images/
+    - assets/images/binalar/
+    - assets/images/araclar/
+    - assets/images/gida/
+    - assets/images/markalar/
+    - assets/images/nesneler/

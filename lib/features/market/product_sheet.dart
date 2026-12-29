@@ -6,6 +6,7 @@ import '../../application/session/providers.dart';
 import '../../core/money.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/engine/market_math.dart';
+import '../shared/pixel_illustration.dart';
 import '../shared/soft_widgets.dart';
 
 class ProductSheet extends ConsumerStatefulWidget {
@@ -107,6 +108,18 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (product.imageAsset != null) ...[
+            Center(
+              child: PixelIllustration(
+                assetName: product.imageAsset!,
+                fallbackIcon: Icons.image_outlined,
+                width: 150,
+                height: 96,
+                fallbackCircle: false,
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           Row(
             children: [
               Expanded(

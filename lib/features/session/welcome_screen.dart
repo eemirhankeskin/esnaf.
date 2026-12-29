@@ -145,7 +145,7 @@ class _IntroCard extends StatelessWidget {
           const SizedBox(height: 12),
           const Center(
             child: PixelIllustration(
-              assetName: 'store_market.png',
+              assetName: 'binalar/store_market.png',
               fallbackIcon: Icons.storefront_rounded,
               width: 236,
               height: 149.5,
