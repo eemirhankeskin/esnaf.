@@ -135,8 +135,16 @@ abstract final class DialogueEngine {
         label: 'Bu hafta sonu görüşelim mi?',
         playerText: 'Bu hafta sonu görüşelim mi?',
         replyText: isFamily
-            ? 'Çok sevinirim! Cumartesi öğleden sonra uygunum, bekliyorum.'
-            : 'Harika olur! Cumartesi bir kahve içeriz, konuşacak çok şey var.',
+            ? _pick([
+                'Çok sevinirim! Cumartesi öğleden sonra uygunum, bekliyorum.',
+                'Tabii canım, hafta sonu gelsene; seni görünce çok sevinirim.',
+                'Olur evladım, Cumartesi bize gel; güzel bir sofra kurarız.',
+              ], def, day, 9)
+            : _pick([
+                'Harika olur! Cumartesi bir kahve içeriz, konuşacak çok şey var.',
+                'Tabii, hafta sonu buluşalım; güzel bir kahve benden.',
+                'Çok iyi fikir, Cumartesi görüşelim; ben de seni merak ediyordum.',
+              ], def, day, 10),
         relationshipDelta: 4,
         trustDelta: 2,
         cooldownDays: 5,
@@ -147,8 +155,16 @@ abstract final class DialogueEngine {
         label: 'İşler nasıl gidiyor?',
         playerText: 'İşler nasıl gidiyor, merak ediyorum?',
         replyText: isFamily
-            ? 'Sen iyi ol da gerisi önemli değil. Yine de çok yorma kendini.'
-            : 'Dükkânı merak ediyorum, yakında uğrayıp bir şeyler alırım.',
+            ? _pick([
+                'Sen iyi ol da gerisi önemli değil. Yine de çok yorma kendini.',
+                'İşler nasıl giderse gitsin, sağlığın her şeyden önemli evladım.',
+                'Uğraşıp duruyorsun; biraz da kendine vakit ayır, yüzün solmasın.',
+              ], def, day, 11)
+            : _pick([
+                'Dükkânı merak ediyorum, yakında uğrayıp bir şeyler alırım.',
+                'İşler yolundadır inşallah; bir ara uğrayıp hem sohbet eder hem alışveriş yaparım.',
+                'Sen o işi güzel yürütürsün; yakında uğrayıp raflara bakmak isterim.',
+              ], def, day, 12),
         relationshipDelta: 1,
         trustDelta: 1,
         memory: 'İşlerden kısaca bahsettin.',
@@ -278,6 +294,13 @@ abstract final class DialogueEngine {
     final leads = offers.map((o) => o.leadTimeDays).toList()..sort();
     final moqs = offers.map((o) => o.minOrderQty).toList()..sort();
     final b = best!;
+    final featured = offers[(day + def.id.length) % offers.length];
+    final featuredName = content.productName(featured.productId);
+    final featuredIntro = _pick([
+      '$featuredName bu hafta çok gidiyor; rafına koymak için iyi bir tercih olur.',
+      '$featuredName için bu aralar talep iyi; raflarda bulunması müşteriyi memnun eder.',
+      'Bu hafta öne çıkan ürünümüz $featuredName; stokta tutmanı öneririm.',
+    ], def, day, 15);
     return [
       DialogueOption(
         id: 'firsat',
@@ -292,8 +315,14 @@ abstract final class DialogueEngine {
         id: 'teslimat',
         label: 'Teslimat ve sipariş şartları?',
         playerText: 'Teslim süreniz ve minimum sipariş miktarınız nedir?',
-        replyText: 'Teslimat ${leads.first}–${leads.last} gün arasında değişir; minimum sipariş ${moqs.first}–${moqs.last} adet arasında. '
-            'Peşin ödemede fiyatlar güncel maliyet endeksine göre hesaplanır.',
+        replyText: _pick([
+          'Teslimat ${leads.first}–${leads.last} gün arasında değişir; minimum sipariş ${moqs.first}–${moqs.last} adet arasında. '
+              'Peşin ödemede fiyatlar güncel maliyet endeksine göre hesaplanır.',
+          'Teslimat süremiz genelde ${leads.first}–${leads.last} gün; minimum sipariş miktarı ${moqs.first}–${moqs.last} adet. '
+              'Siparişi onayladığında ödeme peşin alınır.',
+          'Teslimat ${leads.first} ila ${leads.last} gün sürüyor; en az ${moqs.first}, en çok ${moqs.last} adetlik sipariş verebilirsin. '
+              'Fiyatlar güncel maliyet endeksine göre güncellenir.',
+        ], def, day, 13),
         trustDelta: 1,
       ),
       DialogueOption(
@@ -311,16 +340,21 @@ abstract final class DialogueEngine {
         id: 'odeme',
         label: 'Ödeme ve teslim nasıl işliyor?',
         playerText: 'Sipariş ödemesi ve teslimat nasıl işliyor?',
-        replyText: 'Siparişi onayladığında tutar peşin olarak banka hesabından düşer, teslimat ${leads.first}–${leads.last} gün içinde dükkâna gelir. '
-            'Acil ihtiyacın varsa en hızlı teslimli teklifi seçebilirsin.',
+        replyText: _pick([
+          'Siparişi onayladığında tutar peşin olarak banka hesabından düşer, teslimat ${leads.first}–${leads.last} gün içinde dükkâna gelir. '
+              'Acil ihtiyacın varsa en hızlı teslimli teklifi seçebilirsin.',
+          'Ödeme sipariş onayında peşin alınır; ürünler ${leads.first}–${leads.last} gün içinde dükkânına ulaşır. '
+              'Acelen varsa kısa teslim süreli tekliflere öncelik ver.',
+          'Tutarı sipariş anında banka hesabından tahsil ediyoruz; teslimat ${leads.first}–${leads.last} gün sürüyor. '
+              'Peşin çalıştığımız için fiyatlar net ve sürprizsiz.',
+        ], def, day, 14),
         trustDelta: 1,
       ),
       DialogueOption(
         id: 'yeni_urun',
         label: 'Yeni ürün öneriniz var mı?',
         playerText: 'Bu aralar önerebileceğiniz yeni bir ürün var mı?',
-        replyText: '${content.productName(b.productId)} bu hafta çok gidiyor; rafına koymak için iyi bir tercih olur. '
-            'İstersen siparişini yazıyla da geçebilirsin: “${b.minOrderQty} adet ${content.productName(b.productId)}”.',
+        replyText: '$featuredIntro İstersen siparişini yazıyla da geçebilirsin: “${featured.minOrderQty} adet $featuredName”.',
         relationshipDelta: 1,
         trustDelta: 1,
         cooldownDays: 2,
@@ -344,16 +378,32 @@ abstract final class DialogueEngine {
     final market = MarketMath.marketSalary(state, content);
     final ratio = market <= 0 ? 1.0 : employee.salaryKurus / market;
     final wageReply = ratio >= 1.05
-        ? 'Maaşım piyasanın üzerinde, memnunum. İşimi severek yapıyorum.'
+        ? _pick([
+            'Maaşım piyasanın üzerinde, memnunum. İşimi severek yapıyorum.',
+            'Maaşımdan memnunum; burada çalışmak bana güven veriyor.',
+            'Piyasaya göre iyi kazanıyorum, teşekkür ederim. Daha da iyi çalışacağım.',
+          ], def, day, 16)
         : ratio >= 0.9
-            ? 'İdare eder ama enflasyon zorluyor; yine de işimi aksatmam.'
-            : 'Maaşım piyasanın altında kaldı; zam bekliyorum, biraz zorlanıyorum.';
+            ? _pick([
+                'İdare eder ama enflasyon zorluyor; yine de işimi aksatmam.',
+                'Kötü değil ama fiyatlar arttıkça yetişmek zorlaşıyor. İşimi yine de seviyorum.',
+                'Şimdilik idare ediyoruz; bereketli bir ay olursa biraz iyileşme isterim.',
+              ], def, day, 17)
+            : _pick([
+                'Maaşım piyasanın altında kaldı; zam bekliyorum, biraz zorlanıyorum.',
+                'Açıkçası maaş yetmiyor; piyasa seviyesine çıkarsa daha rahat çalışırım.',
+                'Geçinmek gittikçe zorlaşıyor; maaşıma bir düzenleme yapılmasını isterim.',
+              ], def, day, 18);
     return [
       DialogueOption(
         id: 'isler',
         label: 'Mağazada işler nasıl?',
         playerText: 'Mağazada işler nasıl gidiyor?',
-        replyText: 'Fena değil; memnuniyetim %${employee.satisfaction}, sadakatim %${employee.loyalty}. Müşteriler yoğun olduğunda yetişmek zor olabiliyor.',
+        replyText: _pick([
+          'Fena değil; memnuniyetim %${employee.satisfaction}, sadakatim %${employee.loyalty}. Müşteriler yoğun olduğunda yetişmek zor olabiliyor.',
+          'İdare ediyor; moralim %${employee.satisfaction}, bağlılığım %${employee.loyalty} seviyesinde. Yoğun saatlerde el ayak yetişmiyor.',
+          'Genelde iyi gidiyor; memnuniyetim %${employee.satisfaction}, sadakatim %${employee.loyalty}. Yine de bazen nefes almaya ihtiyaç oluyor.',
+        ], def, day, 19),
         relationshipDelta: 1,
         trustDelta: 1,
       ),
@@ -382,8 +432,16 @@ abstract final class DialogueEngine {
         label: 'Biraz dinlenmeye ihtiyacın var mı?',
         playerText: 'Biraz dinlenmeye ihtiyacın var mı, nasıl hissediyorsun?',
         replyText: employee.satisfaction < 50
-            ? 'Açıkçası biraz yoruldum; kısa bir mola iyi gelirdi. Yine de dükkânı yalnız bırakmak istemiyorum.'
-            : 'İyiyim, teşekkür ederim. Bir çay molası yeter; sonrasında daha verimli çalışırım.',
+            ? _pick([
+                'Açıkçası biraz yoruldum; kısa bir mola iyi gelirdi. Yine de dükkânı yalnız bırakmak istemiyorum.',
+                'Biraz dinlenmeye ihtiyacım var; on dakika otursam kendime gelirim.',
+                'Yorgunum ama işler aksamasın diye idare ediyorum. Kısa bir mola iyi olurdu.',
+              ], def, day, 20)
+            : _pick([
+                'İyiyim, teşekkür ederim. Bir çay molası yeter; sonrasında daha verimli çalışırım.',
+                'Enerjim yerinde, sağ ol. Ara sıra kısa bir mola yeterli oluyor.',
+                'İyiyim, dükkânda olmak hoşuma gidiyor. Desteğin için teşekkürler.',
+              ], def, day, 21),
         relationshipDelta: 2,
         trustDelta: 1,
         loyaltyDelta: 1,
@@ -416,15 +474,23 @@ abstract final class DialogueEngine {
         id: 'sartlar',
         label: 'Sözleşme şartları nasıl?',
         playerText: 'Sözleşme şartları hakkında bilgi alabilir miyim?',
-        replyText: 'Depozito ${property.depositMonths} ay. Sözleşmede süre, yıllık artış, erken fesih tazminatı ve bakım sorumluluğunu birlikte belirleriz. '
-            'Uzun süre ve düzenli ödeme kabul edersen kirada esneklik tanırım.',
+        replyText: _pick([
+          'Depozito ${property.depositMonths} ay. Sözleşmede süre, yıllık artış, erken fesih tazminatı ve bakım sorumluluğunu birlikte belirleriz. '
+              'Uzun süre ve düzenli ödeme kabul edersen kirada esneklik tanırım.',
+          'Depozito ${property.depositMonths} ay olarak alınıyor. Süre, yıllık artış ve bakım gibi maddeleri karşılıklı konuşuruz; uzun süreli kiracıya kolaylık sağlarım.',
+          'Standart depozito ${property.depositMonths} ay. Erken çıkışta tazminat ve bakım sorumluluğu sözleşmede net yazılır; düzenli ödeme önceliğimiz.',
+        ], def, day, 22),
         trustDelta: 1,
       ),
       DialogueOption(
         id: 'pazarlik',
         label: 'Kirada indirim mümkün mü?',
         playerText: 'Kirada biraz indirim yapman mümkün mü?',
-        replyText: 'Pazarlığa açığım; teklifini yaz. Örneğin "kirayı 45 bin yapalım" dersen değerlendiririm.',
+        replyText: _pick([
+          'Pazarlığa açığım; teklifini yaz. Örneğin "kirayı 45 bin yapalım" dersen değerlendiririm.',
+          'Makul bir teklif gelirse oturur konuşuruz. “Kirayı 45 bin yapalım” gibi yazman yeterli.',
+          'İndirim konuşulabilir ama hakkaniyetli olmalı. Somut bir rakam yazarsan bakalım.',
+        ], def, day, 23),
         relationshipDelta: 1,
         trustDelta: 1,
         cooldownDays: 2,
@@ -433,8 +499,12 @@ abstract final class DialogueEngine {
         id: 'bakim',
         label: 'Bakım ve tadilat işlerini kim yapıyor?',
         playerText: 'Bakım ve tadilat işlerini kim yapıyor, sorumluluk nasıl?',
-        replyText: 'Sözleşmede bakım sorumluluğu kiracıdaysa aylık kiranın %3’ü kadar bakım gideri oluşur; malikteyse masrafı ben karşılarım. '
-            'Her 90 günde bakım kontrolü yapılır.',
+        replyText: _pick([
+          'Sözleşmede bakım sorumluluğu kiracıdaysa aylık kiranın %3’ü kadar bakım gideri oluşur; malikteyse masrafı ben karşılarım. '
+              'Her 90 günde bakım kontrolü yapılır.',
+          'Bakım kiracıdaysa kiranın %3’ü gider yazılır; bende kalırsa onarım masrafını ben üstlenirim. Dönemsel bakım her 90 günde bir yapılır.',
+          'Anlaşmaya göre değişir: kiracı sorumluysa aylık kira üzerinden %3 bakım payı çıkar, malik sorumluysa masraf bana aittir.',
+        ], def, day, 24),
         trustDelta: 1,
       ),
       DialogueOption(
@@ -450,8 +520,14 @@ abstract final class DialogueEngine {
         id: 'cevre',
         label: 'Konum ve çevre nasıl?',
         playerText: 'Dükkânın konumu ve çevresi nasıl, yaya trafiği yoğun mu?',
-        replyText: '${property.name}, ${content.location(property.locationId).name} bölgesinde; yaya trafiği puanı ${content.location(property.locationId).baseTraffic}. '
-            'Kapasite ${property.capacityUnits} birim, alan ${property.sizeM2} m².',
+        replyText: _pick([
+          '${property.name}, ${content.location(property.locationId).name} bölgesinde; yaya trafiği puanı ${content.location(property.locationId).baseTraffic}. '
+              'Kapasite ${property.capacityUnits} birim, alan ${property.sizeM2} m².',
+          'Konum ${content.location(property.locationId).name}: yaya trafiği ${content.location(property.locationId).baseTraffic} puan. '
+              '${property.capacityUnits} birim kapasite ve ${property.sizeM2} m² alan sunuyor.',
+          '${content.location(property.locationId).name} bölgesindeki ${property.name} için trafik puanı ${content.location(property.locationId).baseTraffic}; '
+              'içeride ${property.sizeM2} m² ve ${property.capacityUnits} birimlik yer var.',
+        ], def, day, 25),
         relationshipDelta: 1,
         trustDelta: 1,
       ),
@@ -462,21 +538,49 @@ abstract final class DialogueEngine {
     final priceIndex = MarketMath.priceIndexBps(state, content);
     final sat = state.customers.averageSatisfaction;
     final priceReply = priceIndex <= 9700
-        ? 'Fiyatlar çok uygun, mahallede en iyisi. Bu yüzden buradan alışveriş yapıyorum.'
+        ? _pick([
+            'Fiyatlar çok uygun, mahallede en iyisi. Bu yüzden buradan alışveriş yapıyorum.',
+            'Bu fiyatlarla başka yere bakmam; gerçekten uygun geliyor.',
+            'Fiyatlarınız çok makul, bütçeme tam uyuyor. Memnunum.',
+          ], def, day, 26)
         : priceIndex >= 10400
-            ? 'Doğrusu fiyatları biraz yüksek buluyorum; indirim olursa daha sık gelirim.'
-            : 'Fiyatlar dengeli; kalite de iyiyse memnunum.';
+            ? _pick([
+                'Doğrusu fiyatları biraz yüksek buluyorum; indirim olursa daha sık gelirim.',
+                'Fiyatlar diğer yerlere göre yüksek kalmış; biraz uygun olsa daha çok alırım.',
+                'Bütçemi zorluyor açıkçası; indirim yaparsanız sık sık uğrarım.',
+              ], def, day, 27)
+            : _pick([
+                'Fiyatlar dengeli; kalite de iyiyse memnunum.',
+                'Fena değil, orta seviyede. Kaliteye göre fiyat uygun sayılır.',
+                'Fiyatlar normal; birkaç ürün indirime girse daha da keyifli olur.',
+              ], def, day, 28);
     final experienceReply = sat >= 70
-        ? 'Personel ilgili, raflar düzenli; alışverişten memnun ayrılıyorum.'
+        ? _pick([
+            'Personel ilgili, raflar düzenli; alışverişten memnun ayrılıyorum.',
+            'Girdiğimde raflar düzenli, kasada kimse beklemiyor. Deneyim çok güzel.',
+            'Dükkân ferah ve personel güler yüzlü; memnun kalıyorum.',
+          ], def, day, 29)
         : sat < 50
-            ? 'Bazen aradığımı bulamıyorum, stoklar eksik kalıyor. Biraz daha özen istiyorum.'
-            : 'Fena değil, idare eder. Bazı günler raflar boş kalıyor.';
+            ? _pick([
+                'Bazen aradığımı bulamıyorum, stoklar eksik kalıyor. Biraz daha özen istiyorum.',
+                'Raflar dağınık olabiliyor, aradığımı bulmak zaman alıyor.',
+                'Alışveriş biraz zahmetli; stoklar ve düzen gelişirse memnun kalırım.',
+              ], def, day, 30)
+            : _pick([
+                'Fena değil, idare eder. Bazı günler raflar boş kalıyor.',
+                'Orta karar; bazen kasa kalabalık oluyor ama genelde idare eder.',
+                'İdare ediyor; düzenli gelirsem daha iyi olabilir.',
+              ], def, day, 31);
     return [
       DialogueOption(
         id: 'sikayet',
         label: 'Bozuk ürün şikâyetini çöz',
         playerText: 'Merhaba, yaşadığınız sorun için üzgünüm. Fişinizle birlikte ürünü hemen değiştirelim.',
-        replyText: 'Çok teşekkürler, böyle bir yaklaşım beklemiyordum. Bundan sonra güvenle buradan alışveriş yapacağım.',
+        replyText: _pick([
+          'Çok teşekkürler, böyle bir yaklaşım beklemiyordum. Bundan sonra güvenle buradan alışveriş yapacağım.',
+          'İlgilendiğiniz için sağ olun; sorun çözüldü, artık gönül rahatlığıyla gelirim.',
+          'Böyle ilgili bir esnaf görünce seviniyorum. Teşekkürler, tekrar geleceğim.',
+        ], def, day, 32),
         relationshipDelta: 4,
         trustDelta: 3,
         loyaltyDelta: 2,
@@ -507,7 +611,11 @@ abstract final class DialogueEngine {
         id: 'oneri',
         label: 'Ürünler hakkında önerin var mı?',
         playerText: 'Ürünlerimiz hakkında bir önerin var mı?',
-        replyText: 'Taze meyve-sebze ve indirimli ürünler daha çok olsa güzel olurdu. Çeşit artarsa daha sık uğrarım.',
+        replyText: _pick([
+          'Taze meyve-sebze ve indirimli ürünler daha çok olsa güzel olurdu. Çeşit artarsa daha sık uğrarım.',
+          'Yeni atıştırmalık ve içecek çeşitleri gelse dükkânınız daha çekici olur.',
+          'Kampanyalı ürünler görmek isterim; indirim köşesi olsa sık sık bakarım.',
+        ], def, day, 33),
         relationshipDelta: 1,
         trustDelta: 1,
         cooldownDays: 1,
@@ -530,8 +638,16 @@ abstract final class DialogueEngine {
         label: 'Tekrar gelir misiniz?',
         playerText: 'Bizi tekrar ziyaret eder misiniz?',
         replyText: sat >= 65
-            ? 'Tabii ki, buradan memnunum. Hafta sonu yine uğrarım.'
-            : 'Gelebilirim ama biraz daha çeşit ve uygun fiyat olursa daha sık gelirim.',
+            ? _pick([
+                'Tabii ki, buradan memnunum. Hafta sonu yine uğrarım.',
+                'Elbette, alışverişten keyif alıyorum; birkaç gün içinde tekrar gelirim.',
+                'Seve seve; mahalledeki en rahat dükkân burası, yine geleceğim.',
+              ], def, day, 34)
+            : _pick([
+                'Gelebilirim ama biraz daha çeşit ve uygun fiyat olursa daha sık gelirim.',
+                'Tekrar uğramak isterim; fiyatlar ve çeşit biraz daha iyileşirse sık gelirim.',
+                'Bakarız; dükkân biraz daha çeşitlenirse kapınızı daha sık çalarım.',
+              ], def, day, 35),
         relationshipDelta: 1,
         trustDelta: 1,
         loyaltyDelta: 1,

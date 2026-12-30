@@ -632,10 +632,12 @@ void main() {
         expect(find.byKey(const Key('incoming_call_status')), findsNothing);
       }
     }
+    expect(find.byKey(const Key('incoming_call_banner')), findsOneWidget);
     expect(find.byKey(const Key('incoming_call_status')), findsOneWidget);
     expect(find.text('Gelen arama'), findsOneWidget);
     expect(find.byKey(const Key('incoming_call_accept')), findsOneWidget);
     expect(find.byKey(const Key('incoming_call_reject')), findsOneWidget);
+    expect(find.byKey(const Key('advance_day_button')), findsOneWidget, reason: 'Arama tam ekran değil, üst balon');
 
     await tester.tap(find.byKey(const Key('incoming_call_reject')));
     await tester.pumpAndSettle();

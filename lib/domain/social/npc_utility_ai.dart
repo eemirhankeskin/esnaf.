@@ -16,6 +16,7 @@ class NpcAction {
     required this.id,
     required this.score,
     required this.message,
+    this.alternates = const [],
     this.memoryText,
     this.memoryImportance = 30,
     this.cooldownDays = 4,
@@ -30,6 +31,9 @@ class NpcAction {
   final String id;
   final double score;
   final String message;
+
+  /// Aynı eylem için gün/NPC'ye göre seçilen alternatif metinler.
+  final List<String> alternates;
   final String? memoryText;
   final int memoryImportance;
   final int cooldownDays;
@@ -126,13 +130,24 @@ abstract final class NpcUtilityAi {
       trustDelta: -2,
       needDelta: 15,
     );
+    final text = _chooseVariant(
+      state,
+      def,
+      'birthday_ignored',
+      targetDay,
+      const [
+        'Bugün benim doğum günümdü... Sen de aramadın, kutlamadın. Biraz kırıldım.',
+        'Bugün benim doğum günümdü; kimse hatırlamadı, sen de aramadın. Biraz üzüldüm.',
+        'Bugün doğum günümü unutmuşsun... Bir telefon bile yeterdi, açıkçası kırıldım.',
+      ],
+    );
     SocialOps.appendMessage(
       state,
       ChatMessage(
         id: state.allocateId('chat'),
         npcId: def.id,
         fromPlayer: false,
-        text: 'Bugün benim doğum günümdü... Sen de aramadın, kutlamadın. Biraz kırıldım.',
+        text: text,
         day: targetDay,
         read: false,
         proactive: true,
@@ -155,7 +170,7 @@ abstract final class NpcUtilityAi {
         id: state.allocateId('chat'),
         npcId: def.id,
         fromPlayer: false,
-        text: action.message,
+        text: _resolveMessage(state, def, action, targetDay),
         day: targetDay,
         read: false,
         proactive: true,
@@ -198,25 +213,29 @@ abstract final class NpcUtilityAi {
     final need = (gap * 14 + ((100 - npc.relationship) * 0.25).round()).clamp(0, 100).toInt();
     final sulky = gap >= 5 && npc.relationship < 50;
     final label = sulky ? 'Sana küskün' : (need >= 55 ? 'Seninle vakit geçirmek istiyor' : 'Seni merak ediyor');
+    final family = def.dialogueKind == 'family';
+    final askVariants = family
+        ? const [
+            'Evladım, kaç gündür sesini duymadım. Bu hafta sonu biraz zaman ayırabilir misin?',
+            'Bir çayımızı içmeye gelmez misin? Seni çok özledim.',
+            'Akşamları hep işle uğraşıyorsun; kendine de dikkat et, bir uğra bakalım.',
+            'Bugün aklıma düştün; ne zamandır yüzünü göremedik. Müsait olunca bir uğra.',
+            'Yemeklerden sonra hep seni soruyorum. Bu akşam bir çay içmeye gelsene.',
+            'İşler yoğun biliyorum ama kendini yalnız bırakma; bir ara bize uğra, yüzünü görelim.',
+          ]
+        : const [
+            'Uzun zamandır görüşemedik. Bu hafta sonu bir kahve içelim mi?',
+            'Dükkân nasıl gidiyor? Müsait olduğunda bir uğrayayım mı?',
+            'Sesin çıkmıyor, iyi misin? Bir ara görüşelim.',
+            'Bugün eski günleri andım; müsait bir akşam oturup konuşalım mı?',
+            'Bir şeyler içmeye çıkalım mı bu aralar? Seni görmek iyi gelir.',
+          ];
     final actions = <NpcAction>[
       NpcAction(
         id: 'ask_time',
         score: 18 + need * 0.55 + npc.relationship * 0.15,
-        message: _pick(
-          def,
-          targetDay,
-          def.dialogueKind == 'family'
-              ? [
-                  'Evladım, kaç gündür sesini duymadım. Bu hafta sonu biraz zaman ayırabilir misin?',
-                  'Bir çayımızı içmeye gelmez misin? Seni çok özledim.',
-                  'Akşamları hep işle uğraşıyorsun; kendine de dikkat et, bir uğra bakalım.',
-                ]
-              : [
-                  'Uzun zamandır görüşemedik. Bu hafta sonu bir kahve içelim mi?',
-                  'Dükkân nasıl gidiyor? Müsait olduğunda bir uğrayayım mı?',
-                  'Sesin çıkmıyor, iyi misin? Bir ara görüşelim.',
-                ],
-        ),
+        message: askVariants.first,
+        alternates: askVariants.sublist(1),
         memoryText: 'Seninle vakit geçirmek istedi.',
         memoryImportance: 40,
         cooldownDays: 3,
@@ -226,6 +245,10 @@ abstract final class NpcUtilityAi {
           id: 'sulk',
           score: 75 + (50 - npc.relationship) * 0.6 + gap,
           message: 'Seni günlerdir aramıyorsun. Artık ben de seni aramayacağım, küstüm.',
+          alternates: const [
+            'Vallahi küstüm; kaç gündür bir ses bile yok. Kendimden haber vermek istedim.',
+            'Böyle giderse beni tamamen unutacaksın; küstüm, artık sen ara beni.',
+          ],
           memoryText: 'Sana küstü.',
           memoryImportance: 75,
           cooldownDays: 6,
@@ -254,13 +277,22 @@ abstract final class NpcUtilityAi {
     final moodNeed = ((100 - employee.satisfaction) / 3).round();
     final need = (payNeed + moodNeed).clamp(0, 100).toInt();
     final label = ratio < 0.98 ? 'Zam bekliyor' : (employee.satisfaction < 50 ? 'Moral desteği bekliyor' : 'İşinden memnun');
+    final marketText = formatMoney(market, whole: true);
+    final salaryText = formatMoney(employee.salaryKurus, whole: true);
     final actions = <NpcAction>[];
     if (ratio < 1.0) {
+      final raiseVariants = [
+        'Patron, piyasa maaşı $marketText olmuş; benim maaşım $salaryText. '
+            'Enflasyon karşısında zorlanıyorum, bir zam düşünür müsün?',
+        'Patron, maaşım $salaryText seviyesinde kaldı; piyasa $marketText olmuş. Bir zam olursa daha rahat çalışırım.',
+        'Son dönemde masraflar arttı; maaşıma bir zam yapılmasını konuşabilir miyiz? Piyasa şu an $marketText.',
+        'Patron, işimi seviyorum ama $salaryText maaşla geçinmek zorlaştı. Piyasa $marketText; bir zam bekliyorum.',
+      ];
       actions.add(NpcAction(
         id: 'ask_raise',
         score: 20 + need * 0.65,
-        message: 'Patron, piyasa maaşı ${formatMoney(market, whole: true)} olmuş; benim maaşım ${formatMoney(employee.salaryKurus, whole: true)}. '
-            'Enflasyon karşısında zorlanıyorum, bir zam düşünür müsün?',
+        message: raiseVariants.first,
+        alternates: raiseVariants.sublist(1),
         memoryText: 'Zam istedi.',
         memoryImportance: 60,
         cooldownDays: 5,
@@ -271,6 +303,11 @@ abstract final class NpcUtilityAi {
         id: 'complain',
         score: 25 + (50 - employee.satisfaction) + (100 - employee.loyalty) * 0.2,
         message: 'Patron, iş yükü ağır geliyor, moralim bozuldu. Biraz destek olur musun?',
+        alternates: const [
+          'Bugünlerde çok yoruluyorum, moralim düşük. Biraz destek veya kısa bir mola iyi gelirdi.',
+          'İşler bazen üst üste geliyor; kendimi tükenmiş hissediyorum. Bir çözüm konuşabilir miyiz?',
+          'Tempom düştü, içimden çalışmak gelmiyor. Morale ihtiyacım var, biraz destek olur musun?',
+        ],
         memoryText: 'Moralinin bozuk olduğunu söyledi.',
         memoryImportance: 55,
         cooldownDays: 5,
@@ -327,6 +364,10 @@ abstract final class NpcUtilityAi {
       id: 'suggest_reorder',
       score: 52 + (bestSold > 12 ? 12 : bestSold * 1.0),
       message: 'Patron, bu hafta $bestSold adet ${product.name} sattık. Şu an stokta ${ps.stockUnits} adet var; $qty adet sipariş verelim mi?',
+      alternates: [
+        'Patron, ${product.name} bu hafta hızlı gitti ($bestSold adet). Raflarda ${ps.stockUnits} adet kaldı; $qty adet sipariş vermeyi öneririm.',
+        'Patron, satışa bakılırsa ${product.name} yeniden lazım olacak: $bestSold adet sattık, stokta ${ps.stockUnits}. $qty adetlik sipariş çıkalım mı?',
+      ],
       memoryText: 'Sipariş önerisi verdi.',
       memoryImportance: 40,
       cooldownDays: 4,
@@ -373,6 +414,10 @@ abstract final class NpcUtilityAi {
       score: 50 + (bestPs.stockUnits > 20 ? 10 : bestPs.stockUnits * 0.5),
       message: 'Patron, müşteriler ${bestDef.name} ürününe pek ilgi göstermiyor; stokta ${bestPs.stockUnits} adet birikti. '
           'Fiyatı ${formatMoney(bestPs.priceKurus)} yerine ${formatMoney(bestNewPrice)} yapalım mı?',
+      alternates: [
+        'Patron, ${bestDef.name} raflarda bekliyor (${bestPs.stockUnits} adet). ${formatMoney(bestPs.priceKurus)} yerine ${formatMoney(bestNewPrice)} deneyelim mi?',
+        'Patron, ${bestDef.name} pek satılmıyor; stok ${bestPs.stockUnits} adede çıktı. Fiyatı ${formatMoney(bestNewPrice)} yapıp hareketlendirelim mi?',
+      ],
       memoryText: 'İndirim önerisi verdi.',
       memoryImportance: 40,
       cooldownDays: 5,
@@ -400,13 +445,18 @@ abstract final class NpcUtilityAi {
       }
     }
     final product = content.product(best.productId);
-    final price = MarketMath.offerPrice(state, best);
+    final priceText = formatMoney(MarketMath.offerPrice(state, best), whole: true);
     return _NpcContext(label, need, [
       NpcAction(
         id: 'ask_order',
         score: 20 + need * 0.5 + daysSince * 1.2,
-        message: 'Merhaba! Bu hafta ${product.name} bizde ${formatMoney(price, whole: true)}. '
+        message: 'Merhaba! Bu hafta ${product.name} bizde $priceText. '
             'Raflarını doldurmak için siparişini beklerim.',
+        alternates: [
+          'Günaydın! ${product.name} için bu haftaki fiyatımız $priceText. Stok tazelemek istersen siparişini beklerim.',
+          'Merhaba, ${product.name} $priceText seviyesinde ve stoklarımız hazır. Dükkânına uygun bir adetle siparişini beklerim.',
+          'Selam! ${product.name} bu hafta $priceText. Raflar boş kalmasın dersen siparişini beklerim.',
+        ],
         memoryText: 'Senden sipariş bekliyor.',
         memoryImportance: 30,
         cooldownDays: 4,
@@ -424,12 +474,24 @@ abstract final class NpcUtilityAi {
     final actions = <NpcAction>[];
     if (priceIndex >= 10200 || satisfaction < 50) {
       final expensive = priceIndex >= 10400;
+      final complaintVariants = expensive
+          ? const [
+              'Merhaba, fiyatlarınız diğer yerlere göre yüksek geldi. İndirim olursa daha sık gelirim.',
+              'Dükkânınızı seviyorum ama fiyatlar bana biraz yüksek geldi; indirim olursa daha çok uğrarım.',
+              'Merhaba, geçen gün baktım fiyatlarınız çevreye göre yüksek kalmış. Uygunluk olursa tekrar gelirim.',
+              'Fiyatlarınız bütçeme göre yüksek; biraz indirim olursa haftada bir uğramak isterim.',
+            ]
+          : const [
+              'Bazı günler aradığım ürünü raflarda bulamıyorum. Stoklara biraz daha özen gösterir misiniz?',
+              'Bugün yine aradığım ürünü bulamadım; raflar biraz boş kalmış. Stoklara bakabilir misiniz?',
+              'Aradığım ürünler bazen tükenmiş oluyor. Çeşit ve stok biraz daha düzenli olsa çok iyi olur.',
+              'Raflarda eksikler oluyor; istediğimi bulamayınca başka yere bakmak zorunda kalıyorum.',
+            ];
       actions.add(NpcAction(
         id: 'complaint',
         score: 20 + need * 0.6 + (expensive ? 8 : 0),
-        message: expensive
-            ? 'Merhaba, fiyatlarınız diğer yerlere göre yüksek geldi. İndirim olursa daha sık gelirim.'
-            : 'Bazı günler aradığım ürünü raflarda bulamıyorum. Stoklara biraz daha özen gösterir misiniz?',
+        message: complaintVariants.first,
+        alternates: complaintVariants.sublist(1),
         memoryText: expensive ? 'Fiyatları yüksek buldu.' : 'Raflardaki eksiklerden şikâyet etti.',
         memoryImportance: 50,
         cooldownDays: 4,
@@ -441,6 +503,11 @@ abstract final class NpcUtilityAi {
         id: 'praise',
         score: 28 + (satisfaction - 60) * 0.4,
         message: 'Dükkânınızdan memnunum; personel ilgili, raflar düzenli. Teşekkürler!',
+        alternates: const [
+          'Maşallah, dükkânınız çok düzenli ve personel çok ilgili. Alışverişten memnun ayrılıyorum.',
+          'Çeşitleriniz güzel, fiyatlar da uygun. Mahallede en rahat alışveriş yaptığım yer burası.',
+          'Bugün yine uğradım, her şey taze ve düzenliydi. Böyle devam edin!',
+        ],
         memoryText: 'Seni övdü.',
         memoryImportance: 25,
         cooldownDays: 5,
@@ -451,6 +518,11 @@ abstract final class NpcUtilityAi {
       id: 'product_request',
       score: 22 + need * 0.15,
       message: 'Taze meyve-sebze ve yeni ürün çeşitleri gelse daha sık uğrarım.',
+      alternates: const [
+        'Acaba taze meyve-sebze reyonu genişlese? Daha sık gelmek isterim.',
+        'Yeni atıştırmalık ve içecek çeşitleri gelse dükkânınız daha cazip olur.',
+        'Temizlik ürünlerinde farklı markalar olsa alışverişimi buradan tamamlarım.',
+      ],
       memoryText: 'Ürün çeşidi istedi.',
       memoryImportance: 25,
       cooldownDays: 6,
@@ -466,12 +538,17 @@ abstract final class NpcUtilityAi {
     final label = cash >= 5000000 && state.finance.deposits.isEmpty ? 'Mevduat fırsatı sunmak istiyor' : 'Müşterisini takip ediyor';
     final actions = <NpcAction>[];
     if (cash >= 5000000 && state.finance.deposits.isEmpty) {
-      final rate = BankMath.depositRateBps(state, content, bank, 30);
+      final rate = formatRateBps(BankMath.depositRateBps(state, content, bank, 30));
       actions.add(NpcAction(
         id: 'offer_deposit',
         score: 35 + (cash ~/ 1000000).clamp(0, 20).toDouble(),
         message: 'Merhaba, ${bank.name} olarak birikiminizi değerlendirmenizi öneririm. '
-            '30 günlük vadeli mevduat faizi ${formatRateBps(rate)}. Detay için banka ekranına bakabilirsiniz.',
+            '30 günlük vadeli mevduat faizi $rate. Detay için banka ekranına bakabilirsiniz.',
+        alternates: [
+          'Merhaba, ${bank.name} olarak birikiminiz için güzel bir fırsatımız var: 30 günlük mevduat faizi $rate. Değerlendirmek isterseniz banka ekranındayız.',
+          '${bank.name}’dan iyi günler. Nakit fazlanızı 30 günlük vadeli mevduata koyarsanız $rate yıllık faiz kazanabilirsiniz.',
+          'Merhaba! ${bank.name} mevduat hesabı açtırırsanız 30 günde $rate yıllık faiz işler. Detaylar banka uygulamasında.',
+        ],
         memoryText: 'Mevduat teklif etti.',
         memoryImportance: 25,
         cooldownDays: 8,
@@ -480,12 +557,28 @@ abstract final class NpcUtilityAi {
     return _NpcContext(label, need, actions);
   }
 
-  static String _pick(NpcDef def, int day, List<String> options) {
-    var h = day * 31;
-    for (final c in def.id.codeUnits) {
+  static String _resolveMessage(GameState state, NpcDef def, NpcAction action, int targetDay) {
+    return _chooseVariant(state, def, action.id, targetDay, [action.message, ...action.alternates]);
+  }
+
+  static String _chooseVariant(GameState state, NpcDef def, String key, int targetDay, List<String> variants) {
+    if (variants.length == 1) return variants.first;
+    var h = targetDay * 31;
+    for (final c in '${def.id}:$key'.codeUnits) {
       h = (h * 31 + c) & 0x7fffffff;
     }
-    return options[h % options.length];
+    var index = h % variants.length;
+    String? last;
+    for (final m in state.social.messages.reversed) {
+      if (m.npcId == def.id && !m.fromPlayer) {
+        last = m.text;
+        break;
+      }
+    }
+    if (last != null && variants[index] == last) {
+      index = (index + 1) % variants.length;
+    }
+    return variants[index];
   }
 }
 

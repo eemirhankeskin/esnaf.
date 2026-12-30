@@ -6,6 +6,7 @@ import 'package:is_simulasyonu/domain/content/content_models.dart';
 import 'package:is_simulasyonu/domain/engine/social_engine.dart';
 import 'package:is_simulasyonu/domain/entities/finance.dart';
 import 'package:is_simulasyonu/domain/entities/social.dart';
+import 'package:is_simulasyonu/domain/social/dialogue_engine.dart';
 import 'package:is_simulasyonu/domain/social/npc_utility_ai.dart';
 
 import '../test_helpers.dart';
@@ -156,6 +157,33 @@ void main() {
     SocialEngine.run(state: cashRich, content: content, targetDay: 2);
     expect(cashRich.social.messages.any((m) => m.npcId == 'npc_banka_tarim' && m.proactive && m.text.contains('mevduat')), isTrue);
     expect(cashRich.social.npcs['npc_banka_tarim']!.memories.any((m) => m.text == 'Mevduat teklif etti.'), isTrue);
+  });
+
+  test('aynı NPC farklı günlerde farklı mesajlar yazar; ardışık mesajlar tekrar etmez', () {
+    final game = newTestGame(content).deepCopy();
+    for (var day = 1; day <= 15; day++) {
+      SocialEngine.run(state: game, content: content, targetDay: day);
+    }
+    final anneMessages = game.social.messages.where((m) => m.npcId == 'npc_anne' && m.proactive).toList();
+    expect(anneMessages.length, greaterThanOrEqualTo(2));
+    expect(anneMessages.map((m) => m.text).toSet().length, greaterThan(1));
+    for (var i = 1; i < anneMessages.length; i++) {
+      expect(anneMessages[i].text, isNot(anneMessages[i - 1].text), reason: 'Ardışık mesajlar aynı olmamalı');
+    }
+    final proactiveTexts = game.social.messages.where((m) => m.proactive).map((m) => m.text).toList();
+    expect(proactiveTexts.toSet().length, greaterThan(2), reason: 'Farklı NPC ve günler çeşitli metinler üretmeli');
+  });
+
+  test('sabit görünen sohbet yanıtları da farklı günlerde değişir', () {
+    final base = newTestGame(content).deepCopy();
+    final def = content.npc('npc_anne');
+    final replies = <String>{};
+    for (var day = 1; day <= 8; day++) {
+      final state = base.deepCopy()..day = day - 1;
+      final option = DialogueEngine.optionsFor(state: state, content: content, def: def).firstWhere((o) => o.id == 'isler');
+      replies.add(option.replyText);
+    }
+    expect(replies.length, greaterThan(1));
   });
 
   test('olay hafızası önem puanına göre temizlenir ve önemli anılar korunur', () {

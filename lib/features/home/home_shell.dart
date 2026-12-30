@@ -18,10 +18,10 @@ import '../modules/management_screen.dart';
 import '../../domain/entities/game_state.dart';
 import '../../domain/entities/phone.dart';
 import '../../domain/finance/mail_payment.dart';
+import '../../domain/social/social_ops.dart';
 import '../os/borsa_app_screen.dart';
 import '../os/calendar_app_screen.dart';
 import '../os/call_screen.dart';
-import '../os/incoming_call_screen.dart';
 import '../os/kamera_app_screen.dart';
 import '../os/mail_app_screen.dart';
 import '../os/notes_app_screen.dart';
@@ -176,7 +176,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final goInbox = await showDailyReportSheet(context, session: updated, report: report);
     if (!mounted) return;
     final incoming = _newIncomingCall(before, updated.state);
-    if (incoming != null) await _showIncomingCall(updated, incoming);
+    if (incoming != null) _showIncomingCall(updated, incoming);
     if (goInbox == true && mounted) {
       _openMail(mode: 0);
     }
@@ -191,15 +191,22 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     return null;
   }
 
-  Future<void> _showIncomingCall(GameSession session, PhoneCall call) async {
+  void _showIncomingCall(GameSession session, PhoneCall call) {
     final npc = session.content.npcsById[call.npcId];
     if (npc == null) return;
-    final accepted = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(builder: (_) => IncomingCallScreen(npcId: call.npcId)),
+    showIncomingCallBanner(
+      context,
+      callerName: npc.name,
+      roleLabel: '${npc.role} · ${SocialOps.categoryLabel(npc.category)}',
+      onReject: () {},
+      onAccept: () => _acceptIncomingCall(call, npc.name),
     );
-    if (!mounted || accepted != true) return;
+  }
+
+  Future<void> _acceptIncomingCall(PhoneCall call, String callerName) async {
+    if (!mounted) return;
     // Cevapsız arama balonu planlandıysa artık gösterme.
-    _delivery.dropWhere((n) => n.appId == 'phone' && n.title == npc.name && n.body.contains('Cevapsız arama'));
+    _delivery.dropWhere((n) => n.appId == 'phone' && n.title == callerName && n.body.contains('Cevapsız arama'));
     final result = await ref.read(gameSessionProvider.notifier).answerIncomingCall(call.id);
     if (!mounted) return;
     if (!result.ok) {
