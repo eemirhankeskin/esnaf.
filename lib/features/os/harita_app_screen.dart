@@ -452,10 +452,70 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
       return;
     }
     if (poi.category == 'industry') {
-      showAppSnack(context, '${poi.name}: Sanayi sitesi içi (atölye ve tedarikçiler) yakında açılacak.');
+      _showIndustryInterior(poi);
       return;
     }
     showAppSnack(context, '${poi.name}: ${_poiLabel(poi.category)} iç mekânı yakında hazır olacak.');
+  }
+
+  Future<void> _showIndustryInterior(_MapPoi poi) async {
+    const workshops = [
+      ('Oto tamir atölyesi', 'Bakım ve onarım için Garaj’ı kullanabilirsin.'),
+      ('Matbaa ve ambalaj', 'Etiket, koli ve poşet tedariki.'),
+      ('Toptancı deposu', 'Mağazan için toplu ürün tedariki.'),
+    ];
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        key: const Key('map_industry_sheet'),
+        decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(poi.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1F2A21))),
+            const SizedBox(height: 4),
+            const Text('Sanayi sitesi · Atölyeler ve toptancılar', style: TextStyle(fontSize: 11.5, color: Color(0xFF6E7B6E))),
+            const SizedBox(height: 10),
+            for (final w in workshops)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.build_rounded, size: 16, color: Color(0xFF8A6A4F)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(w.$1, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF1F2A21))),
+                          Text(w.$2, style: const TextStyle(fontSize: 11, color: Color(0xFF6E7B6E))),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              key: const Key('industry_supplier_button'),
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                OsRouter.openApp('market');
+              },
+              icon: const Icon(Icons.local_shipping_rounded, size: 18),
+              label: const Text('Tedarik siparişlerini aç', style: TextStyle(fontWeight: FontWeight.w800)),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8A6A4F), foregroundColor: Colors.white, minimumSize: const Size(0, 44)),
+            ),
+            const SizedBox(height: 6),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Kapat')),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _showOwnStoreSheet() async {
