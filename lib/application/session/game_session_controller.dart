@@ -10,6 +10,7 @@ import '../../domain/commands/iban_commands.dart';
 import '../../domain/commands/market_commands.dart';
 import '../../domain/commands/message_action_commands.dart';
 import '../../domain/commands/phone_commands.dart';
+import '../../domain/commands/stock_commands.dart';
 import '../../domain/commands/social_commands.dart';
 import '../../domain/commands/staff_commands.dart';
 import '../../domain/commands/store_commands.dart';
@@ -292,6 +293,14 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
           amountKurus: amountKurus,
           recipientNpcId: recipientNpcId,
         ),
+      );
+
+  Future<CommandResult> buyStock(String symbol, int quantity) => _mutate(
+        (s, c, _) => StockCommands.buy(base: s, content: c, symbol: symbol, quantity: quantity),
+      );
+
+  Future<CommandResult> sellStock(String symbol, int quantity) => _mutate(
+        (s, c, _) => StockCommands.sell(base: s, content: c, symbol: symbol, quantity: quantity),
       );
 
   Future<CommandResult> recordCall(String npcId, int durationSeconds) => _mutate(

@@ -3,6 +3,7 @@ import 'banking.dart';
 import 'contracts.dart';
 import 'economy.dart';
 import 'finance.dart';
+import 'investments.dart';
 import 'operations.dart';
 import 'phone.dart';
 import 'social.dart';
@@ -29,13 +30,14 @@ class GameState {
     required this.social,
     required this.contracts,
     required this.phone,
+    required this.portfolio,
     required this.inbox,
     required this.reports,
     required this.lastShockDay,
     required this.eventCooldowns,
   });
 
-  static const int stateVersion = 10;
+  static const int stateVersion = 11;
   static const int contentVersion = 1;
 
   int revision;
@@ -61,6 +63,7 @@ class GameState {
   SocialState social;
   ContractsState contracts;
   PhoneState phone;
+  PortfolioState portfolio;
   List<InboxMessage> inbox;
   List<DailyReport> reports;
   int lastShockDay;
@@ -107,6 +110,7 @@ class GameState {
         'social': social.toJson(),
         'contracts': contracts.toJson(),
         'phone': phone.toJson(),
+        'portfolio': portfolio.toJson(),
         'inbox': inbox.map((e) => e.toJson()).toList(),
         'reports': reports.map((e) => e.toJson()).toList(),
         'lastShockDay': lastShockDay,
@@ -144,6 +148,7 @@ class GameState {
       social: SocialState.fromJson(j['social'] is Map ? Map<String, dynamic>.from(j['social'] as Map) : null),
       contracts: ContractsState.fromJson(j['contracts'] is Map ? Map<String, dynamic>.from(j['contracts'] as Map) : null),
       phone: PhoneState.fromJson(j['phone'] is Map ? Map<String, dynamic>.from(j['phone'] as Map) : null),
+      portfolio: PortfolioState.fromJson(j['portfolio'] is Map ? Map<String, dynamic>.from(j['portfolio'] as Map) : null),
       inbox: (j['inbox'] as List)
           .map((e) => InboxMessage.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),

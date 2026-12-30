@@ -1,0 +1,39 @@
+{
+  "stocks": [
+    {
+      "symbol": "ESNF",
+      "name": "Esnaf Gıda A.Ş.",
+      "sector": "Perakende",
+      "description": "Mahalle marketleri ve gıda dağıtımı yapan bölgesel perakende şirketi.",
+      "basePriceKurus": 12500
+    },
+    {
+      "symbol": "ANAD",
+      "name": "Anadolu Toptan",
+      "sector": "Toptan Ticaret",
+      "description": "Gıda ve temizlik ürünlerinde toptan satış ağı.",
+      "basePriceKurus": 8400
+    },
+    {
+      "symbol": "TARM",
+      "name": "Tarım Teknoloji",
+      "sector": "Tarım",
+      "description": "Akıllı sulama ve çiftlik ekipmanları üreten teknoloji şirketi.",
+      "basePriceKurus": 21000
+    },
+    {
+      "symbol": "NETP",
+      "name": "NetPara Finans",
+      "sector": "Finans",
+      "description": "Dijital ödeme ve kart altyapısı sağlayan finans teknolojisi şirketi.",
+      "basePriceKurus": 15750
+    },
+    {
+      "symbol": "EMMK",
+      "name": "Emek Gayrimenkul",
+      "sector": "Gayrimenkul",
+      "description": "Şehir merkezlerinde dükkân ve ofis yatırımları yapan GYO.",
+      "basePriceKurus": 5300
+    }
+  ]
+}

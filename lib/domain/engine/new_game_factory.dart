@@ -6,6 +6,7 @@ import '../entities/economy.dart';
 import '../entities/social.dart';
 import '../entities/finance.dart';
 import '../entities/game_state.dart';
+import '../entities/investments.dart';
 import '../entities/operations.dart';
 import '../entities/phone.dart';
 
@@ -103,6 +104,7 @@ abstract final class NewGameFactory {
       ),
       contracts: ContractsState.empty(),
       phone: PhoneState.initial(),
+      portfolio: PortfolioState.empty(),
       inbox: [],
       reports: [],
       lastShockDay: -1000,

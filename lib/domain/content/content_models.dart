@@ -455,6 +455,21 @@ class NewGameConfig {
   final List<SeedMessageConfig> messages;
 }
 
+class StockDef {
+  StockDef.fromJson(Map<String, dynamic> j)
+      : symbol = j['symbol'] as String,
+        name = j['name'] as String,
+        sector = j['sector'] as String? ?? '',
+        description = j['description'] as String? ?? '',
+        basePriceKurus = _i(j, 'basePriceKurus');
+
+  final String symbol;
+  final String name;
+  final String sector;
+  final String description;
+  final int basePriceKurus;
+}
+
 class GameContent {
   GameContent({
     required this.balance,
@@ -472,7 +487,10 @@ class GameContent {
     required this.names,
     required this.newGame,
     required this.npcs,
-  })  : categoriesById = {for (final c in categories) c.id: c},
+    List<StockDef>? stocks,
+  })  : stocks = stocks ?? [],
+        stocksBySymbol = {for (final s in (stocks ?? const <StockDef>[])) s.symbol: s},
+        categoriesById = {for (final c in categories) c.id: c},
         productsById = {for (final p in products) p.id: p},
         suppliersById = {for (final s in suppliers) s.id: s},
         offersById = {for (final o in offers) o.id: o},
@@ -499,6 +517,8 @@ class GameContent {
   final List<String> names;
   final NewGameConfig newGame;
   final List<NpcDef> npcs;
+  final List<StockDef> stocks;
+  final Map<String, StockDef> stocksBySymbol;
 
   final Map<String, CategoryDef> categoriesById;
   final Map<String, ProductDef> productsById;
@@ -609,6 +629,7 @@ class GameContent {
     required Map<String, dynamic> names,
     required Map<String, dynamic> newGame,
     required Map<String, dynamic> npcs,
+    Map<String, dynamic>? stocks,
   }) {
     final balanceConfig = BalanceConfig.fromJson(balance);
     final bakeryConfig = BakeryConfig.fromJson(bakery);
@@ -680,6 +701,9 @@ class GameContent {
     final npcList = (npcs['npcs'] as List)
         .map((e) => NpcDef.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
+    final stockList = ((stocks?['stocks'] as List?) ?? const [])
+        .map((e) => StockDef.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
 
     final content = GameContent(
       balance: balanceConfig,
@@ -697,6 +721,7 @@ class GameContent {
       names: nameList,
       newGame: newGameConfig,
       npcs: npcList,
+      stocks: stockList,
     );
     content.validate();
     return content;

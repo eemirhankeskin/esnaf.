@@ -333,6 +333,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
           ('Faiz alacağı', fin.balance(Accounts.interestReceivable)),
           ('Kira depozitosu', fin.balance(Accounts.rentDeposit)),
           ('Gayrimenkul', fin.balance(Accounts.property)),
+          ('Hisse yatırımları', fin.balance(Accounts.investments)),
         ],
       ),
       const SizedBox(height: 12),

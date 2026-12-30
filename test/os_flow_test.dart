@@ -6,6 +6,7 @@ import 'package:is_simulasyonu/application/session/providers.dart';
 import 'package:is_simulasyonu/features/chat/chat_thread_screen.dart';
 
 import 'support/fakes.dart';
+import 'test_helpers.dart';
 
 void main() {
   Future<void> pumpApp(WidgetTester tester, MemoryGameRepository repo) async {
@@ -281,6 +282,60 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.contracts.activeOwnListings, isEmpty);
     expect(find.text('Yayındaki İlanlarım · 0'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Borsa uygulamasında hisse alınır, portföy güncellenir ve hisse satılır', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await newGame(tester);
+
+    // Yatırım için kuruluş kredisi çek (yeni oyun 0 TL ile başlar).
+    await tester.tap(find.byKey(const Key('app_icon_bank_tarim')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kredi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kredi Al'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Krediyi Kullan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Krediyi Kullan'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('phone_home_button')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('app_icon_borsa')));
+    await tester.pumpAndSettle();
+    expect(find.text('PORTFÖY DEĞERİ'), findsOneWidget);
+    final stock = loadTestContent().stocks.first;
+    await tester.tap(find.byKey(Key('stock_row_${stock.symbol}')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('stock_qty_field')), '10');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('stock_buy_button')));
+    await tester.pumpAndSettle();
+
+    final bought = repo.slots[1]!.state;
+    expect(bought.portfolio.holdings[stock.symbol]!.quantity, 10);
+    expect(find.byKey(Key('holding_${stock.symbol}')), findsOneWidget);
+    expect(find.text('10 adet ${stock.symbol}'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('stock_row_${stock.symbol}')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('stock_qty_field')), '4');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('stock_sell_button')));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.portfolio.holdings[stock.symbol]!.quantity, 6);
+    expect(find.text('6 adet ${stock.symbol}'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('borsa_tab_1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Politika Faizi'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

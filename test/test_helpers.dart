@@ -32,6 +32,7 @@ GameContent loadTestContent() {
     names: read('names'),
     newGame: read('new_game'),
     npcs: read('npcs'),
+    stocks: read('stocks'),
   );
 }
 
