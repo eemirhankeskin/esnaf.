@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../application/session/game_session.dart';
 import '../../application/session/providers.dart';
 import '../../core/game_clock.dart';
 import '../../core/money.dart';
@@ -9,13 +10,18 @@ import '../../domain/content/content_models.dart';
 import '../../domain/entities/contracts.dart';
 import '../../domain/entities/operations.dart';
 import '../../domain/realestate/contract_math.dart';
+import '../chat/chat_screen.dart' show avatarPalette;
+import '../chat/chat_thread_screen.dart';
 import '../shared/soft_widgets.dart';
 import 'lease_sheet.dart';
 import 'property_detail_sheet.dart';
-import 'purchase_sheet.dart';
 
-/// Sahibinden uygulaması: aktif kira/satın alma sözleşmeleri, maddeleri, geçmiş ve
-/// filtre/favori destekli dükkân ilanları. İlan detayında mülk sahibiyle pazarlık bağlantısı vardır.
+const sbYellow = Color(0xFFFFD84D);
+const sbYellowSoft = Color(0xFFFFF3C4);
+const sbInk = Color(0xFF3A2C00);
+
+/// Sahibinden uygulaması: sarı başlık, arama ve filtre çipleri, ilan kartları,
+/// Favoriler / İlan ver / Mesajlar sekmeleri ve ilan detayına geçiş.
 class ContractsScreen extends ConsumerStatefulWidget {
   const ContractsScreen({super.key, this.embedded = false});
 
@@ -26,7 +32,17 @@ class ContractsScreen extends ConsumerStatefulWidget {
 }
 
 class _ContractsScreenState extends ConsumerState<ContractsScreen> {
-  String _filter = 'all';
+  final TextEditingController _searchCtrl = TextEditingController();
+  int _tab = 0; // 0 ilanlar, 1 favoriler, 2 ilan ver, 3 mesajlar
+  String _filter = 'all'; // all | rent | sale
+  String _sort = 'default'; // default | rent_asc | rent_desc
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _toggleFavorite(String propertyId) async {
     final result = await ref.read(gameSessionProvider.notifier).toggleFavoriteProperty(propertyId);
@@ -34,59 +50,218 @@ class _ContractsScreenState extends ConsumerState<ContractsScreen> {
     showAppSnack(context, result.message, error: !result.ok);
   }
 
+  Future<void> _openFilters() async {
+    await showSoftSheet<void>(
+      context: context,
+      builder: (sheetContext) => SoftSheetBody(
+        title: 'Filtrele',
+        subtitle: 'İlanları sıralama ölçütünü seç.',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final opt in const [
+              ('default', 'Önerilen sıralama', Icons.recommend_outlined),
+              ('rent_asc', 'Kira: düşükten yükseğe', Icons.arrow_upward_rounded),
+              ('rent_desc', 'Kira: yüksekten düşüğe', Icons.arrow_downward_rounded),
+            ]) ...[
+              InkWell(
+                key: Key('sahibinden_sort_${opt.$1}'),
+                borderRadius: BorderRadius.circular(14),
+                onTap: () {
+                  setState(() => _sort = opt.$1);
+                  Navigator.of(sheetContext).pop();
+                },
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: _sort == opt.$1 ? sbYellowSoft : Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: _sort == opt.$1 ? const Color(0xFFE0B400) : AppColors.divider),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(opt.$3, size: 19, color: sbInk),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(opt.$2, style: AppText.bodyStrong)),
+                      if (_sort == opt.$1) const Icon(Icons.check_circle_rounded, size: 19, color: Color(0xFFB08600)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<PropertyDef> _visibleListings(GameSession session) {
+    final s = session.state;
+    final q = _query.trim().toLowerCase();
+    var list = session.content.properties.where((p) {
+      if (_tab == 1) {
+        if (!s.contracts.isFavorite(p.id)) return false;
+      } else {
+        if (_filter == 'rent' && p.monthlyRentKurus <= 0) return false;
+        if (_filter == 'sale' && !p.isForSale) return false;
+      }
+      if (q.isEmpty) return true;
+      final location = session.content.location(p.locationId).name;
+      return p.name.toLowerCase().contains(q) || p.description.toLowerCase().contains(q) || p.landlordName.toLowerCase().contains(q) || location.toLowerCase().contains(q);
+    }).toList();
+    if (_sort == 'rent_asc') {
+      list.sort((a, b) => a.monthlyRentKurus.compareTo(b.monthlyRentKurus));
+    } else if (_sort == 'rent_desc') {
+      list.sort((a, b) => b.monthlyRentKurus.compareTo(a.monthlyRentKurus));
+    }
+    return list;
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(gameSessionProvider).valueOrNull;
     if (session == null) return const SizedBox.shrink();
     final s = session.state;
+    final favorites = s.contracts.favorites;
+    final landlordNpcs = session.content.npcs.where((n) => n.dialogueKind == 'landlord').toList();
+    final unread = landlordNpcs.fold<int>(0, (a, n) => a + s.social.unreadFor(n.id));
+
+    return ColoredBox(
+      color: const Color(0xFFFFF9E8),
+      child: Column(
+        children: [
+          // Arama + filtre çipleri
+          Container(
+            color: sbYellow,
+            padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        height: 40,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.search_rounded, size: 20, color: Color(0xFF8A7A3A)),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: TextField(
+                                key: const Key('sahibinden_search_field'),
+                                controller: _searchCtrl,
+                                onChanged: (v) => setState(() => _query = v),
+                                style: const TextStyle(fontSize: 13.5, color: sbInk),
+                                decoration: const InputDecoration(
+                                  hintText: 'Dükkân, araç, eşya ara',
+                                  hintStyle: TextStyle(fontSize: 13.5, color: Color(0xFF9C8E55)),
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                ),
+                              ),
+                            ),
+                            if (_query.isNotEmpty)
+                              GestureDetector(
+                                onTap: () {
+                                  _searchCtrl.clear();
+                                  setState(() => _query = '');
+                                },
+                                child: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF8A7A3A)),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      key: const Key('sahibinden_filter_button'),
+                      onTap: _openFilters,
+                      child: Container(
+                        height: 40,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.tune_rounded, size: 17, color: sbInk),
+                            SizedBox(width: 5),
+                            Text('Filtrele', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: sbInk)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _FilterChip(label: 'Tümü', selected: _tab == 0 && _filter == 'all', onTap: () => setState(() { _tab = 0; _filter = 'all'; })),
+                            _FilterChip(label: 'Kiralık', selected: _tab == 0 && _filter == 'rent', onTap: () => setState(() { _tab = 0; _filter = 'rent'; })),
+                            _FilterChip(label: 'Satılık', selected: _tab == 0 && _filter == 'sale', onTap: () => setState(() { _tab = 0; _filter = 'sale'; })),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text('${favorites.length} favori', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: sbInk)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: switch (_tab) {
+              1 => _listingsTab(session),
+              2 => _postTab(session),
+              3 => _messagesTab(session, landlordNpcs),
+              _ => _listingsTab(session),
+            },
+          ),
+          _BottomBar(tab: _tab, favoriteCount: favorites.length, unread: unread, onChanged: (i) => setState(() => _tab = i)),
+        ],
+      ),
+    );
+  }
+
+  Widget _listingsTab(GameSession session) {
+    final s = session.state;
     final c = session.content;
     final clock = session.clock;
     final lease = s.contracts.activeLease;
-    final history = s.contracts.contracts.where((x) => x != lease).toList().reversed.toList();
-    final favorites = s.contracts.favorites;
-    final listings = c.properties.where((p) {
-      switch (_filter) {
-        case 'rent':
-          return p.monthlyRentKurus > 0;
-        case 'sale':
-          return p.isForSale;
-        case 'favorites':
-          return s.contracts.isFavorite(p.id);
-        default:
-          return true;
-      }
-    }).toList();
+    final listings = _visibleListings(session);
 
-    return SubPageScaffold(
-      embedded: widget.embedded,
-      title: 'Sahibinden',
-      eyebrow: s.store.owned ? 'Dükkân sahibi · İlanlar ve sözleşmeler' : 'Dükkân ilanları · Kira ve satın alma',
-      trailing: SoftPill('${favorites.length} favori'),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+        if (_tab == 0) ...[
           if (s.store.owned)
-            SoftCard(
-              padding: const EdgeInsets.all(18),
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFFFE38A))),
               child: Row(
                 children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(color: AppColors.successSoft, borderRadius: BorderRadius.circular(15)),
-                    child: const Icon(Icons.home_work_outlined, color: AppColors.success, size: 24),
-                  ),
-                  const SizedBox(width: 12),
+                  const Icon(Icons.home_work_outlined, color: Color(0xFFB08600), size: 22),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Dükkânın sahibisin', style: AppText.cardTitle),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${s.store.name} · ${c.location(s.store.locationId).name}. Kira ödemiyorsun; bakım ve tadilat sana ait.',
-                          style: AppText.small,
-                        ),
+                        const Text('Dükkânın sahibisin', style: AppText.bodyStrong),
+                        const SizedBox(height: 2),
+                        Text('${s.store.name} · ${c.location(s.store.locationId).name}. Kira ödemiyorsun; bakım ve tadilat sana ait.', style: AppText.small),
                       ],
                     ),
                   ),
@@ -94,110 +269,178 @@ class _ContractsScreenState extends ConsumerState<ContractsScreen> {
               ),
             )
           else if (lease != null)
-            _LeaseCard(lease: lease, cpiIndexMicros: s.economy.cpiIndexMicros, clock: clock)
-          else
-            const SoftCard(
-              child: SoftEmptyState(
-                icon: Icons.description_outlined,
-                title: 'Aktif kira sözleşmesi yok',
-                body: 'Aşağıdaki ilanlardan bir dükkân seçerek kira sözleşmesi hazırlayabilirsin.',
-              ),
+            _LeaseSummaryCard(lease: lease, cpiIndexMicros: s.economy.cpiIndexMicros, clock: clock),
+        ],
+        if (listings.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+            child: Column(
+              children: [
+                const Icon(Icons.search_off_rounded, size: 38, color: Color(0xFFB8A45C)),
+                const SizedBox(height: 10),
+                Text(_tab == 1 ? 'Henüz favori ilanın yok' : 'Bu aramada ilan bulunamadı', style: AppText.cardTitle, textAlign: TextAlign.center),
+                const SizedBox(height: 5),
+                Text(
+                  _tab == 1 ? 'Beğendiğin ilanlardaki yıldıza dokunarak buraya ekleyebilirsin.' : 'Arama kelimesini veya filtreyi değiştirip tekrar dene.',
+                  style: AppText.meta,
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
-          if (history.isNotEmpty) ...[
-            const SectionHeader(title: 'Sözleşme geçmişi'),
-            SoftCard(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Column(
-                children: [
-                  for (var i = 0; i < history.length; i++) ...[
-                    if (i > 0) const SoftRowDivider(vertical: 0),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(history[i].title, style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${history[i].propertyName} · ${history[i].landlordName} · ${clock.shortDateForDayNumber(history[i].startDay)}',
-                                  style: AppText.small,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
-                          ),
-                          SoftPill.neutral(_statusLabel(history[i].status)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+          )
+        else
+          for (final property in listings) ...[
+            _PropertyCard(
+              key: ValueKey('property_card_${property.id}'),
+              property: property,
+              location: c.location(property.locationId),
+              store: s.store,
+              favorite: s.contracts.isFavorite(property.id),
+              negotiatedRent: s.contracts.negotiatedRents[property.id],
+              onFavorite: () => _toggleFavorite(property.id),
+              onTap: () => showPropertyDetailSheet(context, property.id),
             ),
+            const SizedBox(height: 10),
           ],
-          const SectionHeader(title: 'İlanlar'),
-          SegmentedPills(
-            labels: const ['Tümü', 'Kiralık', 'Satılık', 'Favoriler'],
-            selectedIndex: const ['all', 'rent', 'sale', 'favorites'].indexOf(_filter),
-            onChanged: (i) => setState(() => _filter = const ['all', 'rent', 'sale', 'favorites'][i]),
-          ),
-          const SizedBox(height: 12),
-          if (listings.isEmpty)
-            const SoftCard(
-              child: SoftEmptyState(
-                icon: Icons.search_off_rounded,
-                title: 'Bu filtrede ilan yok',
-                body: 'Başka bir filtre seçebilir veya ilanları favorilere ekleyebilirsin.',
-              ),
-            )
-          else
-            for (final property in listings) ...[
-              _PropertyCard(
-                key: ValueKey('property_card_${property.id}'),
-                property: property,
-                location: c.location(property.locationId),
-                store: s.store,
-                favorite: s.contracts.isFavorite(property.id),
-                negotiatedRent: s.contracts.negotiatedRents[property.id],
-                onFavorite: () => _toggleFavorite(property.id),
-                onTap: () => showPropertyDetailSheet(context, property.id),
-              ),
-              const SizedBox(height: 10),
-            ],
-          const SizedBox(height: 4),
-          const Text(
-            'İlan kartına dokunarak detayları görebilir, favorilere ekleyebilir ve mülk sahibiyle WhatsApp’tan kira pazarlığı yapabilirsin. '
-            'Kira sözleşmesinde süre, yıllık artış, depozito, erken fesih tazminatı ve bakım sorumluluğu pazarlık konusudur; '
-            'kira 3 gün gecikirse ihtar, 7 gün gecikirse hukuki tazminat ve depozito kaybı doğar.',
-            style: AppText.small,
-          ),
         ],
       ),
     );
   }
 
-  static String _statusLabel(String status) {
-    switch (status) {
-      case 'terminated':
-        return 'Feshedildi';
-      case 'completed':
-        return 'Tamamlandı';
-      case 'expired':
-        return 'Süresi doldu';
-      case 'breached':
-        return 'İhlal';
-      default:
-        return 'Yürürlükte';
+  Widget _postTab(GameSession session) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFFFE38A))),
+          child: Column(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(color: sbYellowSoft, borderRadius: BorderRadius.circular(18)),
+                child: const Icon(Icons.add_business_rounded, size: 28, color: Color(0xFF9A7400)),
+              ),
+              const SizedBox(height: 12),
+              const Text('İlan Ver', style: AppText.cardTitle),
+              const SizedBox(height: 6),
+              const Text(
+                'Dükkânını kiraya verme, satışa çıkarma ve yeni şube için ilan verme özelliği ileride bu sekmede olacak. '
+                'Şimdilik ilanları keşfedebilir, favorilere ekleyebilir ve mülk sahipleriyle pazarlık yapabilirsin.',
+                style: AppText.small,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(color: sbYellowSoft.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(12)),
+                child: Row(
+                  children: [
+                    const Icon(Icons.storefront_rounded, size: 17, color: sbInk),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('Mevcut dükkânın: ${session.state.store.name}', style: AppText.small.copyWith(color: sbInk, fontWeight: FontWeight.w700))),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _messagesTab(GameSession session, List<NpcDef> landlords) {
+    final s = session.state;
+    if (landlords.isEmpty) {
+      return const Center(child: Padding(padding: EdgeInsets.all(28), child: Text('Mülk sahibi kişi bulunamadı.', style: AppText.meta, textAlign: TextAlign.center)));
     }
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: 22),
+      itemCount: landlords.length,
+      separatorBuilder: (_, _) => const Divider(height: 1, indent: 72, color: Color(0xFFF1E6C4)),
+      itemBuilder: (context, index) {
+        final npc = landlords[index];
+        final palette = avatarPalette(npc.id);
+        final last = s.social.messages.where((m) => m.npcId == npc.id).toList();
+        final lastMsg = last.isEmpty ? null : last.last;
+        final unread = s.social.unreadFor(npc.id);
+        final property = session.content.properties.where((p) => p.id == npc.linkedId).toList();
+        final propertyName = property.isEmpty ? '' : property.first.name;
+        return Material(
+          color: Colors.white,
+          child: InkWell(
+            key: Key('sahibinden_chat_${npc.id}'),
+            onTap: () => openChatThread(context, npc.id),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              child: Row(
+                children: [
+                  InitialsAvatar(name: npc.name, size: 44, background: palette.$1, foreground: palette.$2),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(child: Text(npc.name, style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                            if (unread > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                decoration: BoxDecoration(color: const Color(0xFF2E9E4F), borderRadius: BorderRadius.circular(99)),
+                                child: Text('$unread', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
+                              ),
+                          ],
+                        ),
+                        Text(propertyName.isEmpty ? npc.role : '$propertyName · ${npc.role}', style: AppText.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        const SizedBox(height: 2),
+                        Text(lastMsg?.text ?? 'Henüz mesaj yok. Kirayı pazarlamak için yazabilirsin.', style: AppText.small.copyWith(color: AppColors.textSecondary), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.chevron_right_rounded, size: 19, color: Color(0xFFA79B72)),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 
-class _LeaseCard extends StatelessWidget {
-  const _LeaseCard({required this.lease, required this.cpiIndexMicros, required this.clock});
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({required this.label, required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected ? sbInk : Colors.white.withValues(alpha: 0.72),
+            borderRadius: BorderRadius.circular(99),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: selected ? sbYellow : sbInk),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LeaseSummaryCard extends StatelessWidget {
+  const _LeaseSummaryCard({required this.lease, required this.cpiIndexMicros, required this.clock});
 
   final Contract lease;
   final int cpiIndexMicros;
@@ -206,76 +449,79 @@ class _LeaseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final currentRent = ContractMath.effectiveMonthlyRent(lease.monthlyRentKurus, cpiIndexMicros);
-    return SoftCard(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFFFE38A))),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(14)),
-                child: const Icon(Icons.description_outlined, color: AppColors.primary, size: 21),
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(color: sbYellowSoft, borderRadius: BorderRadius.circular(11)),
+                child: const Icon(Icons.description_outlined, size: 19, color: Color(0xFF9A7400)),
               ),
-              const SizedBox(width: 11),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(lease.propertyName, style: AppText.cardTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 2),
-                    Text('${lease.landlordName} · ${lease.title}', style: AppText.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(lease.propertyName, style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(
+                      '${lease.landlordName} · ${lease.title}',
+                      style: AppText.small,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(width: 6),
-              lease.breachDays > 0 ? SoftPill.danger('${lease.breachDays} gün gecikme') : const SoftPill('Aktif'),
+              lease.breachDays > 0 ? SoftPill.danger('${lease.breachDays} gün gecikme') : SoftPill('Aktif'),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: _MiniLeaseCell(label: 'Güncel kira', value: '${formatMoney(currentRent, whole: true)} / ay')),
+              Expanded(child: _MiniLeaseCell(label: 'Depozito', value: lease.depositKurus > 0 ? formatMoney(lease.depositKurus, whole: true) : 'Yok')),
+              Expanded(
+                child: _MiniLeaseCell(
+                  label: 'Dönem',
+                  value: lease.termMonths == 0 ? 'Süresiz' : '${lease.termMonths} ay',
+                ),
+              ),
             ],
           ),
           if (lease.breachDays > 0) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-              decoration: BoxDecoration(color: AppColors.dangerSoft, borderRadius: BorderRadius.circular(14)),
-              child: Text(
-                'Kira ${lease.breachDays} gündür ödenmedi. 7. günde hukuki tazminat doğar ve depozito iade edilmez.',
-                style: AppText.small.copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
-              ),
+            const SizedBox(height: 8),
+            Text(
+              'Kira ${lease.breachDays} gündür ödenmedi. 7. günde hukuki tazminat doğar ve depozito iade edilmez.',
+              style: AppText.small.copyWith(color: AppColors.danger, fontWeight: FontWeight.w600),
             ),
-          ],
-          const SizedBox(height: 12),
-          ValueRow(label: 'Güncel aylık kira', value: formatMoney(currentRent, whole: true), bold: true),
-          ValueRow(label: 'Sözleşme kirası', value: formatMoney(lease.monthlyRentKurus, whole: true)),
-          ValueRow(label: 'Depozito', value: lease.depositKurus > 0 ? formatMoney(lease.depositKurus, whole: true) : 'Yok'),
-          ValueRow(
-            label: 'Dönem',
-            value: lease.termMonths == 0
-                ? 'Süresiz'
-                : '${lease.termMonths} ay · ${lease.endDay > 0 ? clock.shortDateForDayNumber(lease.endDay) : ''} bitiş',
-          ),
-          ValueRow(label: 'Yıllık kira artışı', value: lease.annualIncreaseBps == 0 ? 'Yok' : '%${lease.annualIncreaseBps ~/ 100}'),
-          ValueRow(
-            label: 'Erken fesih',
-            value: lease.earlyTerminationPenaltyMonths == 0 ? 'Tazminat yok' : '${lease.earlyTerminationPenaltyMonths} aylık kira',
-          ),
-          ValueRow(label: 'Bakım ve tadilat', value: ContractMath.maintenanceLabel(lease.maintenanceResponsible)),
-          if (lease.clauses.isNotEmpty) ...[
-            const SoftRowDivider(),
-            const Text('Sözleşme maddeleri', style: AppText.label),
-            const SizedBox(height: 6),
-            for (final clause in lease.clauses)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text(
-                  '• ${clause.title}: ${clause.description}',
-                  style: AppText.small.copyWith(height: 1.35),
-                ),
-              ),
           ],
         ],
       ),
+    );
+  }
+}
+
+class _MiniLeaseCell extends StatelessWidget {
+  const _MiniLeaseCell({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF8E7F55))),
+        const SizedBox(height: 1),
+        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: sbInk))),
+      ],
     );
   }
 }
@@ -305,86 +551,276 @@ class _PropertyCard extends StatelessWidget {
     final isCurrent = property.id == store.propertyId;
     final owned = isCurrent && store.owned;
     final rent = negotiatedRent ?? property.monthlyRentKurus;
-    return SoftCard(
-      onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final forSale = property.isForSale;
+    final imageAsset = location.id == 'loc_avm' ? 'assets/images/binalar/mall_store.png' : 'assets/images/binalar/store_market.png';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [BoxShadow(color: Color(0x1A8A6D00), blurRadius: 12, offset: Offset(0, 5))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.white,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              // Görsel kutusu
+              SizedBox(
+                height: 126,
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    Row(
-                      children: [
-                        Flexible(child: Text(property.name, style: AppText.cardTitle, maxLines: 2, overflow: TextOverflow.ellipsis)),
-                        if (owned) ...[
-                          const SizedBox(width: 6),
-                          const SoftPill.success('Sizin'),
-                        ] else if (isCurrent) ...[
-                          const SizedBox(width: 6),
-                          const SoftPill('Mevcut'),
-                        ],
-                      ],
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: forSale ? const [Color(0xFFDDF3E7), Color(0xFFBFE6D0)] : const [Color(0xFFE4F0FF), Color(0xFFCFE0FA)],
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 3),
-                    Text('${location.name} · ${property.sizeM2} m² · ${property.capacityUnits} birim kapasite', style: AppText.small),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10, bottom: 6),
+                      child: Image.asset(imageAsset, fit: BoxFit.contain, errorBuilder: (_, _, _) => const Icon(Icons.storefront_rounded, size: 54, color: Color(0xFF7A93B8))),
+                    ),
+                    Positioned(
+                      left: 10,
+                      top: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: forSale ? const Color(0xFF1F7A4D) : sbInk,
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(
+                          forSale ? 'SATILIK' : 'KİRALIK',
+                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.4),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 8,
+                      top: 8,
+                      child: GestureDetector(
+                        key: Key('favorite_property_${property.id}'),
+                        onTap: onFavorite,
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 6, offset: Offset(0, 2))]),
+                          child: Icon(favorite ? Icons.star_rounded : Icons.star_border_rounded, size: 21, color: favorite ? const Color(0xFFF2A900) : const Color(0xFF8A8A8A)),
+                        ),
+                      ),
+                    ),
+                    if (owned || isCurrent)
+                      Positioned(
+                        right: 10,
+                        bottom: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(99)),
+                          child: Text(
+                            owned ? 'Sizin' : 'Mevcut',
+                            style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: sbInk),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
-              IconButton(
-                key: Key('favorite_property_${property.id}'),
-                tooltip: favorite ? 'Favorilerden çıkar' : 'Favorilere ekle',
-                onPressed: onFavorite,
-                icon: Icon(favorite ? Icons.star_rounded : Icons.star_border_rounded, color: favorite ? AppColors.warning : AppColors.textMuted, size: 24),
+              // Bilgiler
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(property.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1F1B0C)), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${forSale ? 'Satılık dükkân' : 'Kiralık dükkân'} · ${location.name} · ${property.sizeM2} m²',
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF7A6A3A)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '[KİRA] ${formatMoney(rent, whole: true)}',
+                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1F1B0C)),
+                              ),
+                              const SizedBox(height: 1),
+                              const Text('/ ay', style: TextStyle(fontSize: 11, color: Color(0xFF8A7A50))),
+                            ],
+                          ),
+                        ),
+                        if (forSale)
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text('[SATILIK] ${formatMoney(property.salePriceKurus, whole: true)}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF1F7A4D))),
+                              const Text('peşin', style: TextStyle(fontSize: 10.5, color: Color(0xFF8A9A8E))),
+                            ],
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _TinyTag('Depozito ${property.depositMonths} ay'),
+                        _TinyTag('Kapasite ${property.capacityUnits}'),
+                        if (negotiatedRent != null && negotiatedRent! < property.monthlyRentKurus)
+                          const _TinyTag('Pazarlık yapıldı', highlight: true),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            property.description,
+                            style: const TextStyle(fontSize: 11.5, height: 1.35, color: Color(0xFF6B6349)),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.chevron_right_rounded, size: 20, color: Color(0xFFB8A45C)),
+                      ],
+                    ),
+                    if (!owned && !isCurrent) ...[
+                      const SizedBox(height: 9),
+                      SizedBox(
+                        height: 36,
+                        child: OutlinedButton.icon(
+                          key: Key('lease_property_${property.id}'),
+                          onPressed: () => showLeaseSheet(context, property.id),
+                          icon: const Icon(Icons.description_outlined, size: 16),
+                          label: const Text('Kira Sözleşmesi Hazırla', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: sbInk,
+                            side: const BorderSide(color: Color(0xFFE0B400)),
+                            backgroundColor: sbYellowSoft.withValues(alpha: 0.5),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                            padding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(property.description, style: AppText.small.copyWith(height: 1.35)),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              SoftPill('Aylık ${formatMoney(rent, whole: true)}'),
-              if (negotiatedRent != null && negotiatedRent! < property.monthlyRentKurus)
-                const SoftPill.success('Pazarlık yapıldı', icon: Icons.handshake_outlined),
-              SoftPill.neutral('Depozito ${property.depositMonths} ay'),
-              SoftPill.neutral('Yaya trafiği ${location.baseTraffic}'),
-              if (property.isForSale) SoftPill.success('Satılık ${formatMoney(property.salePriceKurus, whole: true)}'),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (owned)
-            const Text('Bu dükkân şirketine ait; kira gideri işlemez.', style: AppText.small)
-          else if (isCurrent) ...[
-            if (property.isForSale)
-              SoftButton(
-                key: Key('buy_property_${property.id}'),
-                label: 'Dükkânı Satın Al · ${formatMoney(property.salePriceKurus, whole: true)}',
-                icon: Icons.home_work_outlined,
-                dense: true,
-                variant: SoftButtonVariant.secondary,
-                onPressed: () => showPurchaseSheet(context, property.id),
-                expand: true,
-              )
-            else
-              const Text('Bu dükkân satılık değil.', style: AppText.small),
-          ] else
-            SoftButton(
-              key: Key('lease_property_${property.id}'),
-              label: 'Kira Sözleşmesi Hazırla',
-              icon: Icons.description_outlined,
-              dense: true,
-              variant: SoftButtonVariant.secondary,
-              onPressed: () => showLeaseSheet(context, property.id),
-              expand: true,
-            ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TinyTag extends StatelessWidget {
+  const _TinyTag(this.label, {this.highlight = false});
+  final String label;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: highlight ? const Color(0xFFDDF3E7) : const Color(0xFFF6F1DD),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: highlight ? const Color(0xFF1F7A4D) : const Color(0xFF6E5C28)),
+      ),
+    );
+  }
+}
+
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({required this.tab, required this.favoriteCount, required this.unread, required this.onChanged});
+
+  final int tab;
+  final int favoriteCount;
+  final int unread;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      ('İlanlar', Icons.list_alt_rounded, 0),
+      ('Favoriler', Icons.star_rounded, favoriteCount),
+      ('İlan ver', Icons.add_box_rounded, 0),
+      ('Mesajlar', Icons.chat_bubble_rounded, unread),
+    ];
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: Color(0xFFF0E3B8))),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            for (var i = 0; i < items.length; i++)
+              Expanded(
+                child: GestureDetector(
+                  key: Key('sahibinden_tab_$i'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(i),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Icon(items[i].$2, size: 23, color: tab == i ? sbInk : const Color(0xFFA79B72)),
+                            if (items[i].$3 > 0)
+                              Positioned(
+                                right: -10,
+                                top: -5,
+                                child: Container(
+                                  constraints: const BoxConstraints(minWidth: 16),
+                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                  decoration: BoxDecoration(color: i == 1 ? const Color(0xFFF2A900) : const Color(0xFFE5484D), borderRadius: BorderRadius.circular(99)),
+                                  child: Text(
+                                    '${items[i].$3}',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          items[i].$1,
+                          style: TextStyle(fontSize: 10.5, fontWeight: tab == i ? FontWeight.w800 : FontWeight.w600, color: tab == i ? sbInk : const Color(0xFFA79B72)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
