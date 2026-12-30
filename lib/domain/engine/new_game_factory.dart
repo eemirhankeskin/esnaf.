@@ -9,6 +9,8 @@ import '../entities/game_state.dart';
 import '../entities/investments.dart';
 import '../entities/operations.dart';
 import '../entities/phone.dart';
+import '../entities/tube.dart';
+import '../entities/vehicles.dart';
 
 abstract final class NewGameFactory {
   static GameState create({required GameContent content, required int seed}) {
@@ -105,6 +107,8 @@ abstract final class NewGameFactory {
       contracts: ContractsState.empty(),
       phone: PhoneState.initial(),
       portfolio: PortfolioState.empty(),
+      tube: TubeState.initial(),
+      vehicles: VehiclesState.empty(),
       inbox: [],
       reports: [],
       lastShockDay: -1000,

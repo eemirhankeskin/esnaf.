@@ -9,6 +9,7 @@ abstract final class Accounts {
   static const interestReceivable = 'asset.interestReceivable';
   static const rentDeposit = 'asset.rentDeposit';
   static const property = 'asset.property';
+  static const vehicles = 'asset.vehicles';
   static const investments = 'asset.investments';
 
   static const loanPrincipal = 'liability.loanPrincipal';
@@ -27,6 +28,7 @@ abstract final class Accounts {
   static const investmentGain = 'income.investmentGain';
   static const dividendIncome = 'income.dividend';
   static const rentIncome = 'income.rent';
+  static const adRevenue = 'income.adRevenue';
 
   static const cogs = 'expense.cogs';
   static const salary = 'expense.salary';
@@ -41,10 +43,10 @@ abstract final class Accounts {
   static const contractPenalty = 'expense.contractPenalty';
   static const investmentLoss = 'expense.investmentLoss';
 
-  static const assetAccounts = [cash, inventory, goodsInTransit, posReceivable, deposits, interestReceivable, rentDeposit, property, investments];
+  static const assetAccounts = [cash, inventory, goodsInTransit, posReceivable, deposits, interestReceivable, rentDeposit, property, vehicles, investments];
   static const liabilityAccounts = [loanPrincipal, lateFees, wagesPayable, rentPayable, utilitiesPayable, otherPayable, bakeryPayable];
   static const equityAccounts = [capital, drawings];
-  static const incomeAccounts = [sales, interestIncome, investmentGain, dividendIncome, rentIncome];
+  static const incomeAccounts = [sales, interestIncome, investmentGain, dividendIncome, rentIncome, adRevenue];
   static const expenseAccounts = [cogs, salary, rent, utilities, other, severance, interest, fees, posCommission, bankFees, contractPenalty, investmentLoss];
 
   static const all = [
@@ -64,6 +66,7 @@ abstract final class Accounts {
     interestReceivable: 'Faiz alacağı',
     rentDeposit: 'Kira depozitosu',
     property: 'Gayrimenkul',
+    vehicles: 'Araçlar',
     investments: 'Hisse yatırımları',
     loanPrincipal: 'Kredi anaparası',
     lateFees: 'Gecikme ücretleri',
@@ -79,6 +82,7 @@ abstract final class Accounts {
     investmentGain: 'Hisse satış kârı',
     dividendIncome: 'Temettü geliri',
     rentIncome: 'Kira geliri',
+    adRevenue: 'Reklam geliri',
     cogs: 'Satılan malın maliyeti',
     salary: 'Personel gideri',
     rent: 'Kira gideri',

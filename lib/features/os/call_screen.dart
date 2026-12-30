@@ -22,12 +22,22 @@ String formatCallDuration(int seconds) {
 /// Kapatınca 1 zaman bloğu harcanır, ilişki/güven güncellenir ve arama süresi
 /// Telefon uygulamasındaki arama geçmişine kaydedilir.
 class CallScreen extends ConsumerStatefulWidget {
-  const CallScreen({super.key, required this.npcId, this.incomingCallId});
+  const CallScreen({
+    super.key,
+    required this.npcId,
+    this.incomingCallId,
+    this.topicId,
+    this.topicLabel,
+  });
 
   final String npcId;
 
   /// Gelen arama yanıtlandıysa mevcut arama kaydının kimliği.
   final String? incomingCallId;
+
+  /// "Şu konuda konuş" kısayolundan açıldıysa konu kimliği ve etiketi.
+  final String? topicId;
+  final String? topicLabel;
 
   @override
   ConsumerState<CallScreen> createState() => _CallScreenState();
@@ -61,6 +71,16 @@ class _CallScreenState extends ConsumerState<CallScreen> {
     _timer?.cancel();
     final seconds = _elapsed < 1 ? 1 : _elapsed;
     final controller = ref.read(gameSessionProvider.notifier);
+    final topicId = widget.topicId;
+    if (topicId != null) {
+      final topicResult = await controller.callWithTopic(widget.npcId, topicId, seconds);
+      if (!mounted) return;
+      final name = ref.read(gameSessionProvider).valueOrNull?.content.npcsById[widget.npcId]?.name ?? 'Kişi';
+      Navigator.of(context).pop<String>(
+        topicResult.ok ? '$name ile ${formatCallDuration(seconds)} görüşüldü.' : topicResult.message,
+      );
+      return;
+    }
     final timeResult = await controller.spendTimeWithNpc(widget.npcId);
     if (!mounted) return;
     final incomingId = widget.incomingCallId;
@@ -93,7 +113,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
       return const Scaffold(backgroundColor: Color(0xFF0B2A20), body: Center(child: Text('Kişi bulunamadı.', style: TextStyle(color: Colors.white))));
     }
     final palette = avatarPalette(def.id);
-    final connected = widget.incomingCallId != null || _elapsed >= 1;
+    final connected = widget.incomingCallId != null || widget.topicId != null || _elapsed >= 1;
 
     return Scaffold(
       body: Container(
@@ -122,6 +142,18 @@ class _CallScreenState extends ConsumerState<CallScreen> {
               ),
               const SizedBox(height: 6),
               Text('${def.role} · ${SocialOps.categoryLabel(def.category)}', style: const TextStyle(fontSize: 12.5, color: Color(0xFFA9CDB8)), maxLines: 1, overflow: TextOverflow.ellipsis),
+              if (widget.topicLabel != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99)),
+                  child: Text(
+                    'Konu: ${widget.topicLabel}',
+                    key: const Key('call_topic_label'),
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFD7EFDF)),
+                  ),
+                ),
+              ],
               const SizedBox(height: 22),
               Text(
                 _clock(_elapsed),

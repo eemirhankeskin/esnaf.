@@ -91,6 +91,12 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
     showAppSnack(context, result.message, error: !result.ok);
   }
 
+  Future<void> _openAccount() async {
+    final result = await ref.read(gameSessionProvider.notifier).openDemandAccount(bankId);
+    if (!mounted) return;
+    showAppSnack(context, result.message, error: !result.ok);
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = widget.session;
@@ -251,7 +257,49 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
           Expanded(child: _KpiCard(label: 'Borç', value: borc, background: tarimOrange)),
         ],
       ),
-      const SizedBox(height: 10),
+      const SizedBox(height: 8),
+      // Bu bankadaki vadesiz hesap bakiyesi (diğer bankalardan bağımsız)
+      _Tcard(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: Builder(builder: (context) {
+          final hasAccount = state.banking.hasAccount(bankId);
+          final balance = state.banking.demandOf(bankId);
+          return Row(
+            children: [
+              const Icon(Icons.account_balance_wallet_rounded, size: 19, color: tarimRed),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Tarım Bankası vadesiz hesabı', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: tarimInk)),
+                    Text(
+                      hasAccount ? 'Bu bankadaki bakiye' : 'Hesap henüz açılmadı; diğer bankalardan bağımsızdır.',
+                      style: const TextStyle(fontSize: 10, color: tarimMuted),
+                    ),
+                  ],
+                ),
+              ),
+              if (hasAccount)
+                Text(
+                  _tl(balance),
+                  key: const Key('tarim_demand_balance'),
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: tarimInk),
+                )
+              else
+                SizedBox(
+                  height: 32,
+                  child: FilledButton(
+                    onPressed: _openAccount,
+                    style: FilledButton.styleFrom(backgroundColor: tarimRed, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+                    child: const Text('Hesap Aç', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                  ),
+                ),
+            ],
+          );
+        }),
+      ),
+      const SizedBox(height: 8),
       _Tcard(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
         child: Column(

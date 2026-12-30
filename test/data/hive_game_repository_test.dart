@@ -138,7 +138,7 @@ void main() {
     expect(() => SaveCodec.decodeHead(box.get('head')!), throwsA(isA<SaveException>()));
   });
 
-  test('ileri sürüm kaydı açılmaz; eski v1 kaydı v14e migrate edilir', () {
+  test('ileri sürüm kaydı açılmaz; eski v1 kaydı v15e migrate edilir', () {
     final futureHead = jsonEncode({'formatVersion': 999, 'revision': 0, 'state': <String, dynamic>{}});
     expect(() => SaveCodec.decodeHead(futureHead), throwsA(isA<SaveException>()));
 
@@ -211,10 +211,14 @@ void main() {
     });
 
     final migrated = SaveCodec.decodeHead(v1Head);
-    expect(migrated.toJson()['stateVersion'], 14);
+    expect(migrated.toJson()['stateVersion'], 15);
     expect(migrated.phone.photos, isEmpty);
     expect(migrated.finance.accounts['income.dividend'], 0);
     expect(migrated.finance.accounts['income.rent'], 0);
+    expect(migrated.finance.accounts['income.adRevenue'], 0);
+    expect(migrated.finance.accounts['asset.vehicles'], 0);
+    expect(migrated.tube.totalAdsWatched, 0);
+    expect(migrated.vehicles.vehicles, isEmpty);
     expect(migrated.finance.reportPnlBaseline['income.rent'], 0);
     expect(migrated.contracts.ownListings, isEmpty);
     expect(migrated.portfolio.holdings, isEmpty);
@@ -255,7 +259,7 @@ void main() {
     expect(() => LedgerMath.assertBalanced(migrated), returnsNormally);
   });
 
-  test('v13 kaydı v14e migrate edilir: kira geliri hesabı ve ilan teklifleri eklenir', () {
+  test('v13 kaydı v15e migrate edilir: kira/reklam geliri, ilan teklifleri ve Tube eklenir', () {
     final v13 = fundedTestGame(content).toJson();
     v13['stateVersion'] = 13;
     final fin = Map<String, dynamic>.from(v13['finance'] as Map);
@@ -286,12 +290,49 @@ void main() {
       'state': v13,
     });
     final migrated = SaveCodec.decodeHead(head);
-    expect(migrated.toJson()['stateVersion'], 14);
+    expect(migrated.toJson()['stateVersion'], 15);
     expect(migrated.finance.accounts['income.rent'], 0);
     expect(migrated.finance.reportPnlBaseline['income.rent'], 0);
+    expect(migrated.finance.accounts['income.adRevenue'], 0);
+    expect(migrated.finance.reportPnlBaseline['income.adRevenue'], 0);
+    expect(migrated.finance.accounts['asset.vehicles'], 0);
+    expect(migrated.tube.adsWatchedToday, 0);
+    expect(migrated.vehicles.galleryOpen, isFalse);
     expect(migrated.contracts.ownListings, hasLength(1));
     expect(migrated.contracts.ownListings.single.offers, isEmpty);
     expect(migrated.contracts.ownListings.single.priceKurus, 2500000);
+    expect(() => LedgerMath.assertBalanced(migrated), returnsNormally);
+  });
+
+  test('v14 kaydı v15e migrate edilir: reklam geliri hesabı ve Tube durumu eklenir', () {
+    final v14 = fundedTestGame(content).toJson();
+    v14['stateVersion'] = 14;
+    final fin = Map<String, dynamic>.from(v14['finance'] as Map);
+    final accounts = Map<String, dynamic>.from(fin['accounts'] as Map);
+    accounts.remove('income.adRevenue');
+    fin['accounts'] = accounts;
+    final baseline = Map<String, dynamic>.from(fin['reportPnlBaseline'] as Map);
+    baseline.remove('income.adRevenue');
+    fin['reportPnlBaseline'] = baseline;
+    accounts.remove('asset.vehicles');
+    fin['accounts'] = accounts;
+    v14['finance'] = fin;
+    v14.remove('tube');
+    v14.remove('vehicles');
+
+    final head = jsonEncode({
+      'formatVersion': 14,
+      'revision': 0,
+      'checksum': SaveCodec.checksumOf(v14),
+      'state': v14,
+    });
+    final migrated = SaveCodec.decodeHead(head);
+    expect(migrated.toJson()['stateVersion'], 15);
+    expect(migrated.finance.accounts['income.adRevenue'], 0);
+    expect(migrated.finance.reportPnlBaseline['income.adRevenue'], 0);
+    expect(migrated.finance.accounts['asset.vehicles'], 0);
+    expect(migrated.tube.adsRemainingOn(1), 3);
+    expect(migrated.vehicles.vehicles, isEmpty);
     expect(() => LedgerMath.assertBalanced(migrated), returnsNormally);
   });
 

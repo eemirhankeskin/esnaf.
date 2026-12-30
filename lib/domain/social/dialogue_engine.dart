@@ -88,6 +88,8 @@ abstract final class DialogueEngine {
         return _customerOptions(state, content, def, day);
       case 'landlord':
         return _landlordOptions(state, content, def, day);
+      case 'mechanic':
+        return _mechanicOptions(state, content, def, day);
       default:
         return [
           DialogueOption(
@@ -528,6 +530,54 @@ abstract final class DialogueEngine {
           '${content.location(property.locationId).name} bölgesindeki ${property.name} için trafik puanı ${content.location(property.locationId).baseTraffic}; '
               'içeride ${property.sizeM2} m² ve ${property.capacityUnits} birimlik yer var.',
         ], def, day, 25),
+        relationshipDelta: 1,
+        trustDelta: 1,
+      ),
+    ];
+  }
+
+  static List<DialogueOption> _mechanicOptions(GameState state, GameContent content, NpcDef def, int day) {
+    final cars = state.vehicles.vehicles;
+    String statusText;
+    if (cars.isEmpty) {
+      statusText = 'Garajında henüz araç yok. Garaj uygulamasından sıfır ya da ikinci el araç alabilirsin; '
+          'aldıktan sonra bakım için bana yazman yeterli.';
+    } else {
+      final lines = cars.take(4).map((v) {
+        final label = v.isBroken ? 'arızalı' : 'kondisyon %${v.condition}';
+        return '${v.name} (${v.plate}): $label';
+      }).join(', ');
+      statusText = 'Baktım, garajındaki araçlar şöyle: $lines. Bakım veya tamir için “bakım yap” ya da “tamir et” yazabilirsin.';
+    }
+    final minCost = content.cars.cars.isEmpty
+        ? 0
+        : content.cars.cars.map((c) => c.maintenanceCostKurus).reduce((a, b) => a < b ? a : b);
+    return [
+      DialogueOption(
+        id: 'durum',
+        label: 'Arabalarıma bakar mısın?',
+        playerText: 'Usta, garajımdaki araçların durumu nasıl?',
+        replyText: statusText,
+        relationshipDelta: 1,
+        trustDelta: 1,
+      ),
+      DialogueOption(
+        id: 'fiyat',
+        label: 'Bakım fiyatları nasıl?',
+        playerText: 'Bakım ve tamir fiyatların nasıl?',
+        replyText: 'Bakım ücreti aracın modeline göre değişir; en ekonomik bakım ${formatMoney(minCost, whole: true)} civarından başlar. '
+            'Arıza varsa işçilik biraz artar. Aracına özel fiyatı Garaj uygulamasında görebilirsin.',
+        trustDelta: 1,
+      ),
+      DialogueOption(
+        id: 'tavsiye',
+        label: 'Aracım için tavsiyen var mı?',
+        playerText: 'Usta, aracımın bakımı için ne tavsiye edersin?',
+        replyText: _pick([
+          'Kondisyon %60’ın altına düşmeden bakım yaptır; arıza açtığında hem daha pahalı hem de yolda kalırsın.',
+          'İkinci el alırken mutlaka kondisyonuna ve kilometresine bak. Düzenli yağ bakımı ömrü uzatır.',
+          'Aracı zorlamadan kullan, lastik ve yağ kontrolünü ihmal etme. Arıza lambası yanmadan ustaya uğra.',
+        ], def, day, 36),
         relationshipDelta: 1,
         trustDelta: 1,
       ),

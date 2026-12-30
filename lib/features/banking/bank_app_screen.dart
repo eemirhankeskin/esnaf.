@@ -174,7 +174,7 @@ class _BankAppScreenState extends ConsumerState<BankAppScreen> {
         child: Row(
           children: [
             Expanded(child: _OverviewCell(label: 'Net varlık', value: formatMoney(netAssets, whole: true))),
-            Expanded(child: _OverviewCell(label: 'Serbest nakit', value: formatMoney(LedgerMath.freeCash(state), whole: true))),
+            Expanded(child: _OverviewCell(label: 'Bu bankadaki', value: hasAccount ? formatMoney(balance, whole: true) : '—')),
             Expanded(child: _OverviewCell(label: 'Kredi notu', value: '${fin.creditScore}')),
           ],
         ),
@@ -227,7 +227,7 @@ class _BankAppScreenState extends ConsumerState<BankAppScreen> {
               ],
             ),
             const SizedBox(height: 14),
-            const Text('Kullanılabilir bakiye', style: TextStyle(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w600)),
+            Text('$bankName vadesiz hesabı', style: const TextStyle(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w600)),
             const SizedBox(height: 2),
             FittedBox(
               fit: BoxFit.scaleDown,

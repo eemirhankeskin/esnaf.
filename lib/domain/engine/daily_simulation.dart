@@ -18,6 +18,7 @@ import 'sales_engine.dart';
 import 'social_engine.dart';
 import 'staff_engine.dart';
 import 'stock_engine.dart';
+import 'vehicle_engine.dart';
 
 class SimulationOutcome {
   const SimulationOutcome({required this.state, required this.journal});
@@ -132,6 +133,9 @@ abstract final class DailySimulation {
       date: date,
       ledger: ledger,
     );
+
+    // 6.15) Araçlar: bakım/aşınma, arıza ve galeri satışı
+    VehicleEngine.run(state: state, content: content, targetDay: targetDay, ledger: ledger);
 
     // 6.25) Borsa: 30 günde bir temettü ödemesi
     StockEngine.run(state: state, content: content, targetDay: targetDay, ledger: ledger);

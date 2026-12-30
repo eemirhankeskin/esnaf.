@@ -22,6 +22,7 @@ import '../../domain/social/social_ops.dart';
 import '../os/borsa_app_screen.dart';
 import '../os/calendar_app_screen.dart';
 import '../os/call_screen.dart';
+import '../os/garage_app_screen.dart';
 import '../os/kamera_app_screen.dart';
 import '../os/mail_app_screen.dart';
 import '../os/notes_app_screen.dart';
@@ -36,6 +37,7 @@ import '../os/phone_app_frame.dart';
 import '../os/phone_app_screen.dart';
 import '../os/safari_app_screen.dart';
 import '../os/settings_app_screen.dart';
+import '../os/tube_app_screen.dart';
 import '../phone/edevlet_screen.dart';
 import '../shared/soft_widgets.dart';
 import 'daily_report_sheet.dart';
@@ -377,6 +379,22 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           headerColor: const Color(0xFF23262F),
           onOpenNotifications: _openNotifications,
           body: BorsaAppScreen(session: s),
+        );
+      case 'tube':
+        return PhoneAppFrame(
+          title: 'Tube',
+          headerColor: const Color(0xFF0D0D10),
+          backgroundColor: const Color(0xFF0D0D10),
+          onOpenNotifications: _openNotifications,
+          body: TubeAppScreen(session: s),
+        );
+      case 'garage':
+        return PhoneAppFrame(
+          title: 'Garaj',
+          headerColor: const Color(0xFF10151F),
+          backgroundColor: const Color(0xFF10151F),
+          onOpenNotifications: _openNotifications,
+          body: GarageAppScreen(session: s),
         );
       case 'kamera':
         return PhoneAppFrame(

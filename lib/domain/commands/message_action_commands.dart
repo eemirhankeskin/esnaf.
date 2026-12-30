@@ -13,6 +13,7 @@ import 'bank_commands.dart';
 import 'banking_commands.dart';
 import 'command_outcome.dart';
 import 'market_commands.dart';
+import 'vehicle_commands.dart';
 
 /// Sohbet üzerinden yapılan işlemler: tedarikçiye yazılan sipariş, bankaya yazılan talimat
 /// ve çalışan öneri mesajlarındaki “Sipariş Ver / İndirimi Uygula” düğmeleri.
@@ -28,7 +29,8 @@ abstract final class MessageActionCommands {
     final trimmed = text.trim();
     if (trimmed.isEmpty) throw const GameException('Mesaj boş olamaz.');
     if (trimmed.length > 200) throw const GameException('Mesaj çok uzun (en fazla 200 karakter).');
-    if (def.dialogueKind != 'supplier' && def.dialogueKind != 'bank' && def.dialogueKind != 'landlord') {
+    const supported = ['supplier', 'bank', 'landlord', 'mechanic'];
+    if (!supported.contains(def.dialogueKind)) {
       throw const GameException('Bu kişi mesajla işlem yapmıyor; cevap seçeneklerini kullanabilirsin.');
     }
 
@@ -43,8 +45,12 @@ abstract final class MessageActionCommands {
         final result = _bankInstruction(base: base, content: content, def: def, text: trimmed);
         action = result.$1;
         reply = result.$2;
-      } else {
+      } else if (def.dialogueKind == 'landlord') {
         final result = _landlordNegotiation(base: base, content: content, def: def, text: trimmed);
+        action = result.$1;
+        reply = result.$2;
+      } else {
+        final result = _mechanicInstruction(base: base, content: content, def: def, text: trimmed);
         action = result.$1;
         reply = result.$2;
       }
@@ -220,6 +226,48 @@ abstract final class MessageActionCommands {
 
   /// Mülk sahibiyle WhatsApp üzerinden kira pazarlığı. Teklif, sözleşme maddelerinin
   /// taviz puanlarına göre hesaplanan kabul sınırının üzerindeyse ilanda indirim uygulanır.
+  static (CommandOutcome, String) _mechanicInstruction({
+    required GameState base,
+    required GameContent content,
+    required NpcDef def,
+    required String text,
+  }) {
+    final norm = ChatTextParser.normalize(text);
+    final vehicles = base.vehicles.vehicles;
+    const help = 'Şunları yazabilirsin: "durum" (araçlarına bakarım), "bakım yap" veya "tamir et".';
+    if (vehicles.isEmpty) {
+      throw const GameException('Henüz garajında araç yok. Garaj uygulamasından araç aldıktan sonra bakım için yazabilirsin.');
+    }
+    if (norm.contains('durum') || norm.contains('kontrol') || norm.contains('nasil') || norm.contains('hangi')) {
+      final lines = vehicles.map((v) {
+        final stateText = v.isBroken ? 'arızalı' : 'kondisyon %${v.condition}';
+        return '${v.name} (${v.plate}): $stateText';
+      }).join('\n');
+      final state = nextRevisionState(base);
+      return (CommandOutcome(state: state, journal: const [], message: ''), 'Baktım, garajındaki araçlar şöyle:\n$lines\nBakım için “bakım yap”, arıza için “tamir et” yaz.');
+    }
+    if (norm.contains('bakim') || norm.contains('yag') || norm.contains('servis') || norm.contains('tamir') || norm.contains('ariza') || norm.contains('bozuk')) {
+      // Mesajda bir araç adı geçiyorsa onu seç; yoksa bakım bekleyen ilk aracı ustaya ver.
+      String? vehicleId;
+      for (final v in vehicles) {
+        final carName = ChatTextParser.normalize(v.name);
+        final firstWord = carName.split(' ').first;
+        if (norm.contains(carName) || (firstWord.length >= 4 && norm.contains(firstWord))) {
+          vehicleId = v.id;
+          break;
+        }
+      }
+      vehicleId ??= (vehicles.where((v) => v.isBroken || v.condition < 95).firstOrNull ?? vehicles.first).id;
+      final out = VehicleCommands.serviceVehicle(base: base, content: content, vehicleId: vehicleId);
+      final serviced = out.state.vehicles.vehicles.where((v) => v.id == vehicleId).firstOrNull;
+      final reply = serviced != null
+          ? '${serviced.name} hazır: ${out.message} Kondisyon %100, artık gönül rahatlığıyla binersin.'
+          : 'Aracı elden geçirdim: ${out.message}';
+      return (out, reply);
+    }
+    throw const GameException(help);
+  }
+
   static (CommandOutcome, String) _landlordNegotiation({
     required GameState base,
     required GameContent content,

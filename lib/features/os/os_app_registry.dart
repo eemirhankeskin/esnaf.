@@ -47,6 +47,8 @@ const osPageApps = <OsAppDef>[
   OsAppDef(id: 'employees', title: 'Çalışanlar', icon: Icons.badge_rounded, foreground: Color(0xFF8E44AD), background: Color(0xFFF3E6FA)),
   OsAppDef(id: 'life', title: 'Yaşam', icon: Icons.favorite_rounded, foreground: Color(0xFFD14D8E), background: Color(0xFFFBE4F1)),
   OsAppDef(id: 'edevlet', title: 'e-Devlet', icon: Icons.verified_user_rounded, foreground: Color(0xFF2B5F9E), background: Color(0xFFE3EDF9)),
+  OsAppDef(id: 'tube', title: 'Tube', icon: Icons.play_circle_fill_rounded, foreground: Color(0xFFE50914), background: Color(0xFFFFE8EC)),
+  OsAppDef(id: 'garage', title: 'Garaj', icon: Icons.garage_rounded, foreground: Color(0xFFB85A16), background: Color(0xFFFFEBDD)),
 ];
 
 OsAppDef? osAppById(String id) {
@@ -79,5 +81,7 @@ const osHomePages = <List<OsAppDef>>[
     OsAppDef(id: 'employees', title: 'Çalışanlar', icon: Icons.badge_rounded, foreground: Color(0xFF8E44AD), background: Color(0xFFF3E6FA)),
     OsAppDef(id: 'life', title: 'Yaşam', icon: Icons.favorite_rounded, foreground: Color(0xFFD14D8E), background: Color(0xFFFBE4F1)),
     OsAppDef(id: 'edevlet', title: 'e-Devlet', icon: Icons.verified_user_rounded, foreground: Color(0xFF2B5F9E), background: Color(0xFFE3EDF9)),
+    OsAppDef(id: 'tube', title: 'Tube', icon: Icons.play_circle_fill_rounded, foreground: Color(0xFFE50914), background: Color(0xFFFFE8EC)),
+    OsAppDef(id: 'garage', title: 'Garaj', icon: Icons.garage_rounded, foreground: Color(0xFFB85A16), background: Color(0xFFFFEBDD)),
   ],
 ];

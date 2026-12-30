@@ -135,7 +135,10 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     final messages = state.social.messagesFor(def.id);
     final options = DialogueEngine.optionsFor(state: state, content: content, def: def);
     final canSpendTime = def.category == 'aile' || def.category == 'sosyal';
-    final canType = def.dialogueKind == 'supplier' || def.dialogueKind == 'bank' || def.dialogueKind == 'landlord';
+    final canType = def.dialogueKind == 'supplier' ||
+        def.dialogueKind == 'bank' ||
+        def.dialogueKind == 'landlord' ||
+        def.dialogueKind == 'mechanic';
     final busy = session.busy;
     final goal = NpcUtilityAi.goalFor(state: state, content: content, def: def, npc: npc, targetDay: state.currentDayNumber);
     final palette = avatarPalette(def.id);
@@ -379,7 +382,11 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                                   decoration: InputDecoration(
                                     hintText: def.dialogueKind == 'supplier'
                                         ? 'Mesaj yaz · ör. yarına 20 tane cips'
-                                        : (def.dialogueKind == 'bank' ? 'Mesaj yaz · ör. 10.000 TL yatır' : 'Mesaj yaz · ör. kirayı 45 bin yapalım'),
+                                        : def.dialogueKind == 'bank'
+                                            ? 'Mesaj yaz · ör. 10.000 TL yatır'
+                                            : def.dialogueKind == 'mechanic'
+                                                ? 'Mesaj yaz · ör. bakım yap / tamir et'
+                                                : 'Mesaj yaz · ör. kirayı 45 bin yapalım',
                                     hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF93A096)),
                                     isDense: true,
                                     border: InputBorder.none,

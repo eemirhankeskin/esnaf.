@@ -318,6 +318,40 @@
       "defaultTrust": 50,
       "defaultRelationship": 40,
       "defaultLoyalty": 45
+    },
+    {
+      "id": "npc_usta_mehmet",
+      "name": "Usta Mehmet",
+      "category": "otomobil",
+      "dialogueKind": "mechanic",
+      "role": "Sanayi Ustası",
+      "bio": "Motor, bakım ve arıza konusunda mahallenin güvenilir ustası; yazdığın sorunu hemen anlar.",
+      "personality": [
+        "tecrübeli",
+        "dürüst",
+        "pratik"
+      ],
+      "linkedId": "sanayi_mehmet",
+      "defaultTrust": 60,
+      "defaultRelationship": 50,
+      "defaultLoyalty": 55
+    },
+    {
+      "id": "npc_usta_kemal",
+      "name": "Usta Kemal",
+      "category": "otomobil",
+      "dialogueKind": "mechanic",
+      "role": "Kaporta ve Elektrik Ustası",
+      "bio": "Kaporta, boya ve elektrik işlerinde titiz bir usta; ikinci el araçların kontrolünü iyi bilir.",
+      "personality": [
+        "titiz",
+        "sakin",
+        "yardımsever"
+      ],
+      "linkedId": "sanayi_kemal",
+      "defaultTrust": 55,
+      "defaultRelationship": 45,
+      "defaultLoyalty": 50
     }
   ]
 }

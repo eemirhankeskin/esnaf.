@@ -1,9 +1,13 @@
 import '../../core/game_exception.dart';
 import '../content/content_models.dart';
 import '../entities/game_state.dart';
+import '../entities/operations.dart';
+import '../entities/phone.dart';
 import '../entities/social.dart';
+import '../finance/banking_ops.dart';
 import '../finance/ledger.dart';
 import '../social/dialogue_engine.dart';
+import '../social/phone_topics.dart';
 import '../social/social_ops.dart';
 import 'command_outcome.dart';
 
@@ -58,6 +62,95 @@ abstract final class SocialCommands {
     state.social.player.socialNeed = (state.social.player.socialNeed + 1).clamp(0, 100);
     LedgerMath.assertBalanced(state);
     return CommandOutcome(state: state, journal: const [], message: '');
+  }
+
+  /// Telefonda seçilen konu hakkında görüşme yapar: 1 zaman bloğu harcar,
+  /// arama kaydı oluşturur ve konuya bağlı sorunu/sosyal durumu çözer.
+  static CommandOutcome callWithTopic({
+    required GameState base,
+    required GameContent content,
+    required String npcId,
+    required String topicId,
+    required int durationSeconds,
+  }) {
+    final def = content.npcsById[npcId];
+    if (def == null) throw const GameException('Kişi bulunamadı.');
+    final topic = callTopicsFor(state: base, content: content, def: def).where((t) => t.id == topicId).firstOrNull;
+    if (topic == null) throw const GameException('Bu konuşma konusu şu an uygun değil.');
+    if (base.social.player.timeSlotsLeft <= 0) {
+      throw const GameException('Bugün için zamanın kalmadı. “Devam Et” ile günü kapatabilirsin.');
+    }
+    final day = base.currentDayNumber;
+    final last = base.social.npcs[npcId]?.topicLastUsedAt['topic:${topic.id}'];
+    if (last != null && day - last < topic.cooldownDays) {
+      throw const GameException('Bu konuyu yakın zamanda konuştunuz; biraz zaman geçmesini bekle.');
+    }
+    final state = nextRevisionState(base);
+    final player = state.social.player;
+    player.timeSlotsLeft -= 1;
+    final npc = SocialOps.ensureNpc(state, def);
+    if (topic.relationshipDelta != 0) npc.relationship = (npc.relationship + topic.relationshipDelta).clamp(0, 100);
+    if (topic.trustDelta != 0) npc.trust = (npc.trust + topic.trustDelta).clamp(0, 100);
+    if (topic.loyaltyDelta != 0) npc.loyalty = (npc.loyalty + topic.loyaltyDelta).clamp(0, 100);
+    if (topic.needDelta != 0) npc.needLevel = (npc.needLevel + topic.needDelta).clamp(0, 100);
+    npc.lastInteractionDay = day;
+    npc.topicLastUsedAt['topic:${topic.id}'] = day;
+    npc.addMemory(
+      NpcMemory(
+        day: day,
+        text: topic.memoryText ?? 'Telefonla ${topic.label.toLowerCase()} konuştun.',
+        kind: 'call',
+        importance: 45,
+      ),
+    );
+    if (topic.satisfactionDelta != 0) {
+      Employee? employee;
+      for (final e in state.employees) {
+        if (e.name == def.name) {
+          employee = e;
+          break;
+        }
+        employee ??= e;
+      }
+      if (employee != null) {
+        employee.satisfaction = (employee.satisfaction + topic.satisfactionDelta).clamp(5, 98);
+        employee.loyalty = (employee.loyalty + (topic.loyaltyDelta > 0 ? topic.loyaltyDelta : 1)).clamp(5, 98);
+      }
+    }
+    if (topic.reputationDelta != 0) {
+      state.company.reputation = (state.company.reputation + topic.reputationDelta).clamp(0, 100);
+    }
+    if (topic.segmentSatisfactionDelta != 0) {
+      for (final metric in state.customers.segments.values) {
+        metric.satisfaction = (metric.satisfaction + topic.segmentSatisfactionDelta).clamp(5, 98);
+      }
+    }
+    if (topic.bankPoints != 0 && def.linkedId != null && content.banksById.containsKey(def.linkedId)) {
+      BankingOps.addPoints(state, def.linkedId!, topic.bankPoints);
+    }
+    if (topic.breachReliefDays > 0) {
+      final lease = state.contracts.activeLease;
+      if (lease != null && (def.linkedId == null || lease.propertyId == def.linkedId)) {
+        lease.breachDays = (lease.breachDays - topic.breachReliefDays).clamp(0, 999);
+      }
+    }
+    for (final m in state.social.messages) {
+      if (m.npcId == npcId) m.read = true;
+    }
+    final seconds = durationSeconds < 1 ? 1 : durationSeconds;
+    state.phone.calls.add(
+      PhoneCall(
+        id: state.allocateId('call'),
+        npcId: npcId,
+        day: day,
+        durationSeconds: seconds,
+      ),
+    );
+    if (state.phone.calls.length > 60) {
+      state.phone.calls.removeRange(0, state.phone.calls.length - 60);
+    }
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(state: state, journal: const [], message: topic.reply);
   }
 
   /// Yakın bir kişiyle zaman geçirir: 1 zaman bloğu harcar, ilişkiyi güçlendirir.

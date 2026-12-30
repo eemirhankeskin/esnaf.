@@ -5,6 +5,7 @@ import '../entities/finance.dart';
 import '../entities/game_state.dart';
 import '../entities/operations.dart';
 import '../entities/social.dart';
+import '../entities/vehicles.dart';
 import '../finance/bank_math.dart';
 import '../finance/ledger.dart';
 import 'npc_events.dart';
@@ -202,9 +203,46 @@ abstract final class NpcUtilityAi {
         return _customerContext(state, content, npc);
       case 'bank':
         return _bankContext(state, content, def, npc);
+      case 'mechanic':
+        return _mechanicContext(state, def, targetDay);
       default:
         return const _NpcContext('Beklemede', 20, []);
     }
+  }
+
+  static _NpcContext _mechanicContext(GameState state, NpcDef def, int targetDay) {
+    final cars = state.vehicles.vehicles;
+    if (cars.isEmpty) return const _NpcContext('Araç bekliyor', 0, []);
+    Vehicle? worst;
+    var worstScore = 0;
+    for (final v in cars) {
+      final score = v.isBroken ? 100 : (60 - v.condition).clamp(0, 100);
+      if (score > worstScore) {
+        worstScore = score;
+        worst = v;
+      }
+    }
+    if (worst == null) return const _NpcContext('Araçları takip ediyor', 15, []);
+    final vehicle = worst;
+    final need = worstScore.clamp(0, 100).toInt();
+    final label = vehicle.isBroken ? 'Aracına acil bakım istiyor' : 'Bakım zamanı geldi';
+    final status = vehicle.isBroken ? 'arıza yaptı' : 'kondisyonu %${vehicle.condition}';
+    return _NpcContext(label, need, [
+      NpcAction(
+        id: 'service_reminder',
+        score: 22 + need * 0.55,
+        message: 'Merhaba, ${vehicle.name} (${vehicle.plate}) $status. Uğra da bir bakayım; '
+            'yolda kalmadan bakımını yapalım.',
+        alternates: [
+          'Ustaların selamı var! ${vehicle.name} için bakım zamanı gelmiş görünüyor ($status). '
+              'Garaj uygulamasından ya da buradan “bakım yap” yazabilirsin.',
+          '${vehicle.name} (${vehicle.plate}) biraz ihmal edilmiş, $status. Sanayiye uğratırsan hemen elden geçiririm.',
+        ],
+        memoryText: 'Aracın için bakım hatırlattı.',
+        memoryImportance: 35,
+        cooldownDays: 4,
+      ),
+    ]);
   }
 
   static _NpcContext _closeRelationContext(NpcDef def, NpcState npc, int targetDay) {

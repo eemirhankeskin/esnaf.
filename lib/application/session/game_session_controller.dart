@@ -14,6 +14,8 @@ import '../../domain/commands/stock_commands.dart';
 import '../../domain/commands/social_commands.dart';
 import '../../domain/commands/staff_commands.dart';
 import '../../domain/commands/store_commands.dart';
+import '../../domain/commands/tube_commands.dart';
+import '../../domain/commands/vehicle_commands.dart';
 import '../../domain/content/content_models.dart';
 import '../../domain/engine/daily_simulation.dart';
 import '../../domain/engine/new_game_factory.dart';
@@ -320,6 +322,38 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         ),
       );
 
+  Future<CommandResult> watchTubeAd() => _mutate(
+        (s, c, _) => TubeCommands.watchAd(base: s, content: c),
+      );
+
+  Future<CommandResult> openGallery() => _mutate(
+        (s, c, _) => VehicleCommands.openGallery(base: s, content: c),
+      );
+
+  Future<CommandResult> buyNewCar(String carId, {bool forGallery = false}) => _mutate(
+        (s, c, _) => VehicleCommands.buyNewCar(base: s, content: c, carId: carId, forGallery: forGallery),
+      );
+
+  Future<CommandResult> buyUsedCar(String carId) => _mutate(
+        (s, c, _) => VehicleCommands.buyUsedCar(base: s, content: c, carId: carId),
+      );
+
+  Future<CommandResult> sellVehicle(String vehicleId) => _mutate(
+        (s, c, _) => VehicleCommands.sellVehicle(base: s, content: c, vehicleId: vehicleId),
+      );
+
+  Future<CommandResult> listGalleryVehicle(String vehicleId) => _mutate(
+        (s, c, _) => VehicleCommands.listGalleryVehicle(base: s, content: c, vehicleId: vehicleId),
+      );
+
+  Future<CommandResult> unlistGalleryVehicle(String vehicleId) => _mutate(
+        (s, c, _) => VehicleCommands.unlistGalleryVehicle(base: s, content: c, vehicleId: vehicleId),
+      );
+
+  Future<CommandResult> serviceVehicle({String? vehicleId}) => _mutate(
+        (s, c, _) => VehicleCommands.serviceVehicle(base: s, content: c, vehicleId: vehicleId),
+      );
+
   Future<CommandResult> buyStock(String symbol, int quantity) => _mutate(
         (s, c, _) => StockCommands.buy(base: s, content: c, symbol: symbol, quantity: quantity),
       );
@@ -382,6 +416,16 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
 
   Future<CommandResult> spendTimeWithNpc(String npcId) => _mutate(
         (s, c, _) => SocialCommands.spendTimeWithNpc(base: s, content: c, npcId: npcId),
+      );
+
+  Future<CommandResult> callWithTopic(String npcId, String topicId, int durationSeconds) => _mutate(
+        (s, c, _) => SocialCommands.callWithTopic(
+          base: s,
+          content: c,
+          npcId: npcId,
+          topicId: topicId,
+          durationSeconds: durationSeconds,
+        ),
       );
 
   Future<CommandResult> restAtHome() => _mutate(

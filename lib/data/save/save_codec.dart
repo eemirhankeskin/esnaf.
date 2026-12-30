@@ -6,7 +6,7 @@ import '../../domain/repositories/game_repositories.dart';
 
 /// Kayıt başlıklarını kodlar, kontrol toplamını doğrular ve sürüm migrasyonlarını yönetir.
 abstract final class SaveCodec {
-  static const int currentFormatVersion = 14;
+  static const int currentFormatVersion = 15;
 
   static const Map<String, String> _legacyBankIds = {
     'bank_guven': 'bank_tarim',
@@ -28,6 +28,7 @@ abstract final class SaveCodec {
         12: _migrateV11ToV12,
         13: _migrateV12ToV13,
         14: _migrateV13ToV14,
+        15: _migrateV14ToV15,
       };
 
   static Map<int, Map<String, dynamic> Function(Map<String, dynamic>)> _migrations = _builtInMigrations();
@@ -418,6 +419,39 @@ abstract final class SaveCodec {
     }).toList();
     contracts['ownListings'] = listings;
     state['contracts'] = contracts;
+    return {...head, 'state': state};
+  }
+
+  static Map<String, dynamic> _migrateV14ToV15(Map<String, dynamic> head) {
+    final state = Map<String, dynamic>.from(head['state'] as Map);
+    state['stateVersion'] = 15;
+    final finance = Map<String, dynamic>.from(state['finance'] as Map);
+    final accounts = Map<String, dynamic>.from(finance['accounts'] as Map);
+    accounts.putIfAbsent('income.adRevenue', () => 0);
+    finance['accounts'] = accounts;
+    final baseline = finance['reportPnlBaseline'];
+    if (baseline is Map) {
+      final updated = Map<String, dynamic>.from(baseline);
+      updated.putIfAbsent('income.adRevenue', () => 0);
+      finance['reportPnlBaseline'] = updated;
+    }
+    state['finance'] = finance;
+    state.putIfAbsent('tube', () => {
+          'lastAdDay': 0,
+          'adsWatchedToday': 0,
+          'totalAdsWatched': 0,
+          'totalRewardKurus': 0,
+        });
+    final accounts2 = Map<String, dynamic>.from((state['finance'] as Map)['accounts'] as Map);
+    accounts2.putIfAbsent('asset.vehicles', () => 0);
+    final fin2 = Map<String, dynamic>.from(state['finance'] as Map);
+    fin2['accounts'] = accounts2;
+    state['finance'] = fin2;
+    state.putIfAbsent('vehicles', () => {
+          'galleryOpen': false,
+          'vehicles': <dynamic>[],
+          'soldUsedKeys': <dynamic>[],
+        });
     return {...head, 'state': state};
   }
 

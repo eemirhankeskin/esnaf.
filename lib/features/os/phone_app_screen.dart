@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/session/game_session.dart';
 import '../../application/session/providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../domain/social/phone_topics.dart';
 import '../../domain/social/social_ops.dart';
 import '../chat/chat_thread_screen.dart';
 import '../shared/soft_widgets.dart';
@@ -174,12 +175,26 @@ class _ContactCallSheet extends ConsumerWidget {
     final canCall = def.category == 'aile' || def.category == 'sosyal';
     final noTime = state.social.player.timeSlotsLeft <= 0;
     final rootContext = Navigator.of(context).context;
+    final topics = callTopicsFor(state: state, content: session.content, def: def);
 
     Future<void> call() async {
       final navigator = Navigator.of(context);
       navigator.pop();
       final summary = await navigator.push<String>(
         MaterialPageRoute<String>(builder: (_) => CallScreen(npcId: npcId)),
+      );
+      if (rootContext.mounted && summary != null) {
+        showAppSnack(rootContext, summary, error: !summary.contains('görüşüldü'));
+      }
+    }
+
+    Future<void> callTopic(CallTopic topic) async {
+      final navigator = Navigator.of(context);
+      navigator.pop();
+      final summary = await navigator.push<String>(
+        MaterialPageRoute<String>(
+          builder: (_) => CallScreen(npcId: npcId, topicId: topic.id, topicLabel: topic.label),
+        ),
       );
       if (rootContext.mounted && summary != null) {
         showAppSnack(rootContext, summary, error: !summary.contains('görüşüldü'));
@@ -212,7 +227,30 @@ class _ContactCallSheet extends ConsumerWidget {
             onPressed: canCall && !noTime && !session.busy ? call : null,
             expand: true,
           ),
-          const SizedBox(height: 8),
+          if (topics.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Text('Şu konuda konuş', style: AppText.label),
+            const SizedBox(height: 8),
+            for (final topic in topics) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: SoftButton(
+                  key: Key('call_topic_${def.id}_${topic.id}'),
+                  label: topic.label,
+                  icon: Icons.support_agent_rounded,
+                  dense: true,
+                  variant: SoftButtonVariant.secondary,
+                  onPressed: noTime || session.busy ? null : () => callTopic(topic),
+                  expand: true,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 10),
+                child: Text(topic.description, style: AppText.small),
+              ),
+            ],
+          ],
+          const SizedBox(height: 4),
           SoftButton(
             key: Key('whatsapp_from_contact_$npcId'),
             label: 'WhattApp’ten Yaz',

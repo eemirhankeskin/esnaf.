@@ -343,6 +343,53 @@ class BankDef {
   final int transferFeeKurus;
 }
 
+/// Araç kataloğundaki bir model.
+class CarDef {
+  CarDef.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        brand = j['brand'] as String? ?? '',
+        segment = j['segment'] as String? ?? 'ekonomi',
+        basePriceKurus = _i(j, 'basePriceKurus'),
+        year = _i(j, 'year', 2024),
+        fuel = j['fuel'] as String? ?? 'benzin',
+        seats = _i(j, 'seats', 5),
+        reliabilityBps = _i(j, 'reliabilityBps', 8000),
+        maintenanceCostKurus = _i(j, 'maintenanceCostKurus'),
+        iconKey = j['iconKey'] as String? ?? 'sedan';
+
+  final String id;
+  final String name;
+  final String brand;
+  final String segment;
+  final int basePriceKurus;
+  final int year;
+  final String fuel;
+  final int seats;
+  final int reliabilityBps;
+  final int maintenanceCostKurus;
+  final String iconKey;
+}
+
+class CarsConfig {
+  CarsConfig({required this.galleryLicenseFeeKurus, required this.galleryWholesaleBps, required this.cars});
+
+  final int galleryLicenseFeeKurus;
+  final int galleryWholesaleBps;
+  final List<CarDef> cars;
+
+  factory CarsConfig.fromJson(Map<String, dynamic>? j) {
+    if (j == null) return CarsConfig(galleryLicenseFeeKurus: 2500000, galleryWholesaleBps: 8500, cars: const []);
+    return CarsConfig(
+      galleryLicenseFeeKurus: _i(j, 'galleryLicenseFeeKurus', 2500000),
+      galleryWholesaleBps: _i(j, 'galleryWholesaleBps', 8500),
+      cars: ((j['cars'] as List?) ?? const [])
+          .map((e) => CarDef.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+    );
+  }
+}
+
 class CompetitorDef {
   CompetitorDef.fromJson(Map<String, dynamic> j)
       : id = j['id'] as String,
@@ -495,9 +542,11 @@ class GameContent {
     required this.names,
     required this.newGame,
     required this.npcs,
+    required this.cars,
     List<StockDef>? stocks,
   })  : stocks = stocks ?? [],
         stocksBySymbol = {for (final s in (stocks ?? const <StockDef>[])) s.symbol: s},
+        carsById = {for (final c in cars.cars) c.id: c},
         categoriesById = {for (final c in categories) c.id: c},
         productsById = {for (final p in products) p.id: p},
         suppliersById = {for (final s in suppliers) s.id: s},
@@ -525,6 +574,7 @@ class GameContent {
   final List<String> names;
   final NewGameConfig newGame;
   final List<NpcDef> npcs;
+  final CarsConfig cars;
   final List<StockDef> stocks;
   final Map<String, StockDef> stocksBySymbol;
 
@@ -538,6 +588,7 @@ class GameContent {
   final Map<String, BankDef> banksById;
   final Map<String, EventTemplate> shocksByKind;
   final Map<String, NpcDef> npcsById;
+  final Map<String, CarDef> carsById;
   final Map<String, List<SupplierOfferDef>> offersByProduct;
 
   static Map<String, List<SupplierOfferDef>> _groupOffers(List<SupplierOfferDef> offers) {
@@ -558,6 +609,7 @@ class GameContent {
   SupplierOfferDef offer(String id) => offersById[id]!;
   BankDef bank(String id) => banksById[id]!;
   NpcDef npc(String id) => npcsById[id]!;
+  CarDef car(String id) => carsById[id]!;
   LocationDef location(String id) => locationsById[id]!;
   PropertyDef property(String id) => propertiesById[id]!;
 
@@ -608,6 +660,14 @@ class GameContent {
       }
     }
     if (properties.isEmpty) throw const FormatException('Mülk ilanı tanımlı değil.');
+    for (final car in cars.cars) {
+      if (car.basePriceKurus <= 0 || car.maintenanceCostKurus < 0) {
+        throw FormatException('Araç tanımı geçersiz: ${car.id}');
+      }
+      if (car.reliabilityBps < 0 || car.reliabilityBps > 10000) {
+        throw FormatException('Araç güvenilirlik puanı geçersiz: ${car.id}');
+      }
+    }
     if (newGame.propertyId.isNotEmpty && !propertiesById.containsKey(newGame.propertyId)) {
       throw FormatException('Başlangıç dükkânı bulunamadı: ${newGame.propertyId}');
     }
@@ -638,6 +698,7 @@ class GameContent {
     required Map<String, dynamic> newGame,
     required Map<String, dynamic> npcs,
     Map<String, dynamic>? stocks,
+    Map<String, dynamic>? cars,
   }) {
     final balanceConfig = BalanceConfig.fromJson(balance);
     final bakeryConfig = BakeryConfig.fromJson(bakery);
@@ -729,6 +790,7 @@ class GameContent {
       names: nameList,
       newGame: newGameConfig,
       npcs: npcList,
+      cars: CarsConfig.fromJson(cars),
       stocks: stockList,
     );
     content.validate();
