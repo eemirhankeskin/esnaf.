@@ -32,8 +32,8 @@ const osDockApps = <OsAppDef>[
 
 const osPageApps = <OsAppDef>[
   // 1. sayfa
-  OsAppDef(id: 'whatsapp', title: 'WhatsApp', icon: Icons.chat_bubble_rounded, foreground: Color(0xFF159A57), background: Color(0xFFDDF6E8), badge: OsBadgeKind.whatsapp),
-  OsAppDef(id: 'classifieds', title: 'Sahibinden', icon: Icons.sell_rounded, foreground: Color(0xFF4A3800), background: Color(0xFFFFD84D)),
+  OsAppDef(id: 'whatsapp', title: 'WhattApp', icon: Icons.chat_bubble_rounded, foreground: Color(0xFF159A57), background: Color(0xFFDDF6E8), badge: OsBadgeKind.whatsapp),
+  OsAppDef(id: 'classifieds', title: 'Sahibi.com', icon: Icons.sell_rounded, foreground: Color(0xFF4A3800), background: Color(0xFFFFD84D)),
   OsAppDef(id: 'bank_tarim', title: 'Tarım Bankası', icon: Icons.account_balance_rounded, foreground: Color(0xFF2E7D4F), background: Color(0xFFDDF3E7), badge: OsBadgeKind.bank),
   OsAppDef(id: 'bank_netpara', title: 'NetPara', icon: Icons.account_balance_wallet_rounded, foreground: Color(0xFF146EF5), background: Color(0xFFE1ECFF), badge: OsBadgeKind.bank),
   OsAppDef(id: 'bank_emek', title: 'Emek Bankası', icon: Icons.savings_rounded, foreground: Color(0xFF7A1F2B), background: Color(0xFFF7E3E6), badge: OsBadgeKind.bank),
@@ -62,8 +62,8 @@ OsAppDef? osAppById(String id) {
 /// Ana ekran sayfaları: her sayfada 12 uygulamaya kadar (4 sütun x 3 satır) yerleşir.
 const osHomePages = <List<OsAppDef>>[
   [
-    OsAppDef(id: 'whatsapp', title: 'WhatsApp', icon: Icons.chat_bubble_rounded, foreground: Color(0xFF159A57), background: Color(0xFFDDF6E8), badge: OsBadgeKind.whatsapp),
-    OsAppDef(id: 'classifieds', title: 'Sahibinden', icon: Icons.sell_rounded, foreground: Color(0xFF4A3800), background: Color(0xFFFFD84D)),
+    OsAppDef(id: 'whatsapp', title: 'WhattApp', icon: Icons.chat_bubble_rounded, foreground: Color(0xFF159A57), background: Color(0xFFDDF6E8), badge: OsBadgeKind.whatsapp),
+    OsAppDef(id: 'classifieds', title: 'Sahibi.com', icon: Icons.sell_rounded, foreground: Color(0xFF4A3800), background: Color(0xFFFFD84D)),
     OsAppDef(id: 'bank_tarim', title: 'Tarım Bankası', icon: Icons.account_balance_rounded, foreground: Color(0xFF2E7D4F), background: Color(0xFFDDF3E7), badge: OsBadgeKind.bank),
     OsAppDef(id: 'bank_netpara', title: 'NetPara', icon: Icons.account_balance_wallet_rounded, foreground: Color(0xFF146EF5), background: Color(0xFFE1ECFF), badge: OsBadgeKind.bank),
     OsAppDef(id: 'bank_emek', title: 'Emek Bankası', icon: Icons.savings_rounded, foreground: Color(0xFF7A1F2B), background: Color(0xFFF7E3E6), badge: OsBadgeKind.bank),

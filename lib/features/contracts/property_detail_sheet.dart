@@ -124,7 +124,7 @@ class _PropertyDetailSheet extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(color: const Color(0xFFDDF3E7), borderRadius: BorderRadius.circular(12)),
               child: Text(
-                'WhatsApp pazarlığı: ${formatMoney(negotiated, whole: true)} (ilan ${formatMoney(property.monthlyRentKurus, whole: true)}). Sözleşmede bu fiyat esas alınır.',
+                'WhattApp pazarlığı: ${formatMoney(negotiated, whole: true)} (ilan ${formatMoney(property.monthlyRentKurus, whole: true)}). Sözleşmede bu fiyat esas alınır.',
                 style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF1F7A4D), height: 1.35),
               ),
             ),

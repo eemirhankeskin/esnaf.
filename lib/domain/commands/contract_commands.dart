@@ -180,7 +180,7 @@ abstract final class ContractCommands {
     );
   }
 
-  /// Sahibinden ilanını favorilere ekler veya çıkarır.
+  /// Sahibi.com ilanını favorilere ekler veya çıkarır.
   static CommandOutcome toggleFavoriteProperty({
     required GameState base,
     required GameContent content,

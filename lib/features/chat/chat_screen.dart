@@ -371,7 +371,7 @@ class _NotificationsTab extends StatelessWidget {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(28),
-          child: Text('Yeni WhatsApp bildirimi yok. Sana yazan biri olduğunda burada görünür.', style: AppText.meta, textAlign: TextAlign.center),
+          child: Text('Yeni WhattApp bildirimi yok. Sana yazan biri olduğunda burada görünür.', style: AppText.meta, textAlign: TextAlign.center),
         ),
       );
     }

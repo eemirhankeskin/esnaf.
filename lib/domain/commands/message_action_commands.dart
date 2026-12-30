@@ -264,7 +264,7 @@ abstract final class MessageActionCommands {
     npc.trust = (npc.trust + 2).clamp(0, 100);
     npc.addMemory(NpcMemory(day: state.currentDayNumber, text: 'Kirada anlaştınız.', kind: 'event', importance: 60));
     final reply = 'Anlaştık! ${property.name} için aylık kirayı ${formatMoney(offered, whole: true)} yaptım. '
-        'Sahibinden ilanında güncellendi; sözleşmeyi hazırlarken bu fiyat esas alınacak.';
+        'Sahibi.com ilanında güncellendi; sözleşmeyi hazırlarken bu fiyat esas alınacak.';
     LedgerMath.assertBalanced(state);
     return (CommandOutcome(state: state, journal: const [], message: reply), reply);
   }

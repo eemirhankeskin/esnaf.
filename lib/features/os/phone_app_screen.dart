@@ -152,7 +152,7 @@ class _ContactCallSheet extends ConsumerWidget {
           const SizedBox(height: 8),
           SoftButton(
             key: Key('whatsapp_from_contact_$npcId'),
-            label: 'WhatsApp’tan Yaz',
+            label: 'WhattApp’ten Yaz',
             icon: Icons.chat_bubble_outline_rounded,
             dense: true,
             variant: SoftButtonVariant.secondary,

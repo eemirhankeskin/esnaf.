@@ -156,7 +156,7 @@ class ContractsState {
 
   final List<Contract> contracts;
 
-  /// Sahibinden'de favorilenen mülk ilanları.
+  /// Sahibi.com'da favorilenen mülk ilanları.
   final List<String> favorites;
 
   /// WhatsApp pazarlığıyla mülk bazında anlaşılan indirimli aylık kira (kuruş).

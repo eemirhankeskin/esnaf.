@@ -32,7 +32,7 @@ class PhoneAppDef {
 const phoneApps = <PhoneAppDef>[
   PhoneAppDef(
     id: 'whatsapp',
-    title: 'WhatsApp',
+    title: 'WhattApp',
     subtitle: 'Sohbet ve mesajlar',
     icon: Icons.chat_bubble_rounded,
     foreground: Color(0xFF159A57),
@@ -70,7 +70,7 @@ const phoneApps = <PhoneAppDef>[
   ),
   PhoneAppDef(
     id: 'classifieds',
-    title: 'Sahibinden',
+    title: 'Sahibi.com',
     subtitle: 'Dükkân ve ilanlar',
     icon: Icons.sell_rounded,
     foreground: Color(0xFFD64545),

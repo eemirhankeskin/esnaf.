@@ -184,7 +184,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         );
       case 'whatsapp':
         return PhoneAppFrame(
-          title: 'WhatsApp',
+          title: 'WhattApp',
           headerColor: const Color(0xFF128C4A),
           onOpenNotifications: _openNotifications,
           backgroundColor: const Color(0xFFF4F6F2),
@@ -192,7 +192,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         );
       case 'classifieds':
         return PhoneAppFrame(
-          title: 'Sahibinden',
+          title: 'Sahibi.com',
           headerColor: const Color(0xFFFFD84D),
           headerForeground: const Color(0xFF3A2C00),
           backgroundColor: const Color(0xFFFFF8E1),

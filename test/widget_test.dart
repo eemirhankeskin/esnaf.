@@ -427,7 +427,7 @@ void main() {
     expect(s.contracts.activeLease!.propertyId, 'prop_semt');
     expect(s.finance.accounts[Accounts.rentDeposit], 1950000);
     expect(s.finance.accounts[Accounts.contractPenalty], 3000000);
-    expect(find.text('Sahibinden'), findsWidgets);
+    expect(find.text('Sahibi.com'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
