@@ -10,6 +10,7 @@ import 'economy_engine.dart';
 import 'event_engine.dart';
 import 'expense_engine.dart';
 import 'finance_engine.dart';
+import 'listing_market_engine.dart';
 import 'message_sink.dart';
 import 'operations_engine.dart';
 import 'report_engine.dart';
@@ -76,6 +77,9 @@ abstract final class DailySimulation {
 
     // 1.5) Kira sözleşmeleri: yıllık artış, yenileme, ihlal ve bakım olayları
     ContractEngine.run(state: state, content: content, targetDay: targetDay, ledger: ledger);
+
+    // 1.6) Sahibi.com ilan pazarı: gelen teklifler ve kira geliri
+    ListingMarketEngine.run(state: state, content: content, targetDay: targetDay, ledger: ledger);
 
     // 1.75) Fırın: her sabah ekmek stoğunu hedefe tamamlar
     BakeryEngine.run(state: state, content: content, targetDay: targetDay, ledger: ledger);

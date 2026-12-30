@@ -146,6 +146,66 @@ class Contract {
       );
 }
 
+/// Oyuncunun ilanına gelen alıcı/kiracı NPC teklifi.
+class ListingOffer {
+  ListingOffer({
+    required this.id,
+    required this.listingId,
+    required this.npcId,
+    required this.npcName,
+    required this.kind,
+    required this.amountKurus,
+    required this.day,
+    this.status = 'pending',
+    this.nextPaymentDay = 0,
+  });
+
+  final String id;
+  final String listingId;
+  final String npcId;
+  final String npcName;
+
+  /// `kira` veya `satis`.
+  final String kind;
+
+  /// Teklif edilen tutar: kira için aylık, satış için peşin (kuruş).
+  int amountKurus;
+  final int day;
+
+  /// `pending`, `accepted`, `rejected` veya `terminated`.
+  String status;
+
+  /// Kabul edilen kira teklifinde bir sonraki kira geliri günü (1 tabanlı).
+  int nextPaymentDay;
+
+  bool get isPending => status == 'pending';
+  bool get isAccepted => status == 'accepted';
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'listingId': listingId,
+        'npcId': npcId,
+        'npcName': npcName,
+        'kind': kind,
+        'amountKurus': amountKurus,
+        'day': day,
+        'status': status,
+        'nextPaymentDay': nextPaymentDay,
+      };
+
+  factory ListingOffer.fromJson(Map<String, dynamic> j) => ListingOffer(
+        id: j['id'] as String,
+        listingId: j['listingId'] as String? ?? '',
+        npcId: j['npcId'] as String? ?? '',
+        npcName: j['npcName'] as String? ?? '',
+        kind: j['kind'] as String? ?? 'kira',
+        amountKurus: _i(j, 'amountKurus'),
+        day: _i(j, 'day'),
+        status: j['status'] as String? ?? 'pending',
+        nextPaymentDay: _i(j, 'nextPaymentDay'),
+      );
+}
+
 /// Oyuncunun Sahibi.com'da kendi dükkânı için oluşturduğu ilan.
 class OwnListing {
   OwnListing({
@@ -155,7 +215,8 @@ class OwnListing {
     required this.priceKurus,
     required this.day,
     this.active = true,
-  });
+    List<ListingOffer>? offers,
+  }) : offers = offers ?? [];
 
   final String id;
   final String propertyId;
@@ -166,6 +227,18 @@ class OwnListing {
   final int day;
   bool active;
 
+  /// İlana gelen alıcı/kiracı teklifleri (en eski başta).
+  final List<ListingOffer> offers;
+
+  ListingOffer? get acceptedOffer {
+    for (final o in offers) {
+      if (o.isAccepted || o.status == 'terminated') return o;
+    }
+    return null;
+  }
+
+  List<ListingOffer> get pendingOffers => offers.where((o) => o.isPending).toList();
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'propertyId': propertyId,
@@ -173,6 +246,7 @@ class OwnListing {
         'priceKurus': priceKurus,
         'day': day,
         'active': active,
+        'offers': offers.map((e) => e.toJson()).toList(),
       };
 
   factory OwnListing.fromJson(Map<String, dynamic> j) => OwnListing(
@@ -182,6 +256,9 @@ class OwnListing {
         priceKurus: _i(j, 'priceKurus'),
         day: _i(j, 'day'),
         active: j['active'] as bool? ?? true,
+        offers: ((j['offers'] as List?) ?? const [])
+            .map((e) => ListingOffer.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
       );
 }
 
@@ -206,6 +283,9 @@ class ContractsState {
   final List<OwnListing> ownListings;
 
   List<OwnListing> get activeOwnListings => ownListings.where((l) => l.active).toList();
+
+  /// Teklifi kabul edilerek anlaşmaya dönüşmüş ilanlar.
+  List<OwnListing> get agreedOwnListings => ownListings.where((l) => l.acceptedOffer != null).toList();
 
   /// Şu an yürürlükteki kira sözleşmesi (yoksa null).
   Contract? get activeLease {

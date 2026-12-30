@@ -138,7 +138,7 @@ void main() {
     expect(() => SaveCodec.decodeHead(box.get('head')!), throwsA(isA<SaveException>()));
   });
 
-  test('ileri sürüm kaydı açılmaz; eski v1 kaydı v13e migrate edilir', () {
+  test('ileri sürüm kaydı açılmaz; eski v1 kaydı v14e migrate edilir', () {
     final futureHead = jsonEncode({'formatVersion': 999, 'revision': 0, 'state': <String, dynamic>{}});
     expect(() => SaveCodec.decodeHead(futureHead), throwsA(isA<SaveException>()));
 
@@ -211,9 +211,11 @@ void main() {
     });
 
     final migrated = SaveCodec.decodeHead(v1Head);
-    expect(migrated.toJson()['stateVersion'], 13);
+    expect(migrated.toJson()['stateVersion'], 14);
     expect(migrated.phone.photos, isEmpty);
     expect(migrated.finance.accounts['income.dividend'], 0);
+    expect(migrated.finance.accounts['income.rent'], 0);
+    expect(migrated.finance.reportPnlBaseline['income.rent'], 0);
     expect(migrated.contracts.ownListings, isEmpty);
     expect(migrated.portfolio.holdings, isEmpty);
     expect(migrated.finance.accounts['asset.investments'], 0);
@@ -250,6 +252,46 @@ void main() {
     expect(migrated.banking.hasAccount('bank_tarim'), isFalse);
     expect(migrated.banking.relationships.keys, containsAll(['bank_tarim', 'bank_netpara', 'bank_emek']));
     expect(migrated.banking.posBankId, isNull);
+    expect(() => LedgerMath.assertBalanced(migrated), returnsNormally);
+  });
+
+  test('v13 kaydı v14e migrate edilir: kira geliri hesabı ve ilan teklifleri eklenir', () {
+    final v13 = fundedTestGame(content).toJson();
+    v13['stateVersion'] = 13;
+    final fin = Map<String, dynamic>.from(v13['finance'] as Map);
+    final accounts = Map<String, dynamic>.from(fin['accounts'] as Map);
+    accounts.remove('income.rent');
+    fin['accounts'] = accounts;
+    final baseline = Map<String, dynamic>.from(fin['reportPnlBaseline'] as Map);
+    baseline.remove('income.rent');
+    fin['reportPnlBaseline'] = baseline;
+    v13['finance'] = fin;
+    final contracts = Map<String, dynamic>.from(v13['contracts'] as Map);
+    contracts['ownListings'] = [
+      {
+        'id': 'ownlisting_00001',
+        'propertyId': 'prop_merkez',
+        'kind': 'kira',
+        'priceKurus': 2500000,
+        'day': 5,
+        'active': true,
+      }
+    ];
+    v13['contracts'] = contracts;
+
+    final head = jsonEncode({
+      'formatVersion': 13,
+      'revision': 0,
+      'checksum': SaveCodec.checksumOf(v13),
+      'state': v13,
+    });
+    final migrated = SaveCodec.decodeHead(head);
+    expect(migrated.toJson()['stateVersion'], 14);
+    expect(migrated.finance.accounts['income.rent'], 0);
+    expect(migrated.finance.reportPnlBaseline['income.rent'], 0);
+    expect(migrated.contracts.ownListings, hasLength(1));
+    expect(migrated.contracts.ownListings.single.offers, isEmpty);
+    expect(migrated.contracts.ownListings.single.priceKurus, 2500000);
     expect(() => LedgerMath.assertBalanced(migrated), returnsNormally);
   });
 

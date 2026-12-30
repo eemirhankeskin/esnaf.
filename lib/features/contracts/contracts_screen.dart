@@ -853,6 +853,27 @@ class _PostListingTabState extends ConsumerState<_PostListingTab> {
     showAppSnack(context, result.message, error: !result.ok);
   }
 
+  Future<void> _accept(OwnListing listing, ListingOffer offer) async {
+    final result = await ref.read(gameSessionProvider.notifier).acceptListingOffer(listingId: listing.id, offerId: offer.id);
+    if (!mounted) return;
+    showAppSnack(context, result.message, error: !result.ok);
+  }
+
+  Future<void> _reject(OwnListing listing, ListingOffer offer) async {
+    final result = await ref.read(gameSessionProvider.notifier).rejectListingOffer(listingId: listing.id, offerId: offer.id);
+    if (!mounted) return;
+    showAppSnack(context, result.message, error: !result.ok);
+  }
+
+  Future<void> _counter(OwnListing listing, ListingOffer offer) async {
+    final message = await showSoftSheet<String>(
+      context: context,
+      builder: (_) => _OfferCounterSheet(listing: listing, offer: offer),
+    );
+    if (!mounted || message == null) return;
+    showAppSnack(context, message);
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(gameSessionProvider).valueOrNull ?? widget.session;
@@ -860,6 +881,7 @@ class _PostListingTabState extends ConsumerState<_PostListingTab> {
     final store = state.store;
     final storeProperty = session.content.propertiesById[store.propertyId];
     final active = state.contracts.activeOwnListings;
+    final agreed = state.contracts.agreedOwnListings;
     if (!_initialized) {
       _initialized = true;
       _priceCtrl.text = editableTl(_defaultPrice(session));
@@ -906,6 +928,26 @@ class _PostListingTabState extends ConsumerState<_PostListingTab> {
                   ],
                 ),
               ),
+              if (!store.owned) ...[
+                const SizedBox(height: 10),
+                Container(
+                  key: const Key('own_listing_need_owner'),
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                  decoration: BoxDecoration(color: const Color(0xFFFFF1DC), borderRadius: BorderRadius.circular(11)),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.lock_outline_rounded, size: 16, color: Color(0xFF9A7400)),
+                      SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          'İlan verebilmek için dükkânın sahibi olmalısın. Sahibi.com’da dükkânını satın aldıktan sonra ilanını yayınlayabilirsin.',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF7A5A16)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -947,7 +989,7 @@ class _PostListingTabState extends ConsumerState<_PostListingTab> {
                 height: 44,
                 child: FilledButton.icon(
                   key: const Key('own_listing_publish'),
-                  onPressed: _busy ? null : _publish,
+                  onPressed: _busy || !store.owned ? null : _publish,
                   icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.campaign_rounded, size: 18),
                   label: const Text('İlanı Yayınla', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
                   style: FilledButton.styleFrom(backgroundColor: sbInk, foregroundColor: sbYellow, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
@@ -974,35 +1016,303 @@ class _PostListingTabState extends ConsumerState<_PostListingTab> {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.fromLTRB(13, 11, 10, 11),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFFFE38A))),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(color: sbYellowSoft, borderRadius: BorderRadius.circular(11)),
+                        child: Icon(listing.kind == 'kira' ? Icons.vpn_key_rounded : Icons.home_work_rounded, size: 18, color: sbInk),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${store.name} · ${listing.kind == 'kira' ? 'Kiralık' : 'Satılık'}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF1F1B0C)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            Text('${formatMoney(listing.priceKurus, whole: true)}${listing.kind == 'kira' ? ' / ay' : ''} · ${session.clock.shortDateForDayNumber(listing.day == 0 ? 1 : listing.day)}', style: const TextStyle(fontSize: 11, color: Color(0xFF7A6A3A))),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        key: Key('own_listing_remove_${listing.id}'),
+                        onPressed: () => _remove(listing),
+                        style: TextButton.styleFrom(foregroundColor: const Color(0xFFB4453C), padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: const Size(0, 32)),
+                        child: const Text('Kaldır', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                      ),
+                    ],
+                  ),
+                  if (listing.offers.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    const Divider(height: 1, color: Color(0xFFF1E6C4)),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 7, bottom: 2),
+                      child: Text(
+                        'Teklifler · ${listing.pendingOffers.length} bekleyen / ${listing.offers.length} toplam',
+                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF8A7A50)),
+                      ),
+                    ),
+                    for (final offer in listing.offers.reversed)
+                      _OfferRow(
+                        offer: offer,
+                        onAccept: () => _accept(listing, offer),
+                        onReject: () => _reject(listing, offer),
+                        onCounter: () => _counter(listing, offer),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        if (agreed.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.only(left: 2, bottom: 6),
+            child: Text('Anlaşmalar · ${agreed.length}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF6E5C28))),
+          ),
+          for (final listing in agreed.reversed)
+            Container(
+              key: Key('own_listing_deal_${listing.id}'),
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
+              decoration: BoxDecoration(color: const Color(0xFFF1FAF3), borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFBFE6D0))),
               child: Row(
                 children: [
                   Container(
                     width: 36,
                     height: 36,
-                    decoration: BoxDecoration(color: sbYellowSoft, borderRadius: BorderRadius.circular(11)),
-                    child: Icon(listing.kind == 'kira' ? Icons.vpn_key_rounded : Icons.home_work_rounded, size: 18, color: sbInk),
+                    decoration: BoxDecoration(color: const Color(0xFFDDF3E7), borderRadius: BorderRadius.circular(11)),
+                    child: Icon(listing.kind == 'kira' ? Icons.handshake_rounded : Icons.sell_rounded, size: 18, color: const Color(0xFF1F7A4D)),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('${store.name} · ${listing.kind == 'kira' ? 'Kiralık' : 'Satılık'}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF1F1B0C)), maxLines: 1, overflow: TextOverflow.ellipsis),
-                        Text('${formatMoney(listing.priceKurus, whole: true)}${listing.kind == 'kira' ? ' / ay' : ''} · ${session.clock.shortDateForDayNumber(listing.day == 0 ? 1 : listing.day)}', style: const TextStyle(fontSize: 11, color: Color(0xFF7A6A3A))),
+                        Text(
+                          '${store.name} · ${listing.kind == 'kira' ? 'Kiralık' : 'Satılık'} · ${listing.acceptedOffer!.npcName}',
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF1F1B0C)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          _dealSubtitle(session, listing),
+                          style: const TextStyle(fontSize: 11, color: Color(0xFF4F6B57)),
+                        ),
                       ],
                     ),
-                  ),
-                  TextButton(
-                    key: Key('own_listing_remove_${listing.id}'),
-                    onPressed: () => _remove(listing),
-                    style: TextButton.styleFrom(foregroundColor: const Color(0xFFB4453C), padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: const Size(0, 32)),
-                    child: const Text('Kaldır', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
                   ),
                 ],
               ),
             ),
-          ],
+        ],
       ],
+    );
+  }
+
+  String _dealSubtitle(GameSession session, OwnListing listing) {
+    final offer = listing.acceptedOffer!;
+    final amount = formatMoney(offer.amountKurus, whole: true);
+    if (listing.kind != 'kira') return '$amount · Satış tamamlandı';
+    if (offer.status == 'terminated') return '$amount / ay · Anlaşma sonlandı';
+    final next = offer.nextPaymentDay > 0
+        ? ' · Sonraki ödeme ${session.clock.shortDateForDayNumber(offer.nextPaymentDay)}'
+        : '';
+    return '$amount / ay$next';
+  }
+}
+
+class _OfferRow extends StatelessWidget {
+  const _OfferRow({
+    required this.offer,
+    required this.onAccept,
+    required this.onReject,
+    required this.onCounter,
+  });
+
+  final ListingOffer offer;
+  final VoidCallback onAccept;
+  final VoidCallback onReject;
+  final VoidCallback onCounter;
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = offer.isPending;
+    final (label, fg, bg) = switch (offer.status) {
+      'accepted' => ('Kabul edildi', const Color(0xFF1F7A4D), const Color(0xFFDDF3E7)),
+      'rejected' => ('Reddedildi', const Color(0xFFB4453C), const Color(0xFFFBE3E1)),
+      'terminated' => ('Sonlandı', const Color(0xFF7A6A3A), const Color(0xFFF1E6C4)),
+      _ => ('Bekliyor', const Color(0xFF9A7400), sbYellowSoft),
+    };
+    final amount = '${formatMoney(offer.amountKurus, whole: true)}${offer.kind == 'kira' ? ' / ay' : ''}';
+    final palette = avatarPalette(offer.npcId);
+    return Padding(
+      key: Key('listing_offer_${offer.id}'),
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              InitialsAvatar(name: offer.npcName, size: 28, background: palette.$1, foreground: palette.$2),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(offer.npcName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF1F1B0C)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 3),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
+                      child: Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: fg)),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(amount, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF1F1B0C))),
+            ],
+          ),
+          if (pending) ...[
+            const SizedBox(height: 7),
+            Row(
+              children: [
+                Expanded(child: _OfferActionButton(key: Key('offer_reject_${offer.id}'), label: 'Reddet', color: const Color(0xFFB4453C), onTap: onReject)),
+                const SizedBox(width: 5),
+                Expanded(child: _OfferActionButton(key: Key('offer_counter_${offer.id}'), label: 'Pazarlık', color: const Color(0xFF9A7400), onTap: onCounter)),
+                const SizedBox(width: 5),
+                Expanded(child: _OfferActionButton(key: Key('offer_accept_${offer.id}'), label: 'Kabul Et', color: Colors.white, background: sbInk, onTap: onAccept)),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _OfferActionButton extends StatelessWidget {
+  const _OfferActionButton({super.key, required this.label, required this.color, required this.onTap, this.background});
+
+  final String label;
+  final Color color;
+  final Color? background;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: background ?? Colors.transparent,
+      borderRadius: BorderRadius.circular(9),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(9),
+        onTap: onTap,
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(9),
+            border: background == null ? Border.all(color: color.withValues(alpha: 0.35)) : null,
+          ),
+          child: Text(label, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: color)),
+        ),
+      ),
+    );
+  }
+}
+
+class _OfferCounterSheet extends ConsumerStatefulWidget {
+  const _OfferCounterSheet({required this.listing, required this.offer});
+
+  final OwnListing listing;
+  final ListingOffer offer;
+
+  @override
+  ConsumerState<_OfferCounterSheet> createState() => _OfferCounterSheetState();
+}
+
+class _OfferCounterSheetState extends ConsumerState<_OfferCounterSheet> {
+  late final TextEditingController _ctrl = TextEditingController(
+    text: editableTl((widget.listing.priceKurus + widget.offer.amountKurus) ~/ 2),
+  );
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    final value = parseTlToKurus(_ctrl.text);
+    if (value == null) {
+      setState(() => _error = 'Geçerli bir tutar gir (ör. 24000).');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final result = await ref.read(gameSessionProvider.notifier).counterListingOffer(
+          listingId: widget.listing.id,
+          offerId: widget.offer.id,
+          counterKurus: value,
+        );
+    if (!mounted) return;
+    if (result.ok) {
+      Navigator.of(context).pop(result.message);
+    } else {
+      setState(() {
+        _busy = false;
+        _error = result.message;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final suffix = widget.listing.kind == 'kira' ? ' / ay' : '';
+    return SoftSheetBody(
+      title: 'Karşı Teklif',
+      subtitle: '${widget.offer.npcName} ${formatMoney(widget.offer.amountKurus, whole: true)}$suffix teklif etti; '
+          'ilan fiyatı ${formatMoney(widget.listing.priceKurus, whole: true)}$suffix.',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const Key('counter_amount_field'),
+            controller: _ctrl,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: widget.listing.kind == 'kira' ? 'Aylık karşı teklif (₺)' : 'Karşı teklif (₺)',
+              prefixIcon: const Icon(Icons.sell_outlined, size: 18),
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(_error!, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFB4453C))),
+          ],
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 44,
+            child: FilledButton.icon(
+              key: const Key('counter_submit'),
+              onPressed: _busy ? null : _submit,
+              icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.send_rounded, size: 17),
+              label: const Text('Karşı Teklifi Gönder', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+              style: FilledButton.styleFrom(backgroundColor: sbInk, foregroundColor: sbYellow, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

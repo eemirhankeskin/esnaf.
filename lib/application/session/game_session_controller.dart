@@ -256,6 +256,29 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         (s, c, _) => ContractCommands.removeOwnListing(base: s, content: c, listingId: listingId),
       );
 
+  Future<CommandResult> acceptListingOffer({required String listingId, required String offerId}) => _mutate(
+        (s, c, _) => ContractCommands.acceptListingOffer(base: s, content: c, listingId: listingId, offerId: offerId),
+      );
+
+  Future<CommandResult> rejectListingOffer({required String listingId, required String offerId}) => _mutate(
+        (s, c, _) => ContractCommands.rejectListingOffer(base: s, content: c, listingId: listingId, offerId: offerId),
+      );
+
+  Future<CommandResult> counterListingOffer({
+    required String listingId,
+    required String offerId,
+    required int counterKurus,
+  }) =>
+      _mutate(
+        (s, c, _) => ContractCommands.counterListingOffer(
+          base: s,
+          content: c,
+          listingId: listingId,
+          offerId: offerId,
+          counterKurus: counterKurus,
+        ),
+      );
+
   Future<CommandResult> toggleFavoriteProperty(String propertyId) => _mutate(
         (s, c, _) => ContractCommands.toggleFavoriteProperty(base: s, content: c, propertyId: propertyId),
       );

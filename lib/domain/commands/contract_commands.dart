@@ -4,7 +4,9 @@ import '../content/content_models.dart';
 import '../entities/contracts.dart';
 import '../entities/finance.dart';
 import '../entities/game_state.dart';
+import '../engine/message_sink.dart';
 import '../finance/ledger.dart';
+import '../phone/phone_ops.dart';
 import '../realestate/contract_math.dart';
 import '../realestate/property_market.dart';
 import 'command_outcome.dart';
@@ -301,6 +303,10 @@ abstract final class ContractCommands {
   }) {
     if (kind != 'kira' && kind != 'satis') throw const GameException('İlan türü kira veya satış olmalı.');
     if (priceKurus <= 0) throw const GameException('İlan fiyatı sıfırdan büyük olmalı.');
+    if (!base.store.owned) throw const GameException('İlan verebilmek için dükkânın sahibi olmalısın.');
+    if (base.contracts.activeOwnListings.isNotEmpty) {
+      throw const GameException('Bu dükkân için zaten yayında bir ilanın var. Önce onu kaldır.');
+    }
     final property = content.propertiesById[base.store.propertyId];
     if (property == null) throw const GameException('Dükkân bilgisi bulunamadı.');
     final state = nextRevisionState(base);
@@ -329,8 +335,224 @@ abstract final class ContractCommands {
     final index = base.contracts.ownListings.indexWhere((l) => l.id == listingId && l.active);
     if (index < 0) throw const GameException('Aktif ilan bulunamadı.');
     final state = nextRevisionState(base);
-    state.contracts.ownListings[index].active = false;
+    final listing = state.contracts.ownListings[index];
+    listing.active = false;
+    for (final offer in listing.offers) {
+      if (offer.isPending) offer.status = 'rejected';
+    }
     LedgerMath.assertBalanced(state);
     return CommandOutcome(state: state, journal: const [], message: 'İlan yayından kaldırıldı.');
+  }
+
+  /// Sahibi.com ilanına gelen bekleyen teklifi kabul eder; kira anlaşması veya
+  /// dükkân satışı sonuçlarını muhasebesiyle birlikte uygular.
+  static CommandOutcome acceptListingOffer({
+    required GameState base,
+    required GameContent content,
+    required String listingId,
+    required String offerId,
+  }) {
+    final state = nextRevisionState(base);
+    final (listing, offer) = _findPendingOffer(state, listingId, offerId);
+    return _settleAcceptedOffer(
+      state: state,
+      content: content,
+      listing: listing,
+      offer: offer,
+      priceKurus: offer.amountKurus,
+    );
+  }
+
+  /// Bekleyen teklifi reddeder; ilan yayında kalır.
+  static CommandOutcome rejectListingOffer({
+    required GameState base,
+    required GameContent content,
+    required String listingId,
+    required String offerId,
+  }) {
+    final state = nextRevisionState(base);
+    final (listing, offer) = _findPendingOffer(state, listingId, offerId);
+    offer.status = 'rejected';
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(
+      state: state,
+      journal: const [],
+      message: '${offer.npcName} adlı ${listing.kind == 'kira' ? 'kiracı adayının' : 'alıcının'} teklifi reddedildi.',
+    );
+  }
+
+  /// Bekleyen teklife karşı teklif gönderir. NPC deterministik kabul payına
+  /// (teklif ile ilan fiyatı arasındaki farkın %50-70'i) kadar yükselebilir.
+  static CommandOutcome counterListingOffer({
+    required GameState base,
+    required GameContent content,
+    required String listingId,
+    required String offerId,
+    required int counterKurus,
+  }) {
+    final (probeListing, probeOffer) = _findPendingOffer(base, listingId, offerId);
+    if (counterKurus <= probeOffer.amountKurus) {
+      throw const GameException('Karşı teklif mevcut teklifin üstünde olmalı.');
+    }
+    if (counterKurus > probeListing.priceKurus) {
+      throw const GameException('Karşı teklif ilan fiyatının üstünde olamaz.');
+    }
+    final state = nextRevisionState(base);
+    final (listing, offer) = _findPendingOffer(state, listingId, offerId);
+    final acceptBps = 5000 + (_codeSum(offer.npcId) % 2001);
+    final maxAcceptable = offer.amountKurus + (listing.priceKurus - offer.amountKurus) * acceptBps ~/ 10000;
+    if (counterKurus > maxAcceptable) {
+      throw GameException(
+        '${offer.npcName} ${formatMoney(counterKurus, whole: true)} karşı teklifini reddetti; '
+        'ilk teklifi hâlâ kabul edebilirsin.',
+      );
+    }
+    return _settleAcceptedOffer(
+      state: state,
+      content: content,
+      listing: listing,
+      offer: offer,
+      priceKurus: counterKurus,
+    );
+  }
+
+  static (OwnListing, ListingOffer) _findPendingOffer(GameState state, String listingId, String offerId) {
+    for (final listing in state.contracts.ownListings) {
+      if (listing.id != listingId || !listing.active) continue;
+      for (final offer in listing.offers) {
+        if (offer.id == offerId && offer.isPending) return (listing, offer);
+      }
+    }
+    throw const GameException('Bekleyen teklif bulunamadı.');
+  }
+
+  static int _codeSum(String value) => value.codeUnits.fold(0, (sum, c) => sum + c);
+
+  static CommandOutcome _settleAcceptedOffer({
+    required GameState state,
+    required GameContent content,
+    required OwnListing listing,
+    required ListingOffer offer,
+    required int priceKurus,
+  }) {
+    final property = content.propertiesById[listing.propertyId];
+    if (property == null) throw const GameException('Dükkân bilgisi bulunamadı.');
+    if (!state.store.owned || state.store.propertyId != property.id) {
+      throw const GameException('Dükkân artık sana ait değil.');
+    }
+    final b = content.balance;
+    final ledger = LedgerWriter(state, txDay: state.currentDayNumber, maxRecentTransactions: b.maxRecentTransactions);
+    final price = priceKurus;
+    offer.amountKurus = price;
+    offer.status = 'accepted';
+    listing.active = false;
+    for (final other in listing.offers) {
+      if (other.id != offer.id && other.isPending) other.status = 'rejected';
+    }
+
+    final String message;
+    if (listing.kind == 'kira') {
+      offer.nextPaymentDay = state.currentDayNumber + b.monthlyDays;
+      pushMessage(
+        state,
+        maxInbox: b.maxInbox,
+        day: state.currentDayNumber,
+        category: 'finans',
+        severity: 'info',
+        title: 'Kira anlaşması yapıldı',
+        body: '${property.name}, ${offer.npcName} adlı kiracıya aylık ${formatMoney(price, whole: true)} '
+            'karşılığında kiralandı. Kira geliri her ay hesabına yatacak.',
+        target: 'contracts',
+      );
+      PhoneOps.pushNotification(
+        state,
+        appId: 'classifieds',
+        title: 'Kira anlaşması yapıldı',
+        body: '${property.name} · ${offer.npcName}: ${formatMoney(price, whole: true)} / ay',
+      );
+      message = '${offer.npcName} ile anlaşıldı: ${property.name} aylık ${formatMoney(price, whole: true)} '
+          'karşılığında kiralandı.';
+    } else {
+      final bookValue = state.finance.balance(Accounts.property);
+      final gain = price - bookValue;
+      ledger.post('property_sale', '${property.name} satışı (${offer.npcName})', (tx) {
+        tx.debit(Accounts.cash, price);
+        if (bookValue > 0) tx.credit(Accounts.property, bookValue);
+        if (gain > 0) tx.credit(Accounts.investmentGain, gain);
+        if (gain < 0) tx.debit(Accounts.investmentLoss, -gain);
+      }, relatedId: listing.id);
+      state.store.owned = false;
+      // Aynı dükkâna ait diğer ilanları ve kira anlaşmalarını kapat.
+      for (final other in state.contracts.ownListings) {
+        if (other.propertyId != property.id) continue;
+        if (other.id != listing.id && other.active) {
+          other.active = false;
+          for (final o in other.offers) {
+            if (o.isPending) o.status = 'rejected';
+          }
+        }
+        for (final o in other.offers) {
+          if (o.isAccepted && o.kind == 'kira') {
+            o.status = 'terminated';
+            o.nextPaymentDay = 0;
+          }
+        }
+      }
+      state.contracts.contracts.add(
+        Contract(
+          id: state.allocateId('contract'),
+          kind: 'satin_alma',
+          propertyId: property.id,
+          propertyName: property.name,
+          title: 'Gayrimenkul Satışı',
+          landlordName: offer.npcName,
+          startDay: state.currentDayNumber,
+          endDay: 0,
+          termMonths: 0,
+          monthlyRentKurus: 0,
+          depositKurus: 0,
+          annualIncreaseBps: 0,
+          earlyTerminationPenaltyMonths: 0,
+          maintenanceResponsible: 'malik',
+          status: 'completed',
+          nextIncreaseDay: 0,
+          clauses: [
+            ContractClause(
+              id: 'payment',
+              kind: 'payment',
+              title: 'Satış bedeli',
+              description: '${formatMoney(price, whole: true)} peşin olarak tahsil edildi.',
+              params: {'priceKurus': price},
+            ),
+            ContractClause(
+              id: 'ownership',
+              kind: 'ownership',
+              title: 'Mülkiyet devri',
+              description: '${property.name} mülkiyeti ${offer.npcName} adına geçti.',
+            ),
+          ],
+        ),
+      );
+      pushMessage(
+        state,
+        maxInbox: b.maxInbox,
+        day: state.currentDayNumber,
+        category: 'finans',
+        severity: 'info',
+        title: 'Dükkânın satıldı',
+        body: '${property.name}, ${offer.npcName} adlı alıcıya ${formatMoney(price, whole: true)} karşılığında satıldı. '
+            'Artık dükkân için kira ödüyorsun.',
+        target: 'contracts',
+      );
+      PhoneOps.pushNotification(
+        state,
+        appId: 'classifieds',
+        title: 'Dükkânın satıldı',
+        body: '${property.name} · ${formatMoney(price, whole: true)}',
+      );
+      message = '${property.name} ${formatMoney(price, whole: true)} karşılığında ${offer.npcName} adlı alıcıya satıldı.';
+    }
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(state: state, journal: List.unmodifiable(ledger.journal), message: message);
   }
 }

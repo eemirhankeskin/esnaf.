@@ -6,7 +6,7 @@ import '../../domain/repositories/game_repositories.dart';
 
 /// Kayıt başlıklarını kodlar, kontrol toplamını doğrular ve sürüm migrasyonlarını yönetir.
 abstract final class SaveCodec {
-  static const int currentFormatVersion = 13;
+  static const int currentFormatVersion = 14;
 
   static const Map<String, String> _legacyBankIds = {
     'bank_guven': 'bank_tarim',
@@ -27,6 +27,7 @@ abstract final class SaveCodec {
         11: _migrateV10ToV11,
         12: _migrateV11ToV12,
         13: _migrateV12ToV13,
+        14: _migrateV13ToV14,
       };
 
   static Map<int, Map<String, dynamic> Function(Map<String, dynamic>)> _migrations = _builtInMigrations();
@@ -392,6 +393,31 @@ abstract final class SaveCodec {
       finance['reportPnlBaseline'] = updated;
     }
     state['finance'] = finance;
+    return {...head, 'state': state};
+  }
+
+  static Map<String, dynamic> _migrateV13ToV14(Map<String, dynamic> head) {
+    final state = Map<String, dynamic>.from(head['state'] as Map);
+    state['stateVersion'] = 14;
+    final finance = Map<String, dynamic>.from(state['finance'] as Map);
+    final accounts = Map<String, dynamic>.from(finance['accounts'] as Map);
+    accounts.putIfAbsent('income.rent', () => 0);
+    finance['accounts'] = accounts;
+    final baseline = finance['reportPnlBaseline'];
+    if (baseline is Map) {
+      final updated = Map<String, dynamic>.from(baseline);
+      updated.putIfAbsent('income.rent', () => 0);
+      finance['reportPnlBaseline'] = updated;
+    }
+    state['finance'] = finance;
+    final contracts = Map<String, dynamic>.from((state['contracts'] as Map?) ?? const {});
+    final listings = ((contracts['ownListings'] as List?) ?? const []).map((raw) {
+      final listing = Map<String, dynamic>.from(raw as Map);
+      listing.putIfAbsent('offers', () => <dynamic>[]);
+      return listing;
+    }).toList();
+    contracts['ownListings'] = listings;
+    state['contracts'] = contracts;
     return {...head, 'state': state};
   }
 

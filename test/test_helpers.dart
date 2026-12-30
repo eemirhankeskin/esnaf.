@@ -2,12 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:is_simulasyonu/domain/commands/bank_commands.dart';
+import 'package:is_simulasyonu/domain/commands/contract_commands.dart';
 import 'package:is_simulasyonu/domain/commands/market_commands.dart';
 import 'package:is_simulasyonu/domain/content/content_models.dart';
 import 'package:is_simulasyonu/domain/engine/daily_simulation.dart';
 import 'package:is_simulasyonu/domain/engine/new_game_factory.dart';
 import 'package:is_simulasyonu/domain/entities/finance.dart';
 import 'package:is_simulasyonu/domain/entities/game_state.dart';
+import 'package:is_simulasyonu/domain/realestate/property_market.dart';
 
 /// Testlerde gerçek JSON içerik dosyalarını doğrudan diskten okur.
 GameContent loadTestContent() {
@@ -47,6 +49,17 @@ GameState fundedTestGame(GameContent content, {int seed = 42}) {
   state.finance.accounts[Accounts.cash] = 15000000;
   state.finance.accounts[Accounts.capital] = -15000000;
   return state;
+}
+
+/// Mevcut dükkânı satın almış (sahibi olan) test oyunu. Kira sözleşmesi
+/// tamamlanmış, `asset.property` dolu ve kasa 150.000 TL'dir.
+GameState ownedStoreGame(GameContent content, {int seed = 42}) {
+  final base = fundedTestGame(content, seed: seed);
+  final property = content.propertiesById[base.store.propertyId]!;
+  final purchase = PropertyMarket.currentSalePrice(base, property);
+  base.finance.accounts[Accounts.cash] = base.finance.accounts[Accounts.cash]! + purchase;
+  base.finance.accounts[Accounts.capital] = base.finance.accounts[Accounts.capital]! - purchase;
+  return ContractCommands.buyCurrentProperty(base: base, content: content).state;
 }
 
 /// Hazır stokla başlayan test oyunu (hızlı sipariş komutuyla).

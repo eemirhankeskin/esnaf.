@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:is_simulasyonu/app/app.dart';
 import 'package:is_simulasyonu/application/session/providers.dart';
+import 'package:is_simulasyonu/core/money.dart';
+import 'package:is_simulasyonu/domain/commands/contract_commands.dart';
+import 'package:is_simulasyonu/domain/realestate/property_market.dart';
 import 'package:is_simulasyonu/features/chat/chat_thread_screen.dart';
 import 'package:is_simulasyonu/features/os/notification_delivery.dart';
 
@@ -348,7 +351,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Sahibi.com İlan ver sekmesinde kendi dükkânın için ilan yayınlanır ve kaldırılır', (tester) async {
+  testWidgets('Sahibi.com İlan ver: kiracı uyarı görür ve ilan yayınlayamaz', (tester) async {
     final repo = MemoryGameRepository();
     await pumpApp(tester, repo);
     await newGame(tester);
@@ -358,12 +361,34 @@ void main() {
     await tester.tap(find.byKey(const Key('sahibinden_tab_2')));
     await tester.pumpAndSettle();
     expect(find.text('İlan Ver'), findsOneWidget);
+    expect(find.byKey(const Key('own_listing_need_owner')), findsOneWidget);
     expect(find.text('Yayındaki İlanlarım · 0'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('own_listing_price_field')), '25000');
     await tester.tap(find.byKey(const Key('own_listing_publish')));
     await tester.pumpAndSettle();
-    final listings = repo.slots[1]!.state.contracts.activeOwnListings;
+    expect(repo.slots[1]!.state.contracts.activeOwnListings, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Sahibi.com İlan ver: dükkân sahibi ilan yayınlar ve kaldırır', (tester) async {
+    final content = loadTestContent();
+    final ownerRepo = MemoryGameRepository();
+    await ownerRepo.createSlot(slotId: 1, name: 'Malik', initialState: ownedStoreGame(content));
+    await pumpApp(tester, ownerRepo);
+
+    await tester.tap(find.text('Devam Et').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('app_icon_classifieds')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sahibinden_tab_2')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('own_listing_need_owner')), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('own_listing_price_field')), '25000');
+    await tester.tap(find.byKey(const Key('own_listing_publish')));
+    await tester.pumpAndSettle();
+    final listings = ownerRepo.slots[1]!.state.contracts.activeOwnListings;
     expect(listings, hasLength(1));
     expect(listings.first.kind, 'kira');
     expect(listings.first.priceKurus, 2500000);
@@ -376,8 +401,67 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(removeButton);
     await tester.pumpAndSettle();
-    expect(repo.slots[1]!.state.contracts.activeOwnListings, isEmpty);
+    expect(ownerRepo.slots[1]!.state.contracts.activeOwnListings, isEmpty);
     expect(find.text('Yayındaki İlanlarım · 0'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Sahibi.com ilanına gelen teklif görünür; pazarlık reddi sonrası kabul edilir', (tester) async {
+    final content = loadTestContent();
+    var state = ownedStoreGame(content);
+    final property = content.propertiesById[state.store.propertyId]!;
+    state = ContractCommands.createOwnListing(
+      base: state,
+      content: content,
+      kind: 'kira',
+      priceKurus: PropertyMarket.currentRent(state, property),
+    ).state;
+    for (var i = 0; i < 3 && state.contracts.ownListings.first.offers.isEmpty; i++) {
+      state = runDays(content, state, 1).state;
+    }
+    final listing = state.contracts.ownListings.first;
+    final offer = listing.offers.first;
+
+    final repo = MemoryGameRepository();
+    await repo.createSlot(slotId: 1, name: 'İlan', initialState: state);
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Devam Et').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('app_icon_classifieds')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sahibinden_tab_2')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(Key('listing_offer_${offer.id}')), findsOneWidget);
+    expect(find.text(offer.npcName), findsOneWidget);
+    expect(find.text('Bekliyor'), findsOneWidget);
+
+    // Çok yüksek karşı teklif reddedilir, ilan ve teklif korunur.
+    final counterButton = find.byKey(Key('offer_counter_${offer.id}'));
+    await tester.ensureVisible(counterButton);
+    await tester.pumpAndSettle();
+    await tester.tap(counterButton);
+    await tester.pumpAndSettle();
+    final tooHigh = offer.amountKurus + (listing.priceKurus - offer.amountKurus) * 3 ~/ 4;
+    await tester.enterText(find.byKey(const Key('counter_amount_field')), editableTl(tooHigh));
+    await tester.tap(find.byKey(const Key('counter_submit')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('reddetti'), findsOneWidget);
+    expect(repo.slots[1]!.state.contracts.activeOwnListings, hasLength(1));
+
+    // Alt kartı kapat ve ilk teklifi kabul et.
+    await tester.tapAt(const Offset(195, 24));
+    await tester.pumpAndSettle();
+    final acceptButton = find.byKey(Key('offer_accept_${offer.id}'));
+    await tester.ensureVisible(acceptButton);
+    await tester.pumpAndSettle();
+    await tester.tap(acceptButton);
+    await tester.pumpAndSettle();
+    final updated = repo.slots[1]!.state.contracts;
+    expect(updated.activeOwnListings, isEmpty);
+    expect(updated.agreedOwnListings, hasLength(1));
+    expect(updated.agreedOwnListings.single.acceptedOffer!.npcId, offer.npcId);
+    expect(updated.agreedOwnListings.single.acceptedOffer!.amountKurus, offer.amountKurus);
     expect(tester.takeException(), isNull);
   });
 

@@ -64,4 +64,5 @@ class RngStreams {
   static const events = 5;
   static const hiring = 6;
   static const demandNoise = 7;
+  static const listingMarket = 8;
 }
