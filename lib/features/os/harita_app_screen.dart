@@ -13,6 +13,7 @@ import '../../domain/content/content_models.dart';
 import '../../domain/map/map_travel.dart';
 import '../../domain/map/route_graph.dart';
 import '../shared/soft_widgets.dart';
+import 'os_router.dart';
 
 const _mapSea = Color(0xFFA9D6F5);
 const _mapRoadMajor = Color(0xFFF29E4C);
@@ -49,6 +50,90 @@ class _MapProjection {
   }
 }
 
+class _MapPoi {
+  const _MapPoi({
+    required this.id,
+    required this.name,
+    required this.category,
+    required this.lon,
+    required this.lat,
+  });
+
+  final String id;
+  final String name;
+  final String category;
+  final double lon;
+  final double lat;
+}
+
+class _PlaceTarget {
+  const _PlaceTarget({
+    required this.id,
+    required this.name,
+    required this.lat,
+    required this.lon,
+    required this.isBuilding,
+  });
+
+  final String id;
+  final String name;
+  final double lat;
+  final double lon;
+  final bool isBuilding;
+}
+
+Color _poiColor(String category) {
+  switch (category) {
+    case 'metro':
+      return const Color(0xFF2F6FED);
+    case 'bus':
+      return const Color(0xFFE07A3F);
+    case 'ferry':
+      return const Color(0xFF1C8F7A);
+    case 'park':
+      return const Color(0xFF3FA35A);
+    case 'bank':
+      return const Color(0xFF7A4FD0);
+    case 'food':
+      return const Color(0xFFD9534F);
+    case 'market':
+      return const Color(0xFFE0A100);
+    case 'pharmacy':
+      return const Color(0xFF2BB24C);
+    case 'fuel':
+      return const Color(0xFF555555);
+    default:
+      return const Color(0xFF6E7B6E);
+  }
+}
+
+String _poiLabel(String category) {
+  switch (category) {
+    case 'metro':
+      return 'Metro durağı';
+    case 'bus':
+      return 'Otobüs durağı';
+    case 'ferry':
+      return 'Vapur iskelesi';
+    case 'park':
+      return 'Park';
+    case 'bank':
+      return 'Banka';
+    case 'food':
+      return 'Kafe / restoran';
+    case 'market':
+      return 'Market';
+    case 'pharmacy':
+      return 'Eczane';
+    case 'fuel':
+      return 'Akaryakıt';
+    case 'shop':
+      return 'Dükkân';
+    default:
+      return 'Yer';
+  }
+}
+
 class HaritaAppScreen extends ConsumerStatefulWidget {
   const HaritaAppScreen({super.key, required this.session});
 
@@ -63,8 +148,10 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
   Map<String, dynamic>? _map;
   RouteGraph? _routeGraph;
   RoutePath? _route;
+  List<_MapPoi> _pois = const [];
   BuildingDef? _selected;
-  BuildingDef? _routeTarget;
+  _MapPoi? _selectedPoi;
+  _PlaceTarget? _routeTarget;
   String _travelMode = 'walk';
   String? _error;
   Size _mapSize = Size.zero;
@@ -89,8 +176,24 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
     try {
       final rawMap = await rootBundle.loadString('assets/map/istanbul_map.json');
       final map = Map<String, dynamic>.from(jsonDecode(rawMap) as Map);
+      final pois = <_MapPoi>[];
+      final rawPois = (map['pois'] as List?) ?? const [];
+      for (var i = 0; i < rawPois.length; i++) {
+        final p = rawPois[i];
+        if (p is! List || p.length < 4) continue;
+        pois.add(_MapPoi(
+          id: 'poi_$i',
+          lon: (p[0] as num).toDouble(),
+          lat: (p[1] as num).toDouble(),
+          category: '${p[2]}',
+          name: '${p[3]}',
+        ));
+      }
       if (!mounted) return;
-      setState(() => _map = map);
+      setState(() {
+        _map = map;
+        _pois = pois;
+      });
       // Rota grafiği haritadan sonra arka planda yüklenir.
       try {
         final rawGraph = await rootBundle.loadString('assets/map/route_graph.json');
@@ -105,20 +208,25 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
     }
   }
 
-  void _selectRoute(BuildingDef b) {
+  void _setRoute(_PlaceTarget target) {
     final session = ref.read(gameSessionProvider).valueOrNull ?? widget.session;
     final wm = session.state.worldMap;
     setState(() {
-      _routeTarget = b;
+      _routeTarget = target;
+      _selectedPoi = null;
       _travelMode = 'walk';
       _route = _routeGraph?.findRoute(
         fromLon: wm.lon,
         fromLat: wm.lat,
-        toLon: b.lon,
-        toLat: b.lat,
+        toLon: target.lon,
+        toLat: target.lat,
       );
     });
   }
+
+  void _selectBuildingRoute(BuildingDef b) => _setRoute(
+        _PlaceTarget(id: b.id, name: b.name, lat: b.lat, lon: b.lon, isBuilding: true),
+      );
 
   void _onTapUp(TapUpDetails details) {
     final map = _map;
@@ -139,7 +247,176 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
     if (best != null) {
       setState(() => _selected = best);
       _showBuildingSheet(best);
+      return;
     }
+    _MapPoi? bestPoi;
+    var bestPoiDist = 18.0;
+    for (final poi in _pois) {
+      final p = proj.project(poi.lon, poi.lat);
+      final d = (p - scene).distance;
+      if (d < bestPoiDist) {
+        bestPoiDist = d;
+        bestPoi = poi;
+      }
+    }
+    if (bestPoi != null) {
+      setState(() => _selectedPoi = bestPoi);
+      _showPoiSheet(bestPoi);
+    }
+  }
+
+  Future<void> _showPoiSheet(_MapPoi poi) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final session = ref.watch(gameSessionProvider).valueOrNull ?? widget.session;
+        final discovered = session.state.worldMap.discoveredPlaceIds.contains(poi.id);
+        return Container(
+          key: const Key('map_poi_sheet'),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 26),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(color: _poiColor(poi.category), shape: BoxShape.circle),
+                    child: const Icon(Icons.place_rounded, size: 18, color: Colors.white),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(poi.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFF1F2A21))),
+                        Text('${_poiLabel(poi.category)} · ${discovered ? 'Keşfedildi' : 'Henüz keşfedilmedi'}', style: const TextStyle(fontSize: 11.5, color: Color(0xFF6E7B6E))),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: const Color(0xFFF3F5EA), borderRadius: BorderRadius.circular(14)),
+                child: Column(
+                  children: [
+                    _InfoRow(label: 'Tür', value: _poiLabel(poi.category)),
+                    _InfoRow(label: 'Konum', value: '${poi.lat.toStringAsFixed(4)}, ${poi.lon.toStringAsFixed(4)}'),
+                    if (poi.category == 'metro' || poi.category == 'bus' || poi.category == 'ferry')
+                      const _InfoRow(label: 'Toplu taşıma', value: 'Tek biniş · İstanbulkart'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      key: const Key('poi_go_button'),
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        _setRoute(_PlaceTarget(id: poi.id, name: poi.name, lat: poi.lat, lon: poi.lon, isBuilding: false));
+                      },
+                      icon: const Icon(Icons.directions_walk_rounded, size: 17),
+                      label: const Text('Buraya Git', style: TextStyle(fontWeight: FontWeight.w800)),
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1C8F7A), foregroundColor: Colors.white, minimumSize: const Size(0, 42)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const Key('poi_enter_button'),
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        _enterPoi(poi);
+                      },
+                      icon: const Icon(Icons.login_rounded, size: 17),
+                      label: const Text('İçeri Gir', style: TextStyle(fontWeight: FontWeight.w800)),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _enterPoi(_MapPoi poi) {
+    if (poi.category == 'bank') {
+      OsRouter.openApp('bank_tarim');
+      return;
+    }
+    showAppSnack(context, '${poi.name}: ${_poiLabel(poi.category)} iç mekânı yakında hazır olacak.');
+  }
+
+  Future<void> _showInteriorForBuilding(BuildingDef b) async {
+    final isHome = b.kind == 'ev' || b.kind == 'daire';
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        key: const Key('map_interior_sheet'),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 26),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(b.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1F2A21))),
+            const SizedBox(height: 4),
+            Text(
+              isHome ? 'Evine girdin. Burada dinlenebilir veya sabaha kadar uyuyabilirsin.' : 'Bina senin. İşletme içi arayüzü yakında eklenecek.',
+              style: const TextStyle(fontSize: 12, color: Color(0xFF6E7B6E)),
+            ),
+            const SizedBox(height: 14),
+            if (isHome) ...[
+              FilledButton.icon(
+                key: const Key('interior_rest_button'),
+                onPressed: () async {
+                  final result = await ref.read(gameSessionProvider.notifier).restAtHome();
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                  if (!mounted) return;
+                  showAppSnack(context, result.message, error: !result.ok);
+                },
+                icon: const Icon(Icons.weekend_outlined, size: 18),
+                label: const Text('Evde dinlen · 1 blok', style: TextStyle(fontWeight: FontWeight.w800)),
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1C8F7A), foregroundColor: Colors.white, minimumSize: const Size(0, 44)),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const Key('interior_sleep_button'),
+                onPressed: () async {
+                  final result = await ref.read(gameSessionProvider.notifier).startSleep();
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                  if (!mounted) return;
+                  showAppSnack(context, result.message, error: !result.ok);
+                },
+                icon: const Icon(Icons.bedtime_outlined, size: 18),
+                label: const Text('Uyu · sabaha kadar (07:00)', style: TextStyle(fontWeight: FontWeight.w800)),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+              ),
+            ],
+            const SizedBox(height: 8),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Kapat')),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _showBuildingSheet(BuildingDef b) async {
@@ -188,6 +465,17 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                     ],
                   ),
                 ),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  key: const Key('map_enter_button'),
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    _showInteriorForBuilding(b);
+                  },
+                  icon: const Icon(Icons.login_rounded, size: 18),
+                  label: const Text('İçeri Gir', style: TextStyle(fontWeight: FontWeight.w800)),
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2F6FED), foregroundColor: Colors.white, minimumSize: const Size(0, 42)),
+                ),
               ] else ...[
                 const SizedBox(height: 10),
                 FilledButton.icon(
@@ -208,7 +496,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                 key: const Key('map_go_button'),
                 onPressed: () {
                   Navigator.of(ctx).pop();
-                  _selectRoute(b);
+                  _selectBuildingRoute(b);
                 },
                 icon: const Icon(Icons.directions_walk_rounded, size: 18),
                 label: const Text('Buraya Git', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -282,7 +570,9 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                           map: map,
                           projection: proj,
                           buildings: session.content.buildings,
+                          pois: _pois,
                           selected: _selected,
+                          selectedPoi: _selectedPoi,
                           routeTarget: _routeTarget,
                           route: _route,
                           storeLat: _storeLat,
@@ -413,13 +703,23 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                             onPressed: inAction
                                 ? null
                                 : () async {
-                                    final result = await ref.read(gameSessionProvider.notifier).startTravel(targetId: b.id, mode: _travelMode);
+                                    final notifier = ref.read(gameSessionProvider.notifier);
+                                    final result = b.isBuilding
+                                        ? await notifier.startTravel(targetId: b.id, mode: _travelMode)
+                                        : await notifier.startTravelToPoint(
+                                            targetId: b.id,
+                                            targetName: b.name,
+                                            lat: b.lat,
+                                            lon: b.lon,
+                                            mode: _travelMode,
+                                          );
                                     if (!mounted || !context.mounted) return;
                                     if (result.ok) {
                                       setState(() {
                                         _routeTarget = null;
                                         _route = null;
                                         _selected = null;
+                                        _selectedPoi = null;
                                       });
                                     }
                                     showAppSnack(context, result.message, error: !result.ok);
@@ -468,7 +768,9 @@ class _MapPainter extends CustomPainter {
     required this.map,
     required this.projection,
     required this.buildings,
+    required this.pois,
     required this.selected,
+    required this.selectedPoi,
     required this.routeTarget,
     required this.route,
     required this.storeLat,
@@ -482,8 +784,10 @@ class _MapPainter extends CustomPainter {
   final Map<String, dynamic> map;
   final _MapProjection projection;
   final List<BuildingDef> buildings;
+  final List<_MapPoi> pois;
   final BuildingDef? selected;
-  final BuildingDef? routeTarget;
+  final _MapPoi? selectedPoi;
+  final _PlaceTarget? routeTarget;
   final RoutePath? route;
   final double storeLat;
   final double storeLon;
@@ -572,6 +876,18 @@ class _MapPainter extends CustomPainter {
       }
     }
 
+    // POIs (zoomed in)
+    if (zoom >= 1.5) {
+      for (final poi in pois) {
+        final o = proj.project(poi.lon, poi.lat);
+        if (o.dx < -6 || o.dx > size.width + 6 || o.dy < -6 || o.dy > size.height + 6) continue;
+        final isSelected = selectedPoi?.id == poi.id;
+        final r = isSelected ? 5.0 : 2.4;
+        canvas.drawCircle(o, r + 1.1, Paint()..color = Colors.white.withValues(alpha: 0.85));
+        canvas.drawCircle(o, r, Paint()..color = _poiColor(poi.category));
+      }
+    }
+
     // Own store marker
     final storePos = proj.project(storeLon, storeLat);
     canvas.drawCircle(storePos, 7, Paint()..color = const Color(0xFF2F6FED));
@@ -646,6 +962,7 @@ class _MapPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _MapPainter old) =>
       old.selected != selected ||
+      old.selectedPoi != selectedPoi ||
       old.routeTarget != routeTarget ||
       old.route != route ||
       old.zoom != zoom ||

@@ -187,7 +187,11 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
       final remaining = gameState.time.actionRemainingGameSeconds;
       if (gameSeconds >= remaining) {
         effectiveSeconds = remaining;
+        final finishedActionId = gameState.time.activeActionId;
         gameState.time.endAction();
+        if (finishedActionId != null && finishedActionId.startsWith('travel:')) {
+          gameState.worldMap.activeRoute = null;
+        }
         actionFinished = true;
       } else {
         gameState.time.actionRemainingGameSeconds = remaining - gameSeconds;
@@ -500,6 +504,47 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         base: s,
         content: c,
         targetId: targetId,
+        mode: mode,
+        actionLabel: label,
+      ),
+    );
+    if (!result.ok) return result;
+    return CommandResult(true, '${result.message} Yolculuk başladı (~${quote.minutes} dk).');
+  }
+
+  /// Haritadaki bir POI noktasına 60× eylem olarak yola çıkar.
+  Future<CommandResult> startTravelToPoint({
+    required String targetId,
+    required String targetName,
+    required double lat,
+    required double lon,
+    required String mode,
+  }) async {
+    final current = _session;
+    if (current == null) return const CommandResult(false, 'Aktif oturum yok.');
+    if (_locked) return const CommandResult(false, 'Önceki işlemin tamamlanmasını bekle.');
+    if (current.state.time.isAction) {
+      return const CommandResult(false, 'Zaten bir yolculuk/eylem sürüyor.');
+    }
+    TravelQuote? quote;
+    try {
+      quote = MapCommands.quoteForPoint(base: current.state, lat: lat, lon: lon, mode: mode);
+    } on GameException catch (e) {
+      return CommandResult(false, e.message);
+    }
+    final label = switch (mode) {
+      'taxi' => 'Taksiyle yolda',
+      'transit' => 'Toplu taşımada',
+      _ => 'Yürüyerek yolda',
+    };
+    final result = await _mutate(
+      (s, c, _) => MapCommands.travelToPoint(
+        base: s,
+        content: c,
+        targetId: targetId,
+        targetName: targetName,
+        targetLat: lat,
+        targetLon: lon,
         mode: mode,
         actionLabel: label,
       ),

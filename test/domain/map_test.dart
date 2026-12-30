@@ -93,6 +93,50 @@ void main() {
     expect(transitOut.state.worldMap.currentBuildingId, 'store');
   });
 
+  test('yolculuk hedefi keşfedilir; eylemli yolculukta aktif rota kaydedilir', () {
+    final base = fundedTestGame(content);
+    final def = content.buildingsById['b_kadikoy_02']!;
+    final quote = MapCommands.quoteFor(base: base, content: content, targetId: def.id, mode: 'walk');
+    final out = MapCommands.travelTo(
+      base: base,
+      content: content,
+      targetId: def.id,
+      mode: 'walk',
+      actionLabel: 'Yürüyerek yolda',
+    ).state;
+    expect(out.time.isAction, isTrue);
+    expect(out.time.activeActionId, 'travel:walk:${def.id}');
+    expect(out.worldMap.discoveredPlaceIds, contains(def.id));
+    expect(out.worldMap.activeRoute, isNotNull);
+    expect(out.worldMap.activeRoute!.targetId, def.id);
+    expect(out.worldMap.activeRoute!.targetName, def.name);
+    expect(out.worldMap.activeRoute!.mode, 'walk');
+    expect(out.worldMap.activeRoute!.arrivalGameMinutes, out.time.absoluteGameMinutes + quote.minutes);
+    expect(out.worldMap.activeRoute!.distanceMeters, greaterThan(0));
+  });
+
+  test('POI noktasına yolculuk yapılır; POI keşfedilir ve güncel yer olur', () {
+    final base = fundedTestGame(content);
+    final out = MapCommands.travelToPoint(
+      base: base,
+      content: content,
+      targetId: 'poi_42',
+      targetName: 'Test Durağı',
+      targetLat: 40.985,
+      targetLon: 29.05,
+      mode: 'walk',
+      actionLabel: 'Yürüyerek yolda',
+    ).state;
+    expect(out.worldMap.currentPoiId, 'poi_42');
+    expect(out.worldMap.currentBuildingId, isNull);
+    expect(out.worldMap.discoveredPlaceIds, contains('poi_42'));
+    expect(out.worldMap.activeRoute?.targetName, 'Test Durağı');
+    expect(out.worldMap.lat, 40.985);
+    expect(out.worldMap.lon, 29.05);
+    expect(out.time.activeActionId, 'travel:walk:poi_42');
+    expect(() => LedgerMath.assertBalanced(out), returnsNormally);
+  });
+
   test('nakit yoksa ücretli ulaşım reddedilir; geçersiz mod ve hedef reddedilir', () {
     final broke = newTestGame(content);
     final def = content.buildingsById['b_kadikoy_02']!;

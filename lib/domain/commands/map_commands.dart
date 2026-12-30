@@ -3,6 +3,7 @@ import '../../core/money.dart';
 import '../content/content_models.dart';
 import '../entities/finance.dart';
 import '../entities/game_state.dart';
+import '../entities/world_map.dart';
 import '../finance/ledger.dart';
 import '../map/map_travel.dart';
 import 'command_outcome.dart';
@@ -51,6 +52,23 @@ abstract final class MapCommands {
     return (def.lat, def.lon);
   }
 
+  static void _validateMode(String mode) {
+    if (!const ['walk', 'transit', 'taxi'].contains(mode)) {
+      throw const GameException('Geçersiz ulaşım türü.');
+    }
+  }
+
+  /// Bir koordinata seçilen ulaşım türüyle yolculuk teklifi.
+  static TravelQuote quoteForPoint({
+    required GameState base,
+    required double lat,
+    required double lon,
+    required String mode,
+  }) {
+    _validateMode(mode);
+    return MapTravelMath.quote(mode, base.worldMap.lat, base.worldMap.lon, lat, lon);
+  }
+
   /// Hedefe seçilen ulaşım türüyle yolculuk teklifi (mesafe, süre, ücret).
   static TravelQuote quoteFor({
     required GameState base,
@@ -58,7 +76,7 @@ abstract final class MapCommands {
     required String targetId,
     required String mode,
   }) {
-    if (!const ['walk', 'transit', 'taxi'].contains(mode)) throw const GameException('Geçersiz ulaşım türü.');
+    _validateMode(mode);
     final (tLat, tLon) = _target(content, targetId);
     return MapTravelMath.quote(mode, base.worldMap.lat, base.worldMap.lon, tLat, tLon);
   }
@@ -70,8 +88,58 @@ abstract final class MapCommands {
     required String mode,
     String? actionLabel,
   }) {
-    final q = quoteFor(base: base, content: content, targetId: targetId, mode: mode);
     final (tLat, tLon) = _target(content, targetId);
+    final name = targetId == 'store' ? base.store.name : content.buildingsById[targetId]!.name;
+    return _travel(
+      base: base,
+      content: content,
+      targetId: targetId,
+      targetName: name,
+      tLat: tLat,
+      tLon: tLon,
+      mode: mode,
+      actionLabel: actionLabel,
+      isPoi: false,
+    );
+  }
+
+  /// Haritadaki bir POI koordinatına yolculuk (bina kaydı gerektirmez).
+  static CommandOutcome travelToPoint({
+    required GameState base,
+    required GameContent content,
+    required String targetId,
+    required String targetName,
+    required double targetLat,
+    required double targetLon,
+    required String mode,
+    String? actionLabel,
+  }) {
+    return _travel(
+      base: base,
+      content: content,
+      targetId: targetId,
+      targetName: targetName,
+      tLat: targetLat,
+      tLon: targetLon,
+      mode: mode,
+      actionLabel: actionLabel,
+      isPoi: true,
+    );
+  }
+
+  static CommandOutcome _travel({
+    required GameState base,
+    required GameContent content,
+    required String targetId,
+    required String targetName,
+    required double tLat,
+    required double tLon,
+    required String mode,
+    required String? actionLabel,
+    required bool isPoi,
+  }) {
+    _validateMode(mode);
+    final q = MapTravelMath.quote(mode, base.worldMap.lat, base.worldMap.lon, tLat, tLon);
     final state = nextRevisionState(base);
     if (actionLabel != null) {
       state.time.beginAction(
@@ -80,6 +148,7 @@ abstract final class MapCommands {
         durationGameSeconds: q.minutes * 60 < 1 ? 1 : q.minutes * 60,
       );
     }
+    List<LedgerTx> journal = const [];
     if (q.costKurus > 0) {
       final ledger = LedgerWriter(
         state,
@@ -94,24 +163,32 @@ abstract final class MapCommands {
         tx.debit(Accounts.other, q.costKurus);
         tx.credit(Accounts.cash, q.costKurus);
       });
-      state.worldMap.lat = tLat;
-      state.worldMap.lon = tLon;
-      state.worldMap.currentBuildingId = targetId;
-      LedgerMath.assertBalanced(state);
-      return CommandOutcome(
-        state: state,
-        journal: List.unmodifiable(ledger.journal),
-        message: '${mode == 'taxi' ? 'Taksiyle' : 'Toplu taşımayla'} ${q.minutes} dakikada varıldı (${formatMoney(q.costKurus, whole: true)}).',
-      );
+      journal = List.unmodifiable(ledger.journal);
     }
-    state.worldMap.lat = tLat;
-    state.worldMap.lon = tLon;
-    state.worldMap.currentBuildingId = targetId;
+    final wm = state.worldMap;
+    wm.lat = tLat;
+    wm.lon = tLon;
+    if (isPoi) {
+      wm.currentPoiId = targetId;
+      wm.currentBuildingId = null;
+    } else {
+      wm.currentBuildingId = targetId;
+      wm.currentPoiId = null;
+    }
+    wm.discover(targetId);
+    wm.activeRoute = actionLabel == null
+        ? null
+        : MapRouteState(
+            targetId: targetId,
+            targetName: targetName,
+            mode: mode,
+            arrivalGameMinutes: state.time.absoluteGameMinutes + q.minutes,
+            distanceMeters: (q.distanceKm * 1000).round(),
+          );
     LedgerMath.assertBalanced(state);
-    return CommandOutcome(
-      state: state,
-      journal: const [],
-      message: 'Yürüyerek ${q.minutes} dakikada varıldı.',
-    );
+    final message = q.costKurus > 0
+        ? '${mode == 'taxi' ? 'Taksiyle' : 'Toplu taşımayla'} ${q.minutes} dakikada varıldı (${formatMoney(q.costKurus, whole: true)}).'
+        : 'Yürüyerek ${q.minutes} dakikada varıldı.';
+    return CommandOutcome(state: state, journal: journal, message: message);
   }
 }
