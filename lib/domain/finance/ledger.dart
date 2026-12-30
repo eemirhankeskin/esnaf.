@@ -156,6 +156,9 @@ abstract final class LedgerMath {
 
   static int capital(GameState state) => -balance(state, Accounts.capital);
 
+  /// Sahiplik dışı kişisel çekimler (özkaynaktan çıkan tutar, pozitif gösterilir).
+  static int drawings(GameState state) => balance(state, Accounts.drawings);
+
   static int cumulativeProfit(GameState state) {
     final income = Accounts.incomeAccounts.fold<int>(0, (sum, a) => sum + balance(state, a));
     final expense = Accounts.expenseAccounts.fold<int>(0, (sum, a) => sum + balance(state, a));
@@ -164,7 +167,7 @@ abstract final class LedgerMath {
 
   static int retainedProfit(GameState state) => cumulativeProfit(state);
 
-  static int totalEquity(GameState state) => capital(state) + retainedProfit(state);
+  static int totalEquity(GameState state) => capital(state) - drawings(state) + retainedProfit(state);
 
   /// Tüm hesapların borç-alacak toplamı sıfır olmalıdır.
   static void assertBalanced(GameState state) {

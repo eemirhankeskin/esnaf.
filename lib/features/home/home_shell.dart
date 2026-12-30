@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/session/game_session.dart';
 import '../../application/session/providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../banking/bank_app_screen.dart';
 import '../chat/chat_screen.dart';
 import '../company/company_screen.dart';
 import '../contracts/contracts_screen.dart';
-import '../finance/finance_screen.dart';
 import '../life/life_screen.dart';
 import '../market/market_screen.dart';
 import '../modules/buildings_screen.dart';
@@ -93,6 +93,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         _push(const BuildingsScreen());
       case 'management':
         _push(const ManagementScreen());
+      default:
+        _openApp(target);
     }
   }
 
@@ -209,7 +211,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           title: s.content.bankName(id),
           headerColor: color,
           onOpenNotifications: _openNotifications,
-          body: FinanceScreen(session: s),
+          body: BankAppScreen(session: s, bankId: id),
         );
       case 'borsa':
         return PhoneAppFrame(

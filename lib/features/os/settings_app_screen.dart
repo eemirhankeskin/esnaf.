@@ -27,43 +27,54 @@ class SettingsAppScreen extends ConsumerWidget {
         ),
         SizedBox(
           height: 162,
-          child: ListView.separated(
+          child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            itemCount: wallpapers.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (context, index) {
-              final w = wallpapers[index];
-              final selected = w.id == active;
-              return GestureDetector(
-                key: Key('wallpaper_${w.id}'),
-                onTap: () async {
-                  final result = await ref.read(gameSessionProvider.notifier).setWallpaper(w.id);
-                  if (context.mounted && !result.ok) showAppSnack(context, result.message, error: true);
-                },
-                child: Column(
-                  children: [
-                    Container(
-                      width: 92,
-                      height: 132,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: selected ? AppColors.primary : Colors.transparent, width: 3),
-                        boxShadow: const [BoxShadow(color: Color(0x18506B8F), blurRadius: 12, offset: Offset(0, 6))],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(15),
-                        child: WallpaperView(
-                          wallpaperId: w.id,
-                          child: selected ? const Align(alignment: Alignment.topRight, child: Padding(padding: EdgeInsets.all(7), child: Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 20))) : const SizedBox(),
+            child: Row(
+              children: [
+                for (final w in wallpapers)
+                  Builder(builder: (context) {
+                    final selected = w.id == active;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: GestureDetector(
+                        key: Key('wallpaper_${w.id}'),
+                        onTap: () async {
+                          final result = await ref.read(gameSessionProvider.notifier).setWallpaper(w.id);
+                          if (context.mounted && !result.ok) showAppSnack(context, result.message, error: true);
+                        },
+                        child: SizedBox(
+                          width: 92,
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 92,
+                                height: 132,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(color: selected ? AppColors.primary : Colors.transparent, width: 3),
+                                  boxShadow: const [BoxShadow(color: Color(0x18506B8F), blurRadius: 12, offset: Offset(0, 6))],
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(15),
+                                  child: WallpaperView(
+                                    wallpaperId: w.id,
+                                    child: selected ? const Align(alignment: Alignment.topRight, child: Padding(padding: EdgeInsets.all(7), child: Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 20))) : const SizedBox(),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(w.name, style: AppText.small.copyWith(color: AppColors.text, fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(w.name, style: AppText.small.copyWith(color: AppColors.text, fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
-                  ],
-                ),
-              );
-            },
+                    );
+                  }),
+              ],
+            ),
           ),
         ),
         const Padding(

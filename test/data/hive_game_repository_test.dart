@@ -138,7 +138,7 @@ void main() {
     expect(() => SaveCodec.decodeHead(box.get('head')!), throwsA(isA<SaveException>()));
   });
 
-  test('ileri sürüm kaydı açılmaz; eski v1 kaydı v7ye migrate edilir', () {
+  test('ileri sürüm kaydı açılmaz; eski v1 kaydı v8e migrate edilir', () {
     final futureHead = jsonEncode({'formatVersion': 999, 'revision': 0, 'state': <String, dynamic>{}});
     expect(() => SaveCodec.decodeHead(futureHead), throwsA(isA<SaveException>()));
 
@@ -211,9 +211,11 @@ void main() {
     });
 
     final migrated = SaveCodec.decodeHead(v1Head);
-    expect(migrated.toJson()['stateVersion'], 7);
+    expect(migrated.toJson()['stateVersion'], 8);
     expect(migrated.phone.wallpaperId, 'lavanta');
     expect(migrated.phone.notes, isEmpty);
+    expect(migrated.phone.notifications, isEmpty);
+    expect(migrated.finance.accounts['equity.drawings'], 0);
     expect(migrated.contracts.favorites, isEmpty);
     expect(migrated.contracts.negotiatedRents, isEmpty);
     expect(migrated.contracts.activeLease!.breachDays, 0);

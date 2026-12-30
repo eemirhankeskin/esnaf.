@@ -129,6 +129,8 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     expect(find.text('Tedarikçi teklifleri'), findsNothing);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
 
     // Günü ilerlet -> günlük rapor kartı
     await goHome(tester);
@@ -140,28 +142,23 @@ void main() {
     expect(repo.slots[1]!.state.day, 1);
     expect(repo.slots[1]!.state.social.player.timeSlotsLeft, 4, reason: 'Yeni günde zaman blokları yenilenir');
 
-    // Bankacılık uygulaması
+    // Tarım Bankası uygulaması: hesap, IBAN, kredi ve mevduat sekmeleri
     await openApp(tester, 'bank');
     expect(find.text('Net varlık'), findsOneWidget);
     expect(find.text('Hesaplar'), findsOneWidget);
-    await tester.tap(find.text('Bilanço'));
-    await tester.pumpAndSettle();
-    expect(find.text('Bilanço eşitliği'), findsOneWidget);
-    expect(find.text('Dengeli'), findsOneWidget);
-    await tester.tap(find.text('Gelir'));
-    await tester.pumpAndSettle();
-    expect(find.text('Net kâr'), findsOneWidget);
-
-    await tester.tap(find.text('Banka'));
+    expect(find.byKey(const Key('bank_iban_bank_tarim')), findsOneWidget);
+    expect(find.byKey(const Key('bank_send_button_bank_tarim')), findsOneWidget);
+    expect(find.text('Para Gönder'), findsOneWidget);
+    await tester.tap(find.text('Kredi').first);
     await tester.pumpAndSettle();
     expect(find.text('Kredi notun'), findsOneWidget);
-    expect(find.text('Bankalarım'), findsOneWidget);
-    await tester.ensureVisible(find.text('Tarım Bankası').last);
-    await tester.tap(find.text('Tarım Bankası').last);
+    expect(find.byKey(const Key('bank_loan_apply_button')), findsOneWidget);
+    await tester.tap(find.text('Mevduat').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Vadeli mevduat'), findsOneWidget);
+    await tester.tap(find.text('Hesap').first);
     await tester.pumpAndSettle();
     expect(find.text('Para Yatır'), findsOneWidget, reason: 'Kuruluş kredisiyle vadesiz hesap zaten açıldı');
-    await tester.tapAt(const Offset(10, 10));
-    await tester.pumpAndSettle();
 
     // WhatsApp uygulaması: aile kategorisi, sohbet ve vakit geçirme
     await openApp(tester, 'whatsapp');

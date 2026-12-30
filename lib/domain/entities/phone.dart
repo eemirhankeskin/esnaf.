@@ -42,18 +42,59 @@ class PhoneNote {
       );
 }
 
+/// Bildirim merkezinde gösterilen uygulama bildirimi (ör. banka transferi).
+class PhoneNotification {
+  PhoneNotification({
+    required this.id,
+    required this.appId,
+    required this.title,
+    required this.body,
+    required this.day,
+    this.read = false,
+  });
+
+  final String id;
+  final String appId;
+  final String title;
+  final String body;
+  final int day;
+  bool read;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'appId': appId,
+        'title': title,
+        'body': body,
+        'day': day,
+        'read': read,
+      };
+
+  factory PhoneNotification.fromJson(Map<String, dynamic> j) => PhoneNotification(
+        id: j['id'] as String,
+        appId: j['appId'] as String? ?? 'settings',
+        title: j['title'] as String? ?? '',
+        body: j['body'] as String? ?? '',
+        day: _i(j, 'day'),
+        read: j['read'] as bool? ?? false,
+      );
+}
+
 /// Telefon işletim sistemi tercihleri ve kişisel verileri.
 class PhoneState {
-  PhoneState({this.wallpaperId = 'lavanta', List<PhoneNote>? notes}) : notes = notes ?? [];
+  PhoneState({this.wallpaperId = 'lavanta', List<PhoneNote>? notes, List<PhoneNotification>? notifications})
+      : notes = notes ?? [],
+        notifications = notifications ?? [];
 
   factory PhoneState.initial() => PhoneState();
 
   String wallpaperId;
   List<PhoneNote> notes;
+  List<PhoneNotification> notifications;
 
   Map<String, dynamic> toJson() => {
         'wallpaperId': wallpaperId,
         'notes': notes.map((e) => e.toJson()).toList(),
+        'notifications': notifications.map((e) => e.toJson()).toList(),
       };
 
   factory PhoneState.fromJson(Map<String, dynamic>? j) {
@@ -63,6 +104,9 @@ class PhoneState {
       wallpaperId: phoneWallpaperIds.contains(wallpaper) ? wallpaper : 'lavanta',
       notes: ((j['notes'] as List?) ?? const [])
           .map((e) => PhoneNote.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      notifications: ((j['notifications'] as List?) ?? const [])
+          .map((e) => PhoneNotification.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
     );
   }

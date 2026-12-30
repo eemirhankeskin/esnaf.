@@ -74,7 +74,7 @@ class _OsHomeScreenState extends State<OsHomeScreen> {
               key: const Key('notification_center_handle'),
               behavior: HitTestBehavior.opaque,
               onVerticalDragEnd: (d) {
-                if ((d.primaryVelocity ?? 0) > 120) widget.onOpenNotifications();
+                if ((d.primaryVelocity ?? 0) > 80) widget.onOpenNotifications();
               },
               child: SizedBox(
                 height: 28,

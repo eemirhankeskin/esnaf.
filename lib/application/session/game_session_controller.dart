@@ -6,6 +6,7 @@ import '../../domain/commands/banking_commands.dart';
 import '../../domain/commands/command_outcome.dart';
 import '../../domain/commands/contract_commands.dart';
 import '../../domain/commands/inbox_commands.dart';
+import '../../domain/commands/iban_commands.dart';
 import '../../domain/commands/market_commands.dart';
 import '../../domain/commands/message_action_commands.dart';
 import '../../domain/commands/phone_commands.dart';
@@ -265,6 +266,40 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
   Future<CommandResult> togglePinNote(String noteId) => _mutate(
         (s, c, _) => PhoneCommands.togglePinNote(base: s, content: c, noteId: noteId),
       );
+
+  Future<CommandResult> sendIbanTransfer({
+    required String fromBankId,
+    required String recipientIban,
+    required String recipientName,
+    required int amountKurus,
+    String? recipientNpcId,
+  }) =>
+      _mutate(
+        (s, c, _) => IbanCommands.sendTransfer(
+          base: s,
+          content: c,
+          fromBankId: fromBankId,
+          recipientIban: recipientIban,
+          recipientName: recipientName,
+          amountKurus: amountKurus,
+          recipientNpcId: recipientNpcId,
+        ),
+      );
+
+  Future<CommandResult> markNotificationRead(String notificationId) {
+    final current = _session;
+    if (current == null) return Future.value(const CommandResult(false, 'Aktif oturum yok.'));
+    final entry = current.state.phone.notifications.where((n) => n.id == notificationId).toList();
+    if (entry.isEmpty || entry.first.read) return Future.value(CommandResult.okEmpty);
+    return _mutate((s, c, _) => PhoneCommands.markNotificationRead(base: s, content: c, notificationId: notificationId));
+  }
+
+  Future<CommandResult> markAllNotificationsRead() {
+    final current = _session;
+    if (current == null) return Future.value(const CommandResult(false, 'Aktif oturum yok.'));
+    if (current.state.phone.notifications.every((n) => n.read)) return Future.value(CommandResult.okEmpty);
+    return _mutate((s, c, _) => PhoneCommands.markAllNotificationsRead(base: s, content: c));
+  }
 
   Future<CommandResult> sendChatText(String npcId, String text) => _mutate(
         (s, c, _) => MessageActionCommands.sendChatText(base: s, content: c, npcId: npcId, text: text),

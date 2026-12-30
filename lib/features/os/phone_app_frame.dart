@@ -69,7 +69,7 @@ class PhoneAppFrame extends StatelessWidget {
                       key: const Key('notification_center_handle'),
                       behavior: HitTestBehavior.opaque,
                       onVerticalDragEnd: (d) {
-                        if ((d.primaryVelocity ?? 0) > 120) onOpenNotifications!();
+                        if ((d.primaryVelocity ?? 0) > 80) onOpenNotifications!();
                       },
                       child: statusBar,
                     )

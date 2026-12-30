@@ -6,7 +6,7 @@ import '../../domain/repositories/game_repositories.dart';
 
 /// Kayıt başlıklarını kodlar, kontrol toplamını doğrular ve sürüm migrasyonlarını yönetir.
 abstract final class SaveCodec {
-  static const int currentFormatVersion = 7;
+  static const int currentFormatVersion = 8;
 
   static const Map<String, String> _legacyBankIds = {
     'bank_guven': 'bank_tarim',
@@ -21,6 +21,7 @@ abstract final class SaveCodec {
         5: _migrateV4ToV5,
         6: _migrateV5ToV6,
         7: _migrateV6ToV7,
+        8: _migrateV7ToV8,
       };
 
   static Map<int, Map<String, dynamic> Function(Map<String, dynamic>)> _migrations = _builtInMigrations();
@@ -314,6 +315,20 @@ abstract final class SaveCodec {
     final state = Map<String, dynamic>.from(head['state'] as Map);
     state['stateVersion'] = 7;
     state.putIfAbsent('phone', () => {'wallpaperId': 'lavanta', 'notes': <dynamic>[]});
+    return {...head, 'state': state};
+  }
+
+  static Map<String, dynamic> _migrateV7ToV8(Map<String, dynamic> head) {
+    final state = Map<String, dynamic>.from(head['state'] as Map);
+    state['stateVersion'] = 8;
+    final finance = Map<String, dynamic>.from(state['finance'] as Map);
+    final accounts = Map<String, dynamic>.from(finance['accounts'] as Map);
+    accounts.putIfAbsent('equity.drawings', () => 0);
+    finance['accounts'] = accounts;
+    state['finance'] = finance;
+    final phone = Map<String, dynamic>.from((state['phone'] as Map?) ?? {'wallpaperId': 'lavanta', 'notes': <dynamic>[]});
+    phone.putIfAbsent('notifications', () => <dynamic>[]);
+    state['phone'] = phone;
     return {...head, 'state': state};
   }
 

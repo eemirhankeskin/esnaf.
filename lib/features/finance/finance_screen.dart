@@ -355,6 +355,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
         total: totalEquity,
         rows: [
           ('Sermaye', -fin.balance(Accounts.capital)),
+          if (LedgerMath.drawings(state) > 0) ('Sahibe ödemeler', -LedgerMath.drawings(state)),
           ('Birikmiş kâr / zarar', LedgerMath.retainedProfit(state)),
         ],
       ),

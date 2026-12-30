@@ -69,6 +69,36 @@ abstract final class PhoneCommands {
     return CommandOutcome(state: state, journal: const [], message: 'Not silindi.');
   }
 
+  static CommandOutcome markNotificationRead({
+    required GameState base,
+    required GameContent content,
+    required String notificationId,
+  }) {
+    final index = base.phone.notifications.indexWhere((n) => n.id == notificationId);
+    if (index < 0 || base.phone.notifications[index].read) {
+      return CommandOutcome(state: base.deepCopy(), journal: const [], message: '');
+    }
+    final state = nextRevisionState(base);
+    state.phone.notifications[index].read = true;
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(state: state, journal: const [], message: '');
+  }
+
+  static CommandOutcome markAllNotificationsRead({
+    required GameState base,
+    required GameContent content,
+  }) {
+    if (!base.phone.notifications.any((n) => !n.read)) {
+      return CommandOutcome(state: base.deepCopy(), journal: const [], message: '');
+    }
+    final state = nextRevisionState(base);
+    for (final n in state.phone.notifications) {
+      n.read = true;
+    }
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(state: state, journal: const [], message: 'Tüm bildirimler okundu.');
+  }
+
   static CommandOutcome togglePinNote({
     required GameState base,
     required GameContent content,

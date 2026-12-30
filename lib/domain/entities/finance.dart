@@ -19,6 +19,7 @@ abstract final class Accounts {
   static const bakeryPayable = 'liability.bakeryPayable';
 
   static const capital = 'equity.capital';
+  static const drawings = 'equity.drawings';
 
   static const sales = 'income.sales';
   static const interestIncome = 'income.interest';
@@ -37,7 +38,7 @@ abstract final class Accounts {
 
   static const assetAccounts = [cash, inventory, goodsInTransit, posReceivable, deposits, interestReceivable, rentDeposit, property];
   static const liabilityAccounts = [loanPrincipal, lateFees, wagesPayable, rentPayable, utilitiesPayable, otherPayable, bakeryPayable];
-  static const equityAccounts = [capital];
+  static const equityAccounts = [capital, drawings];
   static const incomeAccounts = [sales, interestIncome];
   static const expenseAccounts = [cogs, salary, rent, utilities, other, severance, interest, fees, posCommission, bankFees, contractPenalty];
 
@@ -66,6 +67,7 @@ abstract final class Accounts {
     otherPayable: 'Diğer ödenecekler',
     bakeryPayable: 'Fırın borcu',
     capital: 'Sermaye',
+    drawings: 'Sahibe ödemeler',
     sales: 'Satış geliri',
     interestIncome: 'Faiz geliri',
     cogs: 'Satılan malın maliyeti',

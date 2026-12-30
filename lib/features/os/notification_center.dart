@@ -49,6 +49,8 @@ class _NotifEntry {
     required this.day,
     required this.read,
     this.inboxId,
+    this.notificationId,
+    this.rank = 1,
   });
 
   final String appId;
@@ -57,6 +59,8 @@ class _NotifEntry {
   final int day;
   final bool read;
   final String? inboxId;
+  final String? notificationId;
+  final int rank;
 }
 
 /// Ekranın üstünden çekilince açılan iOS tarzı bildirim merkezi.
@@ -79,8 +83,10 @@ class NotificationCenterOverlay extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = session.state;
     final entries = <_NotifEntry>[
+      for (final n in s.phone.notifications)
+        _NotifEntry(appId: n.appId, title: n.title, body: n.body, day: n.day, read: n.read, notificationId: n.id, rank: 0),
       for (final m in s.inbox)
-        _NotifEntry(appId: 'mail', title: m.title, body: m.body, day: m.day, read: m.read, inboxId: m.id),
+        _NotifEntry(appId: 'mail', title: m.title, body: m.body, day: m.day, read: m.read, inboxId: m.id, rank: 2),
       for (final m in s.social.messages.where((m) => !m.fromPlayer).toList().reversed.take(12))
         _NotifEntry(
           appId: 'whatsapp',
@@ -88,10 +94,12 @@ class NotificationCenterOverlay extends ConsumerWidget {
           body: m.text,
           day: m.day,
           read: m.read || m.fromPlayer,
+          rank: 1,
         ),
     ]..sort((a, b) {
         final byDay = b.day.compareTo(a.day);
-        return byDay;
+        if (byDay != 0) return byDay;
+        return a.rank.compareTo(b.rank);
       });
     final visible = entries.take(18).toList();
 
@@ -150,6 +158,9 @@ class NotificationCenterOverlay extends ConsumerWidget {
                             return InkWell(
                               key: Key('notification_item_$index'),
                               onTap: () async {
+                                if (entry.notificationId != null) {
+                                  await ref.read(gameSessionProvider.notifier).markNotificationRead(entry.notificationId!);
+                                }
                                 if (entry.inboxId != null) {
                                   await ref.read(gameSessionProvider.notifier).markRead(entry.inboxId!);
                                 }

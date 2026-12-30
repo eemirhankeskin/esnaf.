@@ -6,6 +6,7 @@ import '../entities/game_state.dart';
 import '../finance/bank_math.dart';
 import '../finance/banking_ops.dart';
 import '../finance/ledger.dart';
+import '../phone/phone_ops.dart';
 import 'command_outcome.dart';
 
 /// Vadesiz hesap, bankalar arası transfer ve POS komutları.
@@ -131,6 +132,18 @@ abstract final class BankingCommands {
     toRel.transfers++;
     BankingOps.addPoints(state, fromBankId, 1);
     BankingOps.addPoints(state, toBankId, 1);
+    PhoneOps.pushNotification(
+      state,
+      appId: fromBankId,
+      title: fromBank.name,
+      body: '${formatMoney(amountKurus, whole: true)}, ${toBank.name} hesabına gönderildi.',
+    );
+    PhoneOps.pushNotification(
+      state,
+      appId: toBankId,
+      title: toBank.name,
+      body: '${formatMoney(amountKurus, whole: true)} hesabına geldi (${fromBank.name}).',
+    );
     LedgerMath.assertBalanced(state);
     return CommandOutcome(
       state: state,
