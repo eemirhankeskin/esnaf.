@@ -9,6 +9,12 @@ class MapRouteState {
     required this.mode,
     required this.arrivalGameMinutes,
     required this.distanceMeters,
+    this.startGameMinutes = 0,
+    this.fromLat = 0,
+    this.fromLon = 0,
+    this.targetLat = 0,
+    this.targetLon = 0,
+    this.isPoi = false,
   });
 
   final String targetId;
@@ -16,6 +22,14 @@ class MapRouteState {
   final String mode;
   final int arrivalGameMinutes;
   final int distanceMeters;
+  final int startGameMinutes;
+  final double fromLat;
+  final double fromLon;
+  final double targetLat;
+  final double targetLon;
+  final bool isPoi;
+
+  int get durationMinutes => arrivalGameMinutes - startGameMinutes;
 
   Map<String, dynamic> toJson() => {
         'targetId': targetId,
@@ -23,6 +37,12 @@ class MapRouteState {
         'mode': mode,
         'arrivalGameMinutes': arrivalGameMinutes,
         'distanceMeters': distanceMeters,
+        'startGameMinutes': startGameMinutes,
+        'fromLat': fromLat,
+        'fromLon': fromLon,
+        'targetLat': targetLat,
+        'targetLon': targetLon,
+        'isPoi': isPoi,
       };
 
   factory MapRouteState.fromJson(Map<String, dynamic> j) => MapRouteState(
@@ -31,6 +51,12 @@ class MapRouteState {
         mode: j['mode'] as String? ?? 'walk',
         arrivalGameMinutes: _wi(j, 'arrivalGameMinutes'),
         distanceMeters: _wi(j, 'distanceMeters'),
+        startGameMinutes: _wi(j, 'startGameMinutes'),
+        fromLat: _wd(j, 'fromLat', 0),
+        fromLon: _wd(j, 'fromLon', 0),
+        targetLat: _wd(j, 'targetLat', 0),
+        targetLon: _wd(j, 'targetLon', 0),
+        isPoi: j['isPoi'] as bool? ?? false,
       );
 }
 
@@ -45,6 +71,7 @@ class WorldMapState {
     List<String>? ownedBuildingIds,
     List<String>? discoveredPlaceIds,
     this.activeRoute,
+    this.istanbulKartKurus = 0,
   })  : ownedBuildingIds = ownedBuildingIds ?? [],
         discoveredPlaceIds = discoveredPlaceIds ?? [];
 
@@ -57,6 +84,9 @@ class WorldMapState {
   List<String> ownedBuildingIds;
   List<String> discoveredPlaceIds;
   MapRouteState? activeRoute;
+
+  /// İstanbulkart bakiye (kuruş).
+  int istanbulKartKurus;
 
   bool owns(String buildingId) => ownedBuildingIds.contains(buildingId);
 
@@ -75,6 +105,7 @@ class WorldMapState {
         'ownedBuildingIds': ownedBuildingIds,
         'discoveredPlaceIds': discoveredPlaceIds,
         'activeRoute': activeRoute?.toJson(),
+        'istanbulKartKurus': istanbulKartKurus,
       };
 
   factory WorldMapState.fromJson(Map<String, dynamic>? j) {
@@ -88,6 +119,7 @@ class WorldMapState {
       ownedBuildingIds: ((j['ownedBuildingIds'] as List?) ?? const []).cast<String>().toList(),
       discoveredPlaceIds: ((j['discoveredPlaceIds'] as List?) ?? const []).cast<String>().toList(),
       activeRoute: route is Map ? MapRouteState.fromJson(Map<String, dynamic>.from(route)) : null,
+      istanbulKartKurus: _wi(j, 'istanbulKartKurus'),
     );
   }
 }

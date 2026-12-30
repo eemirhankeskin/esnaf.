@@ -64,9 +64,9 @@ void main() {
     expect(actionState.time.isAction, isTrue);
     expect(actionState.time.timeMode, GameTimeState.actionMode);
     expect(actionState.time.activeActionId, 'travel:walk:b_kadikoy_02');
-    expect(actionState.worldMap.currentBuildingId, 'b_kadikoy_02');
+    expect(actionState.worldMap.currentBuildingId, isNot('b_kadikoy_02'), reason: 'varışta güncellenir');
     expect(actionState.worldMap.activeRoute, isNotNull, reason: 'aktif rota harita durumunda');
-    expect(actionState.worldMap.discoveredPlaceIds, contains('b_kadikoy_02'));
+    expect(actionState.worldMap.discoveredPlaceIds, isNot(contains('b_kadikoy_02')));
     final remaining = actionState.time.actionRemainingGameSeconds;
     expect(remaining, greaterThan(0));
     expect(repo.slots[1]!.state.time.isAction, isTrue, reason: 'aktif eylem kayda yazıldı');
@@ -87,6 +87,8 @@ void main() {
     expect(endState.time.timeMode, GameTimeState.normalMode);
     expect(endState.time.absoluteGameMinutes, startMinutes + totalSeconds);
     expect(endState.worldMap.activeRoute, isNull, reason: 'yolculuk bitince rota temizlenir');
+    expect(endState.worldMap.currentBuildingId, 'b_kadikoy_02', reason: 'varışta konum güncellenir');
+    expect(endState.worldMap.discoveredPlaceIds, contains('b_kadikoy_02'));
   });
 
   test('controller: 00:00 gelince günlük simülasyon otomatik çalışır, rapor oluşur', () async {

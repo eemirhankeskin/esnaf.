@@ -190,6 +190,20 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         final finishedActionId = gameState.time.activeActionId;
         gameState.time.endAction();
         if (finishedActionId != null && finishedActionId.startsWith('travel:')) {
+          final route = gameState.worldMap.activeRoute;
+          if (route != null) {
+            final wm = gameState.worldMap;
+            wm.lat = route.targetLat;
+            wm.lon = route.targetLon;
+            if (route.isPoi) {
+              wm.currentPoiId = route.targetId;
+              wm.currentBuildingId = null;
+            } else {
+              wm.currentBuildingId = route.targetId;
+              wm.currentPoiId = null;
+            }
+            wm.discover(route.targetId);
+          }
           gameState.worldMap.activeRoute = null;
         }
         actionFinished = true;
@@ -481,7 +495,24 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
 
   /// Hedefe yola çıkar; yolculuk boyunca zaman 60× hızla (1 oyun saati = 1
   /// gerçek dakika) ilerler. Konum ve ücret anında işlenir.
-  Future<CommandResult> startTravel({required String targetId, required String mode}) async {
+  static String _travelActionLabel(String mode) {
+    return switch (mode) {
+      'taxi' => 'Taksiyle yolda',
+      'transit' => 'Toplu taşımada',
+      _ => 'Yürüyerek yolda',
+    };
+  }
+
+  Future<CommandResult> topUpTransitCard(int amountKurus) => _mutate(
+        (s, c, _) => MapCommands.topUpTransitCard(base: s, content: c, amountKurus: amountKurus),
+      );
+
+  Future<CommandResult> startTravel({
+    required String targetId,
+    required String mode,
+    String paymentMethod = MapCommands.payCash,
+    String? cardId,
+  }) async {
     final current = _session;
     if (current == null) return const CommandResult(false, 'Aktif oturum yok.');
     if (_locked) return const CommandResult(false, 'Önceki işlemin tamamlanmasını bekle.');
@@ -494,11 +525,7 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
     } on GameException catch (e) {
       return CommandResult(false, e.message);
     }
-    final label = switch (mode) {
-      'taxi' => 'Taksiyle yolda',
-      'transit' => 'Toplu taşımada',
-      _ => 'Yürüyerek yolda',
-    };
+    final label = _travelActionLabel(mode);
     final result = await _mutate(
       (s, c, _) => MapCommands.travelTo(
         base: s,
@@ -506,6 +533,8 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         targetId: targetId,
         mode: mode,
         actionLabel: label,
+        paymentMethod: paymentMethod,
+        cardId: cardId,
       ),
     );
     if (!result.ok) return result;
@@ -519,6 +548,8 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
     required double lat,
     required double lon,
     required String mode,
+    String paymentMethod = MapCommands.payCash,
+    String? cardId,
   }) async {
     final current = _session;
     if (current == null) return const CommandResult(false, 'Aktif oturum yok.');
@@ -532,11 +563,7 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
     } on GameException catch (e) {
       return CommandResult(false, e.message);
     }
-    final label = switch (mode) {
-      'taxi' => 'Taksiyle yolda',
-      'transit' => 'Toplu taşımada',
-      _ => 'Yürüyerek yolda',
-    };
+    final label = _travelActionLabel(mode);
     final result = await _mutate(
       (s, c, _) => MapCommands.travelToPoint(
         base: s,
@@ -547,6 +574,8 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         targetLon: lon,
         mode: mode,
         actionLabel: label,
+        paymentMethod: paymentMethod,
+        cardId: cardId,
       ),
     );
     if (!result.ok) return result;

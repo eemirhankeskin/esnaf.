@@ -6,12 +6,17 @@ import '../entities/game_state.dart';
 import '../entities/world_map.dart';
 import '../finance/ledger.dart';
 import '../map/map_travel.dart';
+import 'card_commands.dart';
 import 'command_outcome.dart';
 
-/// Harita komutları: bina satın alma ve haritada seyahat.
+/// Harita komutları: bina satın alma, seyahat, taksi/İstanbulkart ödemeleri.
 abstract final class MapCommands {
   static const double storeLat = 40.9900;
   static const double storeLon = 29.0300;
+
+  static const String payCash = 'cash';
+  static const String payBankCard = 'bank_card';
+  static const String payTransitCard = 'transit_card';
 
   static CommandOutcome buyBuilding({
     required GameState base,
@@ -42,6 +47,35 @@ abstract final class MapCommands {
       state: state,
       journal: List.unmodifiable(ledger.journal),
       message: '${def.name} satın alındı (${formatMoney(def.priceKurus, whole: true)}).',
+    );
+  }
+
+  /// İstanbulkart bakiyesi yükler (nakit/kasadan düşer).
+  static CommandOutcome topUpTransitCard({
+    required GameState base,
+    required GameContent content,
+    required int amountKurus,
+  }) {
+    if (amountKurus <= 0) throw const GameException('Yükleme tutarı sıfırdan büyük olmalı.');
+    final state = nextRevisionState(base);
+    final ledger = LedgerWriter(
+      state,
+      txDay: state.currentDayNumber,
+      maxRecentTransactions: content.balance.maxRecentTransactions,
+    );
+    if (!ledger.canAfford(amountKurus)) {
+      throw GameException('Yeterli likit yok. Gereken: ${formatMoney(amountKurus, whole: true)}.');
+    }
+    ledger.post('transit_topup', 'İstanbulkart yükleme', (tx) {
+      tx.debit(Accounts.other, amountKurus);
+      tx.credit(Accounts.cash, amountKurus);
+    });
+    state.worldMap.istanbulKartKurus += amountKurus;
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(
+      state: state,
+      journal: List.unmodifiable(ledger.journal),
+      message: 'İstanbulkart’a ${formatMoney(amountKurus, whole: true)} yüklendi. Bakiye: ${formatMoney(state.worldMap.istanbulKartKurus, whole: true)}.',
     );
   }
 
@@ -87,6 +121,8 @@ abstract final class MapCommands {
     required String targetId,
     required String mode,
     String? actionLabel,
+    String paymentMethod = payCash,
+    String? cardId,
   }) {
     final (tLat, tLon) = _target(content, targetId);
     final name = targetId == 'store' ? base.store.name : content.buildingsById[targetId]!.name;
@@ -100,6 +136,8 @@ abstract final class MapCommands {
       mode: mode,
       actionLabel: actionLabel,
       isPoi: false,
+      paymentMethod: paymentMethod,
+      cardId: cardId,
     );
   }
 
@@ -113,6 +151,8 @@ abstract final class MapCommands {
     required double targetLon,
     required String mode,
     String? actionLabel,
+    String paymentMethod = payCash,
+    String? cardId,
   }) {
     return _travel(
       base: base,
@@ -124,6 +164,8 @@ abstract final class MapCommands {
       mode: mode,
       actionLabel: actionLabel,
       isPoi: true,
+      paymentMethod: paymentMethod,
+      cardId: cardId,
     );
   }
 
@@ -137,10 +179,64 @@ abstract final class MapCommands {
     required String mode,
     required String? actionLabel,
     required bool isPoi,
+    required String paymentMethod,
+    required String? cardId,
   }) {
     _validateMode(mode);
     final q = MapTravelMath.quote(mode, base.worldMap.lat, base.worldMap.lon, tLat, tLon);
-    final state = nextRevisionState(base);
+    final cost = q.costForPayment(paymentMethod);
+    GameState state;
+    List<LedgerTx> journal = const [];
+
+    if (mode == 'taxi' && paymentMethod == payBankCard && cost > 0) {
+      final active = base.banking.cards.where((c) => c.isActive).toList();
+      final chosenId = cardId ?? (active.isEmpty ? null : active.first.id);
+      if (chosenId == null) throw const GameException('Aktif banka kartın yok.');
+      final cardOutcome = CardCommands.spendWithCard(
+        base: base,
+        content: content,
+        cardId: chosenId,
+        amountKurus: cost,
+        description: 'Taksi ücreti',
+        debitAccount: Accounts.other,
+      );
+      state = cardOutcome.state;
+      journal = cardOutcome.journal;
+    } else {
+      state = nextRevisionState(base);
+      if (mode == 'transit' && paymentMethod == payTransitCard) {
+        if (state.worldMap.istanbulKartKurus < cost) {
+          throw GameException(
+            'İstanbulkart bakiyesi yetersiz. Gereken: ${formatMoney(cost, whole: true)}, bakiye: ${formatMoney(state.worldMap.istanbulKartKurus, whole: true)}.',
+          );
+        }
+        state.worldMap.istanbulKartKurus -= cost;
+      } else if (cost > 0) {
+        final ledger = LedgerWriter(
+          state,
+          txDay: state.currentDayNumber,
+          maxRecentTransactions: content.balance.maxRecentTransactions,
+        );
+        if (!ledger.canAfford(cost)) {
+          throw GameException('Yol ücreti için yeterli likit yok. Gereken: ${formatMoney(cost, whole: true)}.');
+        }
+        final label = mode == 'taxi'
+            ? 'Taksi ücreti'
+            : paymentMethod == payCash
+                ? 'Toplu taşıma (tek biniş)'
+                : 'Toplu taşıma ücreti';
+        ledger.post('travel_fare', label, (tx) {
+          tx.debit(Accounts.other, cost);
+          tx.credit(Accounts.cash, cost);
+        });
+        journal = List.unmodifiable(ledger.journal);
+      }
+    }
+
+    final wm = state.worldMap;
+    final fromLat = base.worldMap.lat;
+    final fromLon = base.worldMap.lon;
+    final startMinute = state.time.absoluteGameMinutes;
     if (actionLabel != null) {
       state.time.beginAction(
         id: 'travel:$mode:$targetId',
@@ -148,47 +244,47 @@ abstract final class MapCommands {
         durationGameSeconds: q.minutes * 60 < 1 ? 1 : q.minutes * 60,
       );
     }
-    List<LedgerTx> journal = const [];
-    if (q.costKurus > 0) {
-      final ledger = LedgerWriter(
-        state,
-        txDay: state.currentDayNumber,
-        maxRecentTransactions: content.balance.maxRecentTransactions,
-      );
-      if (!ledger.canAfford(q.costKurus)) {
-        throw GameException('Yol ücreti için yeterli likit yok. Gereken: ${formatMoney(q.costKurus, whole: true)}.');
-      }
-      final label = mode == 'taxi' ? 'Taksi ücreti' : 'Toplu taşıma ücreti';
-      ledger.post('travel_fare', label, (tx) {
-        tx.debit(Accounts.other, q.costKurus);
-        tx.credit(Accounts.cash, q.costKurus);
-      });
-      journal = List.unmodifiable(ledger.journal);
-    }
-    final wm = state.worldMap;
-    wm.lat = tLat;
-    wm.lon = tLon;
-    if (isPoi) {
-      wm.currentPoiId = targetId;
-      wm.currentBuildingId = null;
-    } else {
-      wm.currentBuildingId = targetId;
-      wm.currentPoiId = null;
-    }
-    wm.discover(targetId);
     wm.activeRoute = actionLabel == null
         ? null
         : MapRouteState(
             targetId: targetId,
             targetName: targetName,
             mode: mode,
-            arrivalGameMinutes: state.time.absoluteGameMinutes + q.minutes,
+            startGameMinutes: startMinute,
+            arrivalGameMinutes: startMinute + q.minutes,
             distanceMeters: (q.distanceKm * 1000).round(),
+            fromLat: fromLat,
+            fromLon: fromLon,
+            targetLat: tLat,
+            targetLon: tLon,
+            isPoi: isPoi,
           );
+    if (actionLabel == null) {
+      // Anında varış (eylemsiz doğrudan yolculuk).
+      wm.lat = tLat;
+      wm.lon = tLon;
+      if (isPoi) {
+        wm.currentPoiId = targetId;
+        wm.currentBuildingId = null;
+      } else {
+        wm.currentBuildingId = targetId;
+        wm.currentPoiId = null;
+      }
+      wm.discover(targetId);
+    }
     LedgerMath.assertBalanced(state);
-    final message = q.costKurus > 0
-        ? '${mode == 'taxi' ? 'Taksiyle' : 'Toplu taşımayla'} ${q.minutes} dakikada varıldı (${formatMoney(q.costKurus, whole: true)}).'
-        : 'Yürüyerek ${q.minutes} dakikada varıldı.';
+    final String message;
+    if (cost <= 0) {
+      message = 'Yürüyerek ${q.minutes} dakikada varıldı.';
+    } else {
+      final prefix = mode == 'taxi'
+          ? (paymentMethod == payBankCard ? 'Kartla taksiyle' : 'Taksiyle')
+          : paymentMethod == payTransitCard
+              ? 'İstanbulkart ile toplu taşımayla'
+              : 'Toplu taşımayla';
+      final transferNote = mode == 'transit' && q.transfers > 0 ? ' (${q.transfers} aktarma)' : '';
+      message = '$prefix${mode == 'taxi' ? ' (${q.waitMinutes} dk bekleme)' : transferNote} ${q.minutes} dakikada varıldı (${formatMoney(cost, whole: true)}).';
+    }
     return CommandOutcome(state: state, journal: journal, message: message);
   }
 }

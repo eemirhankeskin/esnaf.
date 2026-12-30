@@ -7,7 +7,7 @@ import '../../domain/repositories/game_repositories.dart';
 
 /// Kayıt başlıklarını kodlar, kontrol toplamını doğrular ve sürüm migrasyonlarını yönetir.
 abstract final class SaveCodec {
-  static const int currentFormatVersion = 20;
+  static const int currentFormatVersion = 21;
 
   static const Map<String, String> _legacyBankIds = {
     'bank_guven': 'bank_tarim',
@@ -35,6 +35,7 @@ abstract final class SaveCodec {
         18: _migrateV17ToV18,
         19: _migrateV18ToV19,
         20: _migrateV19ToV20,
+        21: _migrateV20ToV21,
       };
 
   static Map<int, Map<String, dynamic> Function(Map<String, dynamic>)> _migrations = _builtInMigrations();
@@ -546,6 +547,28 @@ abstract final class SaveCodec {
     map.putIfAbsent('currentPoiId', () => null);
     map.putIfAbsent('discoveredPlaceIds', () => <dynamic>[]);
     map.putIfAbsent('activeRoute', () => null);
+    state['worldMap'] = map;
+    return {...head, 'state': state};
+  }
+
+  static Map<String, dynamic> _migrateV20ToV21(Map<String, dynamic> head) {
+    final state = Map<String, dynamic>.from(head['state'] as Map);
+    state['stateVersion'] = 21;
+    final map = state['worldMap'] is Map
+        ? Map<String, dynamic>.from(state['worldMap'] as Map)
+        : <String, dynamic>{'lat': 40.99, 'lon': 29.03, 'currentBuildingId': 'store', 'ownedBuildingIds': <dynamic>[]};
+    map.putIfAbsent('istanbulKartKurus', () => 0);
+    final route = map['activeRoute'];
+    if (route is Map) {
+      final r = Map<String, dynamic>.from(route);
+      r.putIfAbsent('startGameMinutes', () => 0);
+      r.putIfAbsent('fromLat', () => map['lat'] ?? 40.99);
+      r.putIfAbsent('fromLon', () => map['lon'] ?? 29.03);
+      r.putIfAbsent('targetLat', () => map['lat'] ?? 40.99);
+      r.putIfAbsent('targetLon', () => map['lon'] ?? 29.03);
+      r.putIfAbsent('isPoi', () => map['currentPoiId'] != null);
+      map['activeRoute'] = r;
+    }
     state['worldMap'] = map;
     return {...head, 'state': state};
   }

@@ -9,7 +9,9 @@ import '../../application/session/game_session.dart';
 import '../../application/session/providers.dart';
 import '../../core/game_clock.dart';
 import '../../core/money.dart';
+import '../../domain/commands/map_commands.dart';
 import '../../domain/content/content_models.dart';
+import '../../domain/entities/world_map.dart';
 import '../../domain/map/map_travel.dart';
 import '../../domain/map/route_graph.dart';
 import '../shared/soft_widgets.dart';
@@ -153,6 +155,9 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
   _MapPoi? _selectedPoi;
   _PlaceTarget? _routeTarget;
   String _travelMode = 'walk';
+  String _paymentMethod = MapCommands.payCash;
+  String? _activePathKey;
+  RoutePath? _activePathCache;
   String? _error;
   Size _mapSize = Size.zero;
   double _zoom = 1;
@@ -215,6 +220,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
       _routeTarget = target;
       _selectedPoi = null;
       _travelMode = 'walk';
+      _paymentMethod = MapCommands.payCash;
       _route = _routeGraph?.findRoute(
         fromLon: wm.lon,
         fromLat: wm.lat,
@@ -222,6 +228,54 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
         toLat: target.lat,
       );
     });
+  }
+
+  RoutePath? _activePathFor(MapRouteState route) {
+    final key = '${route.targetId}:${route.startGameMinutes}';
+    if (_activePathKey == key) return _activePathCache;
+    final path = _routeGraph?.findRoute(
+      fromLon: route.fromLon,
+      fromLat: route.fromLat,
+      toLon: route.targetLon,
+      toLat: route.targetLat,
+    );
+    _activePathKey = key;
+    _activePathCache = path;
+    return path;
+  }
+
+  /// Rotanın [progress] (0–1) oranındaki konumunu döndürür.
+  (double, double) _pointAlongRoute(MapRouteState route, RoutePath path, double progress) {
+    final pts = <(double, double)>[
+      (route.fromLat, route.fromLon),
+      for (final p in path.points) (p.lat, p.lon),
+      (route.targetLat, route.targetLon),
+    ];
+    if (pts.length < 2) return (route.fromLat, route.fromLon);
+    double dist((double, double) a, (double, double) b) {
+      final mid = (a.$1 + b.$1) * 0.5 * math.pi / 180;
+      final dy = (b.$1 - a.$1) * 111000.0;
+      final dx = (b.$2 - a.$2) * 111000.0 * math.cos(mid);
+      return math.sqrt(dx * dx + dy * dy);
+    }
+
+    var total = 0.0;
+    for (var i = 1; i < pts.length; i++) {
+      total += dist(pts[i - 1], pts[i]);
+    }
+    if (total <= 0) return (route.targetLat, route.targetLon);
+    var remaining = total * progress.clamp(0.0, 1.0);
+    for (var i = 1; i < pts.length; i++) {
+      final seg = dist(pts[i - 1], pts[i]);
+      if (remaining <= seg && seg > 0) {
+        final t = remaining / seg;
+        final lat = pts[i - 1].$1 + (pts[i].$1 - pts[i - 1].$1) * t;
+        final lon = pts[i - 1].$2 + (pts[i].$2 - pts[i - 1].$2) * t;
+        return (lat, lon);
+      }
+      remaining -= seg;
+    }
+    return (route.targetLat, route.targetLon);
   }
 
   void _selectBuildingRoute(BuildingDef b) => _setRoute(
@@ -543,8 +597,33 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
     }
     final session = ref.watch(gameSessionProvider).valueOrNull ?? widget.session;
     final time = session.state.time;
+    final wm = session.state.worldMap;
     final inAction = time.isAction;
     final actionSpeed = time.timeMode == 'normal' ? 1 : 60;
+    final activeRoute = wm.activeRoute;
+    final activePath = activeRoute != null ? _activePathFor(activeRoute) : null;
+    var displayLat = wm.lat;
+    var displayLon = wm.lon;
+    if (activeRoute != null && activePath != null && time.activeActionId?.startsWith('travel:') == true) {
+      final totalSeconds = activeRoute.durationMinutes * 60;
+      if (totalSeconds > 0) {
+        final progress = 1 - time.actionRemainingGameSeconds / totalSeconds;
+        final pos = _pointAlongRoute(activeRoute, activePath, progress);
+        displayLat = pos.$1;
+        displayLon = pos.$2;
+      }
+    }
+    final painterTarget = _routeTarget ??
+        (activeRoute != null
+            ? _PlaceTarget(
+                id: activeRoute.targetId,
+                name: activeRoute.targetName,
+                lat: activeRoute.targetLat,
+                lon: activeRoute.targetLon,
+                isBuilding: !activeRoute.isPoi,
+              )
+            : null);
+    final painterRoute = _route ?? activePath;
     return ColoredBox(
       color: _mapSea,
       child: Stack(
@@ -573,12 +652,12 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                           pois: _pois,
                           selected: _selected,
                           selectedPoi: _selectedPoi,
-                          routeTarget: _routeTarget,
-                          route: _route,
+                          routeTarget: painterTarget,
+                          route: painterRoute,
                           storeLat: _storeLat,
                           storeLon: _storeLon,
-                          playerLat: session.state.worldMap.lat,
-                          playerLon: session.state.worldMap.lon,
+                          playerLat: displayLat,
+                          playerLon: displayLon,
                           ownedIds: session.state.worldMap.ownedBuildingIds.toSet(),
                           zoom: _zoom,
                         ),
@@ -640,6 +719,14 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                 final b = _routeTarget!;
                 final wm = session.state.worldMap;
                 final quote = MapTravelMath.quote(_travelMode, wm.lat, wm.lon, b.lat, b.lon);
+                final paymentMode = _travelMode == 'walk' ? MapCommands.payCash : _paymentMethod;
+                final cost = quote.costForPayment(paymentMode);
+                final activeCards = session.state.banking.cards.where((c) => c.isActive).toList();
+                final detail = _travelMode == 'taxi'
+                    ? 'Taksi ${quote.waitMinutes} dk geliş · ~${quote.minutes} dk'
+                    : _travelMode == 'transit'
+                        ? '${quote.transfers} aktarma · ~${quote.minutes} dk'
+                        : '~${quote.minutes} dk';
                 return Container(
                   key: const Key('map_route_card'),
                   padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
@@ -653,7 +740,12 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                           const Icon(Icons.navigation_rounded, color: Color(0xFF1C8F7A), size: 20),
                           const SizedBox(width: 7),
                           Expanded(
-                            child: Text('${b.name} yolunda', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF1F2A21)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            child: Text(
+                              inAction ? '${b.name} yolunda · kalan ${time.remainingActionMinutes} dk' : '${b.name} yolunda',
+                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF1F2A21)),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                           IconButton(
                             onPressed: () => setState(() {
@@ -672,7 +764,14 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                                 padding: const EdgeInsets.only(right: 4),
                                 child: GestureDetector(
                                   key: Key('map_mode_${m.$1}'),
-                                  onTap: () => setState(() => _travelMode = m.$1),
+                                  onTap: inAction
+                                      ? null
+                                      : () => setState(() {
+                                            _travelMode = m.$1;
+                                            _paymentMethod = m.$1 == 'transit'
+                                                ? MapCommands.payTransitCard
+                                                : MapCommands.payCash;
+                                          }),
                                   child: Container(
                                     height: 30,
                                     alignment: Alignment.center,
@@ -687,37 +786,105 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                             ),
                         ],
                       ),
+                      if (_travelMode == 'taxi' || _travelMode == 'transit') ...[
+                        const SizedBox(height: 6),
+                        if (_travelMode == 'transit') ...[
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'İstanbulkart: ${formatMoney(wm.istanbulKartKurus, whole: true)}',
+                                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF4B5B4E)),
+                                ),
+                              ),
+                              GestureDetector(
+                                key: const Key('map_topup_card'),
+                                onTap: inAction
+                                    ? null
+                                    : () async {
+                                        final result = await ref.read(gameSessionProvider.notifier).topUpTransitCard(5000);
+                                        if (!mounted || !context.mounted) return;
+                                        showAppSnack(context, result.message, error: !result.ok);
+                                      },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(color: const Color(0xFFE8F4EF), borderRadius: BorderRadius.circular(99)),
+                                  child: const Text('+₺50 Yükle', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF1C8F7A))),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                        ],
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _PayChip(
+                                key: const Key('map_pay_cash'),
+                                label: _travelMode == 'taxi' ? 'Nakit' : 'Tek biniş',
+                                selected: _paymentMethod == MapCommands.payCash,
+                                onTap: inAction ? null : () => setState(() => _paymentMethod = MapCommands.payCash),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: _PayChip(
+                                key: Key(_travelMode == 'taxi' ? 'map_pay_bank_card' : 'map_pay_transit_card'),
+                                label: _travelMode == 'taxi'
+                                    ? (activeCards.isEmpty ? 'Banka kartı (yok)' : 'Banka kartı')
+                                    : 'İstanbulkart',
+                                selected: _paymentMethod ==
+                                    (_travelMode == 'taxi' ? MapCommands.payBankCard : MapCommands.payTransitCard),
+                                onTap: inAction
+                                    ? null
+                                    : () => setState(() {
+                                          _paymentMethod = _travelMode == 'taxi'
+                                              ? MapCommands.payBankCard
+                                              : MapCommands.payTransitCard;
+                                        }),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 8),
                       Row(
                         children: [
                           Expanded(
                             child: Text(
-                              '${quote.distanceKm.toStringAsFixed(1)} km · ~${quote.minutes} dk'
-                              ' · Varış ${GameClock.formatMinuteOfDay((session.state.time.minuteOfDay + quote.minutes) % 1440)}'
-                              '${quote.costKurus > 0 ? ' · ${formatMoney(quote.costKurus, whole: true)}' : ' · ücretsiz'}',
+                              '${quote.distanceKm.toStringAsFixed(1)} km · $detail'
+                              ' · Varış ${GameClock.formatMinuteOfDay((session.state.time.absoluteGameMinutes + quote.minutes) % 1440)}'
+                              '${cost > 0 ? ' · ${formatMoney(cost, whole: true)}' : ' · ücretsiz'}',
                               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF6E7B6E)),
                             ),
                           ),
+                          const SizedBox(width: 6),
                           FilledButton(
                             key: const Key('map_travel_button'),
                             onPressed: inAction
                                 ? null
                                 : () async {
                                     final notifier = ref.read(gameSessionProvider.notifier);
+                                    final cardId = activeCards.isEmpty ? null : activeCards.first.id;
                                     final result = b.isBuilding
-                                        ? await notifier.startTravel(targetId: b.id, mode: _travelMode)
+                                        ? await notifier.startTravel(
+                                            targetId: b.id,
+                                            mode: _travelMode,
+                                            paymentMethod: paymentMode,
+                                            cardId: cardId,
+                                          )
                                         : await notifier.startTravelToPoint(
                                             targetId: b.id,
                                             targetName: b.name,
                                             lat: b.lat,
                                             lon: b.lon,
                                             mode: _travelMode,
+                                            paymentMethod: paymentMode,
+                                            cardId: cardId,
                                           );
                                     if (!mounted || !context.mounted) return;
                                     if (result.ok) {
                                       setState(() {
-                                        _routeTarget = null;
-                                        _route = null;
                                         _selected = null;
                                         _selectedPoi = null;
                                       });
@@ -740,6 +907,40 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
             child: Text('© OpenStreetMap contributors · ODbL', style: TextStyle(fontSize: 8.5, color: Color(0xCC1F2A21))),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PayChip extends StatelessWidget {
+  const _PayChip({super.key, required this.label, required this.selected, this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        height: 28,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF2F6FED) : const Color(0xFFF1F5F2),
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            color: selected ? Colors.white : const Color(0xFF4B5B4E),
+          ),
+        ),
       ),
     );
   }

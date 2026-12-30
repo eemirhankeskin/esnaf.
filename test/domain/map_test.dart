@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:is_simulasyonu/core/game_exception.dart';
+import 'package:is_simulasyonu/domain/commands/banking_commands.dart';
+import 'package:is_simulasyonu/domain/commands/card_commands.dart';
 import 'package:is_simulasyonu/domain/commands/map_commands.dart';
 import 'package:is_simulasyonu/domain/entities/finance.dart';
 import 'package:is_simulasyonu/domain/finance/ledger.dart';
@@ -88,7 +90,10 @@ void main() {
     expect(() => LedgerMath.assertBalanced(taxiOut.state), returnsNormally);
 
     final transitOut = MapCommands.travelTo(base: taxiOut.state, content: content, targetId: 'store', mode: 'transit');
-    expect(transitOut.state.finance.accounts[Accounts.other], taxi.costKurus + transit.costKurus);
+    expect(
+      transitOut.state.finance.accounts[Accounts.other],
+      taxi.costKurus + transit.costForPayment('cash'),
+    );
     expect(transitOut.state.worldMap.lat, MapCommands.storeLat);
     expect(transitOut.state.worldMap.currentBuildingId, 'store');
   });
@@ -106,18 +111,23 @@ void main() {
     ).state;
     expect(out.time.isAction, isTrue);
     expect(out.time.activeActionId, 'travel:walk:${def.id}');
-    expect(out.worldMap.discoveredPlaceIds, contains(def.id));
+    expect(out.worldMap.discoveredPlaceIds, isNot(contains(def.id)), reason: 'varışta keşfedilir');
+    expect(out.worldMap.currentBuildingId, isNot(def.id), reason: 'konum varışta güncellenir');
+    expect(out.worldMap.lat, base.worldMap.lat);
     expect(out.worldMap.activeRoute, isNotNull);
     expect(out.worldMap.activeRoute!.targetId, def.id);
     expect(out.worldMap.activeRoute!.targetName, def.name);
     expect(out.worldMap.activeRoute!.mode, 'walk');
+    expect(out.worldMap.activeRoute!.startGameMinutes, out.time.absoluteGameMinutes);
     expect(out.worldMap.activeRoute!.arrivalGameMinutes, out.time.absoluteGameMinutes + quote.minutes);
     expect(out.worldMap.activeRoute!.distanceMeters, greaterThan(0));
+    expect(out.worldMap.activeRoute!.fromLat, base.worldMap.lat);
+    expect(out.worldMap.activeRoute!.targetLat, def.lat);
   });
 
-  test('POI noktasına yolculuk yapılır; POI keşfedilir ve güncel yer olur', () {
+  test('POI noktasına eylemli yolculuk varışta tamamlanır; eylemsiz yolculuk anındadır', () {
     final base = fundedTestGame(content);
-    final out = MapCommands.travelToPoint(
+    final action = MapCommands.travelToPoint(
       base: base,
       content: content,
       targetId: 'poi_42',
@@ -127,14 +137,124 @@ void main() {
       mode: 'walk',
       actionLabel: 'Yürüyerek yolda',
     ).state;
-    expect(out.worldMap.currentPoiId, 'poi_42');
-    expect(out.worldMap.currentBuildingId, isNull);
-    expect(out.worldMap.discoveredPlaceIds, contains('poi_42'));
-    expect(out.worldMap.activeRoute?.targetName, 'Test Durağı');
-    expect(out.worldMap.lat, 40.985);
-    expect(out.worldMap.lon, 29.05);
-    expect(out.time.activeActionId, 'travel:walk:poi_42');
-    expect(() => LedgerMath.assertBalanced(out), returnsNormally);
+    expect(action.worldMap.activeRoute?.targetName, 'Test Durağı');
+    expect(action.worldMap.activeRoute?.isPoi, isTrue);
+    expect(action.worldMap.activeRoute?.targetLat, 40.985);
+    expect(action.worldMap.currentPoiId, isNull);
+    expect(action.worldMap.lat, base.worldMap.lat);
+    expect(action.time.activeActionId, 'travel:walk:poi_42');
+    expect(() => LedgerMath.assertBalanced(action), returnsNormally);
+
+    final direct = MapCommands.travelToPoint(
+      base: base,
+      content: content,
+      targetId: 'poi_42',
+      targetName: 'Test Durağı',
+      targetLat: 40.985,
+      targetLon: 29.05,
+      mode: 'walk',
+    ).state;
+    expect(direct.worldMap.currentPoiId, 'poi_42');
+    expect(direct.worldMap.currentBuildingId, isNull);
+    expect(direct.worldMap.discoveredPlaceIds, contains('poi_42'));
+    expect(direct.worldMap.activeRoute, isNull);
+    expect(direct.worldMap.lat, 40.985);
+    expect(direct.worldMap.lon, 29.05);
+  });
+
+  test('toplu taşıma: aktarma, İstanbulkart bakiyesi ve tek biniş ücreti', () {
+    final base = fundedTestGame(content);
+    final far = MapTravelMath.quote('transit', 40.99, 29.03, 41.10, 29.00);
+    expect(far.transfers, greaterThan(0));
+    expect(far.minutes, greaterThan(8));
+    expect(far.costKurus, MapTravelMath.transitFareKurus + far.transfers * MapTravelMath.transitTransferFareKurus);
+    expect(far.costForPayment('cash'), MapTravelMath.transitSingleFareKurus * (1 + far.transfers));
+    expect(far.costForPayment('transit_card'), far.costKurus);
+
+    // Kart bakiyesi yetersizken kartla binilemez.
+    expect(
+      () => MapCommands.travelTo(base: base, content: content, targetId: 'b_kadikoy_02', mode: 'transit', paymentMethod: 'transit_card'),
+      throwsA(isA<GameException>()),
+    );
+    // Yükleme kasadan düşer ve bakiyeye eklenir.
+    final beforeCash = base.finance.accounts[Accounts.cash]!;
+    final topped = MapCommands.topUpTransitCard(base: base, content: content, amountKurus: 5000).state;
+    expect(topped.worldMap.istanbulKartKurus, 5000);
+    expect(topped.finance.accounts[Accounts.cash], beforeCash - 5000);
+    final quote = MapCommands.quoteFor(base: topped, content: content, targetId: 'b_kadikoy_02', mode: 'transit');
+    final cardRide = MapCommands.travelTo(
+      base: topped,
+      content: content,
+      targetId: 'b_kadikoy_02',
+      mode: 'transit',
+      actionLabel: 'Toplu taşımada',
+      paymentMethod: 'transit_card',
+    ).state;
+    expect(cardRide.worldMap.istanbulKartKurus, 5000 - quote.costKurus);
+    expect(cardRide.finance.accounts[Accounts.other], topped.finance.accounts[Accounts.other]);
+    expect(() => LedgerMath.assertBalanced(cardRide), returnsNormally);
+
+    // Tek biniş nakit ödenir.
+    final cashQuote = MapCommands.quoteFor(base: base, content: content, targetId: 'b_kadikoy_02', mode: 'transit');
+    final cashRide = MapCommands.travelTo(
+      base: base,
+      content: content,
+      targetId: 'b_kadikoy_02',
+      mode: 'transit',
+      paymentMethod: 'cash',
+    ).state;
+    expect(cashRide.finance.accounts[Accounts.other], cashQuote.costForPayment('cash'));
+    expect(() => LedgerMath.assertBalanced(cashRide), returnsNormally);
+  });
+
+  test('taksi: bekleme süresi ve nakit ödeme', () {
+    final base = fundedTestGame(content);
+    final quote = MapTravelMath.quote('taxi', base.worldMap.lat, base.worldMap.lon, 40.98401, 29.0715);
+    expect(quote.waitMinutes, MapTravelMath.taxiWaitMinutes);
+    expect(quote.minutes, greaterThanOrEqualTo(quote.waitMinutes + 3));
+    final beforeCash = base.finance.accounts[Accounts.cash]!;
+    final out = MapCommands.travelTo(
+      base: base,
+      content: content,
+      targetId: 'b_kadikoy_02',
+      mode: 'taxi',
+      actionLabel: 'Taksiyle yolda',
+      paymentMethod: 'cash',
+    );
+    expect(out.message, contains('bekleme'));
+    expect(out.state.finance.accounts[Accounts.cash], beforeCash - quote.costKurus);
+    expect(out.state.time.activeActionId, 'travel:taxi:b_kadikoy_02');
+    expect(out.state.worldMap.activeRoute?.mode, 'taxi');
+    expect(() => LedgerMath.assertBalanced(out.state), returnsNormally);
+  });
+
+  test('taksi banka kartıyla ödenebilir; kart yoksa reddedilir', () {
+    var state = fundedTestGame(content);
+    expect(
+      () => MapCommands.travelTo(base: state, content: content, targetId: 'b_kadikoy_02', mode: 'taxi', paymentMethod: 'bank_card'),
+      throwsA(isA<GameException>()),
+    );
+    state = BankingCommands.openDemandAccount(base: state, content: content, bankId: 'bank_tarim').state;
+    state = BankingCommands.depositToDemand(base: state, content: content, bankId: 'bank_tarim', amountKurus: 5000000).state;
+    state = CardCommands.applyDebitCard(base: state, content: content, bankId: 'bank_tarim').state;
+    final cardId = state.banking.cards.single.id;
+    final quote = MapCommands.quoteFor(base: state, content: content, targetId: 'b_kadikoy_02', mode: 'taxi');
+    final demandBefore = state.banking.demandOf('bank_tarim');
+    final otherBefore = state.finance.accounts[Accounts.other]!;
+    final out = MapCommands.travelTo(
+      base: state,
+      content: content,
+      targetId: 'b_kadikoy_02',
+      mode: 'taxi',
+      paymentMethod: 'bank_card',
+      cardId: cardId,
+    );
+    expect(out.message, contains('Kartla'));
+    expect(out.state.banking.demandOf('bank_tarim'), demandBefore - quote.costKurus);
+    expect(out.state.finance.accounts[Accounts.other], otherBefore + quote.costKurus);
+    expect(out.state.worldMap.currentBuildingId, 'b_kadikoy_02');
+    expect(out.state.worldMap.discoveredPlaceIds, contains('b_kadikoy_02'));
+    expect(() => LedgerMath.assertBalanced(out.state), returnsNormally);
   });
 
   test('nakit yoksa ücretli ulaşım reddedilir; geçersiz mod ve hedef reddedilir', () {
