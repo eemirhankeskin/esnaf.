@@ -141,6 +141,57 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Telefon uygulamasında güven/ilişki barları ve canlı sayaçlı sesli arama', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await newGame(tester);
+
+    await tester.tap(find.byKey(const Key('dock_app_phone')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('contact_npc_anne')));
+    await tester.pumpAndSettle();
+    expect(find.text('Güven'), findsOneWidget);
+    expect(find.text('İlişki'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('call_button_npc_anne')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('call_end_button')), findsOneWidget);
+    expect(find.text('Aranıyor…'), findsOneWidget);
+
+    // Sayaç gerçek zamanlı ilerler; kapatınca 1 zaman bloğu harcanır ve süre kaydedilir.
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('00:03'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('call_end_button')));
+    await tester.pumpAndSettle();
+
+    final state = repo.slots[1]!.state;
+    expect(state.social.player.timeSlotsLeft, 3);
+    expect(state.social.npcs['npc_anne']!.relationship, 85);
+    expect(state.phone.calls, hasLength(1));
+    expect(state.phone.calls.first.npcId, 'npc_anne');
+    expect(state.phone.calls.first.durationSeconds, 3);
+    expect(find.text('Son Aramalar · 1'), findsOneWidget);
+    expect(find.text('3 sn'), findsWidgets);
+
+    // Arama süresi her görüşmede değişkenlik gösterebilir (sayaç gerçek zamanlı).
+    await tester.tap(find.byKey(const Key('contact_npc_anne')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('call_button_npc_anne')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Aranıyor…'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.text('Görüşme sürüyor'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('00:05'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('call_end_button')));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.phone.calls, hasLength(2));
+    expect(repo.slots[1]!.state.phone.calls.last.durationSeconds, 5);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('ana ekran sayfaları ve dock: 4 sabit uygulama, Şirketim ikinci sayfada', (tester) async {
     final repo = MemoryGameRepository();
     await pumpApp(tester, repo);

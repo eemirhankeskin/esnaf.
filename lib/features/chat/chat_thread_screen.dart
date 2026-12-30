@@ -191,35 +191,21 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
               ),
             ),
           ),
-          // İlişki özeti ve gündem şeridi
+          // Gündem şeridi (güven/ilişki barları yalnızca Telefon uygulamasında gösterilir)
           Container(
             color: const Color(0xFF1D9A5B),
-            padding: const EdgeInsets.fromLTRB(14, 6, 14, 7),
-            child: Column(
+            padding: const EdgeInsets.fromLTRB(14, 7, 14, 8),
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(child: _MiniStat(label: 'Güven', value: npc.trust)),
-                    const SizedBox(width: 10),
-                    Expanded(child: _MiniStat(label: 'İlişki', value: npc.relationship)),
-                    const SizedBox(width: 10),
-                    Expanded(child: _MiniStat(label: 'Sadakat', value: npc.loyalty)),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                Row(
-                  children: [
-                    const Icon(Icons.flag_outlined, size: 13, color: Color(0xFFD6F5E2)),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: Text(
-                        'Gündem: ${goal.label} · ${goal.needLevel}/100',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
+                const Icon(Icons.flag_outlined, size: 13, color: Color(0xFFD6F5E2)),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    'Gündem: ${goal.label} · ${goal.needLevel}/100',
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),
@@ -418,43 +404,6 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({required this.label, required this.value});
-  final String label;
-  final int value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: Text(label, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  Text('$value', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Colors.white)),
-                ],
-              ),
-              const SizedBox(height: 3),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(99),
-                child: LinearProgressIndicator(
-                  value: (value / 100).clamp(0.0, 1.0).toDouble(),
-                  minHeight: 4,
-                  backgroundColor: Colors.white.withValues(alpha: 0.25),
-                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFB9F6CA)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

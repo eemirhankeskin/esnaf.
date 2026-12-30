@@ -99,6 +99,30 @@ abstract final class PhoneCommands {
     return CommandOutcome(state: state, journal: const [], message: 'Tüm bildirimler okundu.');
   }
 
+  static CommandOutcome recordCall({
+    required GameState base,
+    required GameContent content,
+    required String npcId,
+    required int durationSeconds,
+  }) {
+    if (content.npcsById[npcId] == null) throw const GameException('Kişi bulunamadı.');
+    final state = nextRevisionState(base);
+    final seconds = durationSeconds < 1 ? 1 : durationSeconds;
+    state.phone.calls.add(
+      PhoneCall(
+        id: state.allocateId('call'),
+        npcId: npcId,
+        day: state.currentDayNumber,
+        durationSeconds: seconds,
+      ),
+    );
+    if (state.phone.calls.length > 60) {
+      state.phone.calls.removeRange(0, state.phone.calls.length - 60);
+    }
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(state: state, journal: const [], message: 'Arama kaydedildi.');
+  }
+
   static CommandOutcome togglePinNote({
     required GameState base,
     required GameContent content,

@@ -192,8 +192,9 @@ void main() {
     expect(find.text('Nermin Hanım'), findsOneWidget);
     await tester.tap(find.text('Nermin Hanım'));
     await tester.pumpAndSettle();
-    expect(find.text('Güven'), findsOneWidget);
-    expect(find.text('İlişki'), findsOneWidget);
+    // Güven/ilişki barları WhattApp'da görünmez; yalnızca Telefon uygulamasındadır.
+    expect(find.text('Güven'), findsNothing);
+    expect(find.text('İlişki'), findsNothing);
     await tester.tap(find.byKey(const Key('chat_option_hal')));
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.social.messages, isNotEmpty);
@@ -270,7 +271,7 @@ void main() {
     expect(find.text('Tarım Bankası Temsilcisi'), findsOneWidget);
     await tester.tap(find.text('Tarım Bankası Temsilcisi'));
     await tester.pumpAndSettle();
-    expect(find.text('Güven'), findsOneWidget);
+    expect(find.text('Güven'), findsNothing);
     await tester.tap(find.byKey(const Key('chat_option_oranlar')));
     await tester.pumpAndSettle();
     final npc = repo.slots[1]!.state.social.npcs['npc_banka_tarim']!;

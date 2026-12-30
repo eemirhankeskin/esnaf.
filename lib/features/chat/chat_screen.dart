@@ -164,7 +164,6 @@ class _ChatRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = session.state;
-    final npcState = SocialOps.viewNpc(state, npc);
     final last = SocialOps.lastMessage(state, npc.id);
     final unread = state.social.unreadFor(npc.id);
     final preview = last == null ? npc.bio : '${last.fromPlayer ? 'Sen: ' : ''}${last.text}';
@@ -233,8 +232,6 @@ class _ChatRow extends StatelessWidget {
                             decoration: BoxDecoration(color: waLight, borderRadius: BorderRadius.circular(99)),
                             child: Text('$unread yeni', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: waGreen)),
                           ),
-                          const SizedBox(width: 6),
-                          Text('%${npcState.relationship}', style: const TextStyle(fontSize: 10.5, color: Color(0xFF8A978C))),
                         ],
                       ),
                     ],

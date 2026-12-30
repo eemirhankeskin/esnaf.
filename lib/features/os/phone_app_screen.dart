@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../domain/social/social_ops.dart';
 import '../chat/chat_thread_screen.dart';
 import '../shared/soft_widgets.dart';
+import 'call_screen.dart';
 
 /// iOS Telefon benzeri uygulama: kişi listesi ve arama sayfası.
 class PhoneAppScreen extends StatelessWidget {
@@ -45,6 +46,49 @@ class PhoneAppScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
+        if (state.phone.calls.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
+            child: Text('Son Aramalar · ${state.phone.calls.length}', style: AppText.small.copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+          ),
+          Container(
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+            child: Column(
+              children: [
+                for (var i = 0; i < state.phone.calls.length && i < 5; i++) ...[
+                  if (i > 0) const Divider(height: 1, indent: 62, color: AppColors.divider),
+                  Builder(builder: (context) {
+                    final call = state.phone.calls[state.phone.calls.length - 1 - i];
+                    final npc = content.npcsById[call.npcId];
+                    if (npc == null) return const SizedBox.shrink();
+                    return Padding(
+                      key: Key('call_log_${call.id}'),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      child: Row(
+                        children: [
+                          InitialsAvatar(name: npc.name, size: 38),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(npc.name, style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                Text('${session.clock.shortDateForDayNumber(call.day == 0 ? 1 : call.day)} · giden arama', style: AppText.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.call_made_rounded, size: 15, color: Color(0xFF2BB24C)),
+                          const SizedBox(width: 4),
+                          Text(formatCallDuration(call.durationSeconds), style: AppText.small.copyWith(fontWeight: FontWeight.w700, color: AppColors.text)),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ],
+            ),
+          ),
+        ],
         for (final c in categories) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
@@ -119,8 +163,12 @@ class _ContactCallSheet extends ConsumerWidget {
     Future<void> call() async {
       final navigator = Navigator.of(context);
       navigator.pop();
-      final result = await ref.read(gameSessionProvider.notifier).spendTimeWithNpc(npcId);
-      if (rootContext.mounted) showAppSnack(rootContext, result.message, error: !result.ok);
+      final summary = await navigator.push<String>(
+        MaterialPageRoute<String>(builder: (_) => CallScreen(npcId: npcId)),
+      );
+      if (rootContext.mounted && summary != null) {
+        showAppSnack(rootContext, summary, error: !summary.contains('görüşüldü'));
+      }
     }
 
     return SoftSheetBody(

@@ -286,6 +286,10 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         ),
       );
 
+  Future<CommandResult> recordCall(String npcId, int durationSeconds) => _mutate(
+        (s, c, _) => PhoneCommands.recordCall(base: s, content: c, npcId: npcId, durationSeconds: durationSeconds),
+      );
+
   Future<CommandResult> markNotificationRead(String notificationId) {
     final current = _session;
     if (current == null) return Future.value(const CommandResult(false, 'Aktif oturum yok.'));
