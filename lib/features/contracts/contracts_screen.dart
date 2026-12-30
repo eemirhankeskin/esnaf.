@@ -312,48 +312,7 @@ class _ContractsScreenState extends ConsumerState<ContractsScreen> {
     );
   }
 
-  Widget _postTab(GameSession session) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFFFE38A))),
-          child: Column(
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(color: sbYellowSoft, borderRadius: BorderRadius.circular(18)),
-                child: const Icon(Icons.add_business_rounded, size: 28, color: Color(0xFF9A7400)),
-              ),
-              const SizedBox(height: 12),
-              const Text('İlan Ver', style: AppText.cardTitle),
-              const SizedBox(height: 6),
-              const Text(
-                'Dükkânını kiraya verme, satışa çıkarma ve yeni şube için ilan verme özelliği ileride bu sekmede olacak. '
-                'Şimdilik ilanları keşfedebilir, favorilere ekleyebilir ve mülk sahipleriyle pazarlık yapabilirsin.',
-                style: AppText.small,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                decoration: BoxDecoration(color: sbYellowSoft.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(12)),
-                child: Row(
-                  children: [
-                    const Icon(Icons.storefront_rounded, size: 17, color: sbInk),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text('Mevcut dükkânın: ${session.state.store.name}', style: AppText.small.copyWith(color: sbInk, fontWeight: FontWeight.w700))),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _postTab(GameSession session) => _PostListingTab(session: session);
 
   Widget _messagesTab(GameSession session, List<NpcDef> landlords) {
     final s = session.state;
@@ -833,6 +792,240 @@ class _BottomBar extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PostListingTab extends ConsumerStatefulWidget {
+  const _PostListingTab({required this.session});
+  final GameSession session;
+
+  @override
+  ConsumerState<_PostListingTab> createState() => _PostListingTabState();
+}
+
+class _PostListingTabState extends ConsumerState<_PostListingTab> {
+  final TextEditingController _priceCtrl = TextEditingController();
+  String _kind = 'kira';
+  String? _error;
+  bool _busy = false;
+  bool _initialized = false;
+
+  @override
+  void dispose() {
+    _priceCtrl.dispose();
+    super.dispose();
+  }
+
+  int _defaultPrice(GameSession session) {
+    final state = session.state;
+    final property = session.content.propertiesById[state.store.propertyId];
+    if (property == null) return 0;
+    if (_kind == 'satis' && property.isForSale) return PropertyMarket.currentSalePrice(state, property);
+    final rent = PropertyMarket.currentRent(state, property);
+    return rent > 0 ? rent : (property.monthlyRentKurus > 0 ? property.monthlyRentKurus : 1000000);
+  }
+
+  Future<void> _publish() async {
+    if (_busy) return;
+    final price = parseTlToKurus(_priceCtrl.text);
+    if (price == null) {
+      setState(() => _error = 'Geçerli bir fiyat gir (ör. 19500).');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final result = await ref.read(gameSessionProvider.notifier).createOwnListing(kind: _kind, priceKurus: price);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (!result.ok) _error = result.message;
+    });
+    if (result.ok) showAppSnack(context, result.message);
+  }
+
+  Future<void> _remove(OwnListing listing) async {
+    final result = await ref.read(gameSessionProvider.notifier).removeOwnListing(listing.id);
+    if (!mounted) return;
+    showAppSnack(context, result.message, error: !result.ok);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = ref.watch(gameSessionProvider).valueOrNull ?? widget.session;
+    final state = session.state;
+    final store = state.store;
+    final storeProperty = session.content.propertiesById[store.propertyId];
+    final active = state.contracts.activeOwnListings;
+    if (!_initialized) {
+      _initialized = true;
+      _priceCtrl.text = editableTl(_defaultPrice(session));
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFFFE38A))),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(color: sbYellowSoft, borderRadius: BorderRadius.circular(14)),
+                    child: const Icon(Icons.add_business_rounded, size: 24, color: Color(0xFF9A7400)),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('İlan Ver', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1F1B0C))),
+                        Text('Dükkânın için kira veya satış ilanı oluştur.', style: TextStyle(fontSize: 11.5, color: Color(0xFF7A6A3A))),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                decoration: BoxDecoration(color: sbYellowSoft.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(11)),
+                child: Row(
+                  children: [
+                    const Icon(Icons.storefront_rounded, size: 16, color: sbInk),
+                    const SizedBox(width: 7),
+                    Expanded(child: Text('Dükkânın: ${store.name}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: sbInk), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: _KindChip(label: 'Kiralık', selected: _kind == 'kira', key: const Key('own_listing_kind_kira'), onTap: () => setState(() {
+                    _kind = 'kira';
+                    _priceCtrl.text = editableTl(_defaultPrice(session));
+                  }))),
+                  const SizedBox(width: 8),
+                  Expanded(child: _KindChip(label: 'Satılık', selected: _kind == 'satis', key: const Key('own_listing_kind_satis'), onTap: () => setState(() {
+                    _kind = 'satis';
+                    _priceCtrl.text = editableTl(_defaultPrice(session));
+                  }))),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: const Key('own_listing_price_field'),
+                controller: _priceCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: _kind == 'kira' ? 'Aylık kira (₺)' : 'Satış fiyatı (₺)',
+                  hintText: 'Ör. 19500',
+                  prefixIcon: const Icon(Icons.sell_outlined, size: 18),
+                ),
+              ),
+              if (storeProperty != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Piyasa referansı: ${formatMoney(_kind == 'kira' ? PropertyMarket.currentRent(state, storeProperty) : PropertyMarket.currentSalePrice(state, storeProperty), whole: true)} · ${session.content.location(storeProperty.locationId).name}',
+                  style: const TextStyle(fontSize: 10.5, color: Color(0xFF8A7A50)),
+                ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(_error!, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFB4453C))),
+              ],
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 44,
+                child: FilledButton.icon(
+                  key: const Key('own_listing_publish'),
+                  onPressed: _busy ? null : _publish,
+                  icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.campaign_rounded, size: 18),
+                  label: const Text('İlanı Yayınla', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                  style: FilledButton.styleFrom(backgroundColor: sbInk, foregroundColor: sbYellow, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 6),
+          child: Text('Yayındaki İlanlarım · ${active.length}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF6E5C28))),
+        ),
+        if (active.isEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(16)),
+            child: const Text('Henüz yayında ilanın yok. Yukarıdaki formla dükkânın için ilan oluşturabilirsin.', style: TextStyle(fontSize: 12, color: Color(0xFF8A7A50)), textAlign: TextAlign.center),
+          )
+        else
+          for (final listing in active.reversed) ...[
+            Container(
+              key: Key('own_listing_${listing.id}'),
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.fromLTRB(13, 11, 10, 11),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFFFE38A))),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(color: sbYellowSoft, borderRadius: BorderRadius.circular(11)),
+                    child: Icon(listing.kind == 'kira' ? Icons.vpn_key_rounded : Icons.home_work_rounded, size: 18, color: sbInk),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${store.name} · ${listing.kind == 'kira' ? 'Kiralık' : 'Satılık'}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF1F1B0C)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text('${formatMoney(listing.priceKurus, whole: true)}${listing.kind == 'kira' ? ' / ay' : ''} · ${session.clock.shortDateForDayNumber(listing.day == 0 ? 1 : listing.day)}', style: const TextStyle(fontSize: 11, color: Color(0xFF7A6A3A))),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    key: Key('own_listing_remove_${listing.id}'),
+                    onPressed: () => _remove(listing),
+                    style: TextButton.styleFrom(foregroundColor: const Color(0xFFB4453C), padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: const Size(0, 32)),
+                    child: const Text('Kaldır', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+      ],
+    );
+  }
+}
+
+class _KindChip extends StatelessWidget {
+  const _KindChip({super.key, required this.label, required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 38,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? sbInk : Colors.white,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: selected ? sbInk : const Color(0xFFE0D6B4)),
+        ),
+        child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: selected ? sbYellow : sbInk)),
       ),
     );
   }

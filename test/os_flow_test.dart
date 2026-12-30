@@ -74,10 +74,13 @@ void main() {
     expect(s.phone.notifications.first.appId, 'bank_tarim');
     expect(s.phone.notifications.first.body, contains('Nermin Hanım'));
     expect(find.textContaining('gönderildi'), findsWidgets);
+    // Uygulama içindeyken üstten canlı bildirim balonu düşer.
+    expect(find.byKey(const Key('os_banner')), findsOneWidget);
 
     // Ana ekrana dön, üstten aşağı çekerek bildirim merkezini aç.
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('os_banner')), findsNothing);
     await tester.tap(find.byKey(const Key('phone_home_button')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('advance_day_button')), findsOneWidget);
@@ -245,6 +248,39 @@ void main() {
     await tester.tap(find.byKey(const Key('safari_tile_rakipler')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Bizim fiyat endeksimiz'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Sahibi.com İlan ver sekmesinde kendi dükkânın için ilan yayınlanır ve kaldırılır', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await newGame(tester);
+
+    await tester.tap(find.byKey(const Key('app_icon_classifieds')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sahibinden_tab_2')));
+    await tester.pumpAndSettle();
+    expect(find.text('İlan Ver'), findsOneWidget);
+    expect(find.text('Yayındaki İlanlarım · 0'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('own_listing_price_field')), '25000');
+    await tester.tap(find.byKey(const Key('own_listing_publish')));
+    await tester.pumpAndSettle();
+    final listings = repo.slots[1]!.state.contracts.activeOwnListings;
+    expect(listings, hasLength(1));
+    expect(listings.first.kind, 'kira');
+    expect(listings.first.priceKurus, 2500000);
+    expect(find.text('Yayındaki İlanlarım · 1'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    final removeButton = find.byKey(Key('own_listing_remove_${listings.first.id}'));
+    await tester.ensureVisible(removeButton);
+    await tester.pumpAndSettle();
+    await tester.tap(removeButton);
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.contracts.activeOwnListings, isEmpty);
+    expect(find.text('Yayındaki İlanlarım · 0'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -146,11 +146,51 @@ class Contract {
       );
 }
 
+/// Oyuncunun Sahibi.com'da kendi dükkânı için oluşturduğu ilan.
+class OwnListing {
+  OwnListing({
+    required this.id,
+    required this.propertyId,
+    required this.kind,
+    required this.priceKurus,
+    required this.day,
+    this.active = true,
+  });
+
+  final String id;
+  final String propertyId;
+
+  /// `kira` veya `satis`.
+  final String kind;
+  final int priceKurus;
+  final int day;
+  bool active;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'propertyId': propertyId,
+        'kind': kind,
+        'priceKurus': priceKurus,
+        'day': day,
+        'active': active,
+      };
+
+  factory OwnListing.fromJson(Map<String, dynamic> j) => OwnListing(
+        id: j['id'] as String,
+        propertyId: j['propertyId'] as String? ?? 'prop_merkez',
+        kind: j['kind'] as String? ?? 'kira',
+        priceKurus: _i(j, 'priceKurus'),
+        day: _i(j, 'day'),
+        active: j['active'] as bool? ?? true,
+      );
+}
+
 class ContractsState {
-  ContractsState({List<Contract>? contracts, List<String>? favorites, Map<String, int>? negotiatedRents})
+  ContractsState({List<Contract>? contracts, List<String>? favorites, Map<String, int>? negotiatedRents, List<OwnListing>? ownListings})
       : contracts = contracts ?? [],
         favorites = favorites ?? [],
-        negotiatedRents = negotiatedRents ?? {};
+        negotiatedRents = negotiatedRents ?? {},
+        ownListings = ownListings ?? [];
 
   factory ContractsState.empty() => ContractsState();
 
@@ -161,6 +201,11 @@ class ContractsState {
 
   /// WhatsApp pazarlığıyla mülk bazında anlaşılan indirimli aylık kira (kuruş).
   final Map<String, int> negotiatedRents;
+
+  /// Oyuncunun Sahibi.com'da verdiği kendi ilanları.
+  final List<OwnListing> ownListings;
+
+  List<OwnListing> get activeOwnListings => ownListings.where((l) => l.active).toList();
 
   /// Şu an yürürlükteki kira sözleşmesi (yoksa null).
   Contract? get activeLease {
@@ -178,6 +223,7 @@ class ContractsState {
         'contracts': contracts.map((e) => e.toJson()).toList(),
         'favorites': favorites,
         'negotiatedRents': negotiatedRents,
+        'ownListings': ownListings.map((e) => e.toJson()).toList(),
       };
 
   factory ContractsState.fromJson(Map<String, dynamic>? j) {
@@ -189,6 +235,9 @@ class ContractsState {
       favorites: ((j['favorites'] as List?) ?? const []).map((e) => e.toString()).toList(),
       negotiatedRents: ((j['negotiatedRents'] as Map?) ?? const {})
           .map((k, v) => MapEntry(k.toString(), (v as num).round())),
+      ownListings: ((j['ownListings'] as List?) ?? const [])
+          .map((e) => OwnListing.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
     );
   }
 }

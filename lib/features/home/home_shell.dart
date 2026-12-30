@@ -22,6 +22,8 @@ import '../os/mail_app_screen.dart';
 import '../os/notes_app_screen.dart';
 import '../modules/reports_screen.dart';
 import '../os/notification_center.dart';
+import '../os/os_app_registry.dart';
+import '../os/os_banner.dart';
 import '../os/os_home_screen.dart';
 import '../os/os_router.dart';
 import '../os/phone_app_frame.dart';
@@ -163,9 +165,58 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     }
   }
 
+  void _showBannerFor(String appId, String title, String body) {
+    if (!mounted) return;
+    final app = osAppById(appId);
+    showOsBanner(
+      context,
+      icon: app?.icon ?? Icons.notifications_rounded,
+      foreground: app?.foreground ?? AppColors.primary,
+      background: app?.background ?? AppColors.surfaceMuted,
+      title: title,
+      body: body,
+      onTap: () => _openTarget(appId),
+    );
+  }
+
+  /// Yeni banka bildirimi, inisiyatif mesajı veya mail geldiğinde, bir uygulama
+  /// açıkken üstten kısa süreli bildirim balonu gösterir.
+  void _onSessionChanged(GameSession? previous, GameSession? next) {
+    if (!mounted || previous == null || next == null) return;
+    // Yalnızca bir uygulama açıkken göster (ana ekranda rapor/akış bozulmasın).
+    if (ModalRoute.of(context)?.isCurrent ?? true) return;
+    final prevNotifs = previous.state.phone.notifications;
+    final nextNotifs = next.state.phone.notifications;
+    if (nextNotifs.isNotEmpty && (prevNotifs.isEmpty || nextNotifs.first.id != prevNotifs.first.id)) {
+      final n = nextNotifs.first;
+      _showBannerFor(n.appId, n.title, n.body);
+      return;
+    }
+    final prevMsgs = previous.state.social.messages;
+    final nextMsgs = next.state.social.messages;
+    if (nextMsgs.length > prevMsgs.length) {
+      final m = nextMsgs.last;
+      if (!m.fromPlayer && m.proactive && !m.read) {
+        final npc = next.content.npcsById[m.npcId];
+        if (npc != null) {
+          _showBannerFor('whatsapp', npc.name, m.text);
+          return;
+        }
+      }
+    }
+    final prevInbox = previous.state.inbox;
+    final nextInbox = next.state.inbox;
+    if (nextInbox.isNotEmpty && (prevInbox.isEmpty || nextInbox.first.id != prevInbox.first.id)) {
+      _showBannerFor('mail', nextInbox.first.title, nextInbox.first.body);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = widget.session;
+    ref.listen<AsyncValue<GameSession?>>(gameSessionProvider, (previous, next) {
+      _onSessionChanged(previous?.valueOrNull, next.valueOrNull);
+    });
     return Scaffold(
       backgroundColor: AppColors.bgTop,
       resizeToAvoidBottomInset: true,

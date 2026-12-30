@@ -247,6 +247,14 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         (s, c, _) => ContractCommands.buyCurrentProperty(base: s, content: c),
       );
 
+  Future<CommandResult> createOwnListing({required String kind, required int priceKurus}) => _mutate(
+        (s, c, _) => ContractCommands.createOwnListing(base: s, content: c, kind: kind, priceKurus: priceKurus),
+      );
+
+  Future<CommandResult> removeOwnListing(String listingId) => _mutate(
+        (s, c, _) => ContractCommands.removeOwnListing(base: s, content: c, listingId: listingId),
+      );
+
   Future<CommandResult> toggleFavoriteProperty(String propertyId) => _mutate(
         (s, c, _) => ContractCommands.toggleFavoriteProperty(base: s, content: c, propertyId: propertyId),
       );

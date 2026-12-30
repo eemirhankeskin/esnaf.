@@ -39,6 +39,14 @@ void main() {
     expect(dynamicSale, greaterThan(sale.salePriceKurus));
   });
 
+  test('üçüncü günde yakın çevreden cevapsız arama ve Telefon bildirimi gelir', () {
+    final out = runDays(content, newTestGame(content), 3);
+    final missed = out.state.phone.calls.where((c) => c.missed && !c.outgoing).toList();
+    expect(missed, isNotEmpty);
+    expect(missed.first.durationSeconds, 0);
+    expect(out.state.phone.notifications.any((n) => n.appId == 'phone' && n.body.contains('Cevapsız arama')), isTrue);
+  });
+
   test('kredi taksiti ödenince banka bildirimi oluşur', () {
     final start = takeLoanForTest(content, fundedTestGame(content));
     final out = runDays(content, start, 32);

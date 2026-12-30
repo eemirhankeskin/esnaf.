@@ -54,10 +54,14 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
       padding: const EdgeInsets.only(bottom: 170),
       cacheExtent: 900,
       children: [
-        PageHeader(
-          title: 'Pazar',
-          trailing: SoftPill(formatMoney(cash, whole: true), icon: Icons.account_balance_wallet_outlined),
-          padding: const EdgeInsets.fromLTRB(22, 22, 22, 12),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+          child: Row(
+            children: [
+              const Expanded(child: Text('Alışveriş ve tedarik', style: AppText.small)),
+              SoftPill(formatMoney(cash, whole: true), icon: Icons.account_balance_wallet_outlined),
+            ],
+          ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),

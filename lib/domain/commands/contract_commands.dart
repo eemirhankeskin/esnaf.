@@ -291,4 +291,46 @@ abstract final class ContractCommands {
       message: '${property.name} satın alındı (${formatMoney(price, whole: true)}). Artık kira ödemiyorsun.',
     );
   }
+
+  /// Sahibi.com "İlan ver": oyuncu kendi dükkânı için kira/satış ilanı yayınlar.
+  static CommandOutcome createOwnListing({
+    required GameState base,
+    required GameContent content,
+    required String kind,
+    required int priceKurus,
+  }) {
+    if (kind != 'kira' && kind != 'satis') throw const GameException('İlan türü kira veya satış olmalı.');
+    if (priceKurus <= 0) throw const GameException('İlan fiyatı sıfırdan büyük olmalı.');
+    final property = content.propertiesById[base.store.propertyId];
+    if (property == null) throw const GameException('Dükkân bilgisi bulunamadı.');
+    final state = nextRevisionState(base);
+    final listing = OwnListing(
+      id: state.allocateId('ownlisting'),
+      propertyId: property.id,
+      kind: kind,
+      priceKurus: priceKurus,
+      day: state.currentDayNumber,
+    );
+    state.contracts.ownListings.add(listing);
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(
+      state: state,
+      journal: const [],
+      message: '${property.name} için ${kind == 'kira' ? 'kiralık' : 'satılık'} ilanın yayınlandı: ${formatMoney(priceKurus, whole: true)}.',
+    );
+  }
+
+  /// Sahibi.com'da verilen kendi ilanını yayından kaldırır.
+  static CommandOutcome removeOwnListing({
+    required GameState base,
+    required GameContent content,
+    required String listingId,
+  }) {
+    final index = base.contracts.ownListings.indexWhere((l) => l.id == listingId && l.active);
+    if (index < 0) throw const GameException('Aktif ilan bulunamadı.');
+    final state = nextRevisionState(base);
+    state.contracts.ownListings[index].active = false;
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(state: state, journal: const [], message: 'İlan yayından kaldırıldı.');
+  }
 }

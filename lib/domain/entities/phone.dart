@@ -87,6 +87,7 @@ class PhoneCall {
     required this.day,
     required this.durationSeconds,
     this.outgoing = true,
+    this.missed = false,
   });
 
   final String id;
@@ -94,6 +95,7 @@ class PhoneCall {
   final int day;
   final int durationSeconds;
   final bool outgoing;
+  final bool missed;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -101,6 +103,7 @@ class PhoneCall {
         'day': day,
         'durationSeconds': durationSeconds,
         'outgoing': outgoing,
+        'missed': missed,
       };
 
   factory PhoneCall.fromJson(Map<String, dynamic> j) => PhoneCall(
@@ -109,6 +112,7 @@ class PhoneCall {
         day: _i(j, 'day'),
         durationSeconds: _i(j, 'durationSeconds'),
         outgoing: j['outgoing'] as bool? ?? true,
+        missed: j['missed'] as bool? ?? false,
       );
 }
 

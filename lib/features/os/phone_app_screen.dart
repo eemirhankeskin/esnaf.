@@ -61,26 +61,41 @@ class PhoneAppScreen extends StatelessWidget {
                     final call = state.phone.calls[state.phone.calls.length - 1 - i];
                     final npc = content.npcsById[call.npcId];
                     if (npc == null) return const SizedBox.shrink();
-                    return Padding(
+                    return InkWell(
                       key: Key('call_log_${call.id}'),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      child: Row(
-                        children: [
-                          InitialsAvatar(name: npc.name, size: 38),
-                          const SizedBox(width: 11),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(npc.name, style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                Text('${session.clock.shortDateForDayNumber(call.day == 0 ? 1 : call.day)} · giden arama', style: AppText.small, maxLines: 1, overflow: TextOverflow.ellipsis),
-                              ],
+                      onTap: () => _openContact(context, npc.id),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        child: Row(
+                          children: [
+                            InitialsAvatar(name: npc.name, size: 38),
+                            const SizedBox(width: 11),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(npc.name, style: AppText.bodyStrong.copyWith(color: call.missed ? const Color(0xFFD64545) : AppColors.text), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                  Text(
+                                    '${session.clock.shortDateForDayNumber(call.day == 0 ? 1 : call.day)} · ${call.missed ? 'cevapsız arama' : call.outgoing ? 'giden arama' : 'gelen arama'}',
+                                    style: AppText.small.copyWith(color: call.missed ? const Color(0xFFD64545) : AppColors.textSecondary),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          const Icon(Icons.call_made_rounded, size: 15, color: Color(0xFF2BB24C)),
-                          const SizedBox(width: 4),
-                          Text(formatCallDuration(call.durationSeconds), style: AppText.small.copyWith(fontWeight: FontWeight.w700, color: AppColors.text)),
-                        ],
+                            Icon(
+                              call.missed ? Icons.call_missed_rounded : (call.outgoing ? Icons.call_made_rounded : Icons.call_received_rounded),
+                              size: 15,
+                              color: call.missed ? const Color(0xFFD64545) : const Color(0xFF2BB24C),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              call.missed ? 'Cevapsız' : formatCallDuration(call.durationSeconds),
+                              style: AppText.small.copyWith(fontWeight: FontWeight.w700, color: call.missed ? const Color(0xFFD64545) : AppColors.text),
+                            ),
+                          ],
+                        ),
                       ),
                     );
                   }),
