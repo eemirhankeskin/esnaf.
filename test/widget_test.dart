@@ -56,6 +56,30 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Zaman widget'ındaki hız düğmesiyle 3600×'e çıkarıp gece 00:00'ı aşarak
+  /// günün otomatik kapanmasını ve günlük raporu tetikler.
+  Future<void> advanceOneDay(WidgetTester tester) async {
+    final speed = find.byKey(const Key('time_speed_button'));
+    if (speed.evaluate().isEmpty) {
+      final dot0 = find.byKey(const Key('home_page_dot_0'));
+      if (dot0.evaluate().isNotEmpty) {
+        await tester.tap(dot0);
+        await tester.pumpAndSettle();
+      }
+    }
+    for (var i = 0; i < 4 && find.text('3600×').evaluate().isEmpty; i++) {
+      await tester.tap(find.byKey(const Key('time_speed_button')));
+      await tester.pump();
+    }
+    expect(find.text('3600×'), findsOneWidget);
+    for (var i = 0; i < 25; i++) {
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      if (find.textContaining('tamamlandı').evaluate().isNotEmpty) break;
+    }
+    await tester.pumpAndSettle();
+  }
+
   Future<void> pumpApp(WidgetTester tester, MemoryGameRepository repo) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -88,7 +112,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    // Telefon ana ekranı (açılış): yalnızca uygulamalar ve widget görünümlü Devam Et
+    // Telefon ana ekranı (açılış): yalnızca uygulamalar ve zaman widget'ı
     expect(find.text('Merhaba, Patron'), findsNothing);
     expect(find.text('Uygulamalar'), findsNothing);
     expect(find.byKey(const Key('phone_home_button')), findsOneWidget);
@@ -96,8 +120,8 @@ void main() {
     expect(find.byKey(const Key('app_icon_classifieds')), findsOneWidget);
     expect(find.byKey(const Key('dock_app_phone')), findsOneWidget);
     expect(find.byKey(const Key('dock_app_safari')), findsOneWidget);
-    expect(find.byKey(const Key('advance_day_button')), findsOneWidget);
-    expect(find.text('Devam Et'), findsOneWidget);
+    expect(find.byKey(const Key('time_widget')), findsOneWidget);
+    expect(find.byKey(const Key('time_speed_button')), findsOneWidget);
     expect(find.byKey(const Key('home_page_dot_1')), findsOneWidget);
     expect(repo.slots.length, 1);
 
@@ -156,14 +180,9 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
-    // Günü ilerlet -> günlük rapor kartı (Devam Et widget'ı 1. sayfadadır)
+    // Gece 00:00'a ulaşınca gün otomatik kapanır -> günlük rapor kartı
     await goHome(tester);
-    if (find.byKey(const Key('advance_day_button')).evaluate().isEmpty) {
-      await tester.tap(find.byKey(const Key('home_page_dot_0')));
-      await tester.pumpAndSettle();
-    }
-    await tester.tap(find.byKey(const Key('advance_day_button')));
-    await tester.pumpAndSettle();
+    await advanceOneDay(tester);
     expect(find.text('1 Ocak 2026 tamamlandı'), findsOneWidget);
     await tester.tap(find.text('Tamam'));
     await tester.pumpAndSettle();
@@ -347,7 +366,7 @@ void main() {
 
     await tester.tap(find.text('Devam Et').first);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('advance_day_button')), findsOneWidget);
+    expect(find.byKey(const Key('time_widget')), findsOneWidget);
     await openApp(tester, 'company');
     expect(find.text('Şirket nabzı'), findsOneWidget);
     expect(repo.slots[1]!.state.finance.loans.length, 1);
@@ -487,8 +506,7 @@ void main() {
 
     // Üç gün ilerlet: aile üyeleri vakit istemek için kendiliğinden yazar.
     for (var day = 0; day < 3; day++) {
-      await tester.tap(find.byKey(const Key('advance_day_button')));
-      await tester.pumpAndSettle();
+      await advanceOneDay(tester);
       await tester.tap(find.text('Tamam'));
       await tester.pumpAndSettle();
       // 3. günde gelen arama ekranı açılır; bu senaryoda reddedilir.
@@ -572,7 +590,7 @@ void main() {
 
     // Ana ekran düğmesi telefon ana ekranına döndürür.
     await goHome(tester);
-    expect(find.byKey(const Key('advance_day_button')), findsOneWidget);
+    expect(find.byKey(const Key('time_widget')), findsOneWidget);
 
     // e-Devlet uygulaması: şirket kaydı, tapu/mülk ve sözleşme bağlantısı.
     await openApp(tester, 'edevlet');
@@ -621,7 +639,11 @@ void main() {
 
     expect(find.text('İşletme iflas etti'), findsOneWidget);
     expect(find.textContaining('yeni bir oyun başlatabilirsin'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('advance_day_button')));
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byKey(const Key('time_speed_button')));
+      await tester.pump();
+    }
+    await tester.pump(const Duration(seconds: 25));
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.day, 14, reason: 'İflas eden kayıtta gün ilerlemez');
     expect(find.textContaining('İşletme iflas etti'), findsWidgets);

@@ -32,7 +32,6 @@ import '../../domain/map/map_travel.dart';
 import '../../domain/repositories/game_repositories.dart';
 import 'game_session.dart';
 import 'providers.dart';
-import 'time_flow.dart';
 
 /// Aktif oturumu yönetir. Tüm mutasyonlar tek bir kuyruktan sırayla geçer;
 /// simülasyon saf motorda çalışır, başarılı sonuç önce kaydedilir sonra yayınlanır.
@@ -40,17 +39,20 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
   GameSession? _session;
   bool _busy = false;
   int _secondsSinceFlush = 0;
+  int _clockCarrySeconds = 0;
   String? _savedClockKey;
 
-  static String _clockKey(GameState s) => '${s.day}:${s.secondOfDay}';
+  static String _clockKey(GameState s) =>
+      '${s.day}:${s.time.absoluteGameMinutes}:${s.time.timeMode}:${s.time.activeActionId}:${s.time.actionRemainingGameSeconds}';
 
   void _trackSaved(GameState s) {
     _savedClockKey = _clockKey(s);
     _secondsSinceFlush = 0;
+    _clockCarrySeconds = 0;
   }
 
-  void _resetFlow() {
-    ref.read(timeFlowProvider.notifier).state = const TimeFlowState();
+  void _resetTimeSpeed() {
+    ref.read(timeSpeedProvider.notifier).state = 1;
   }
 
   @override
@@ -81,7 +83,7 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         recoveredFromBackup: loaded.recoveredFromBackup,
       );
       _session = session;
-      _resetFlow();
+      _resetTimeSpeed();
       _trackSaved(loaded.state);
       state = AsyncData(session);
       ref.invalidate(saveSlotsProvider);
@@ -111,7 +113,7 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         recoveredFromBackup: loaded.recoveredFromBackup,
       );
       _session = session;
-      _resetFlow();
+      _resetTimeSpeed();
       _trackSaved(loaded.state);
       state = AsyncData(session);
       await ref.read(gameRepositoryProvider).setLastSlot(slotId);
@@ -132,7 +134,7 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
     if (_locked) return;
     await flushClock();
     _session = null;
-    _resetFlow();
+    _resetTimeSpeed();
     state = const AsyncData(null);
     ref.invalidate(saveSlotsProvider);
   }
@@ -155,45 +157,109 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
     }
   }
 
-  Future<CommandResult> advanceDay() {
-    if (ref.read(timeFlowProvider).isAction) _resetFlow();
-    return _mutate((base, content, _) {
-      final out = DailySimulation.advance(base: base, content: content, newRevision: base.revision + 1);
-      final clock = out.state.clock;
-      return CommandOutcome(
-        state: out.state,
-        journal: out.journal,
-        message: '${clock.longDate(clock.dateForDayNumber(out.state.day))} tamamlandı.',
-      );
-    });
-  }
+  Future<CommandResult> advanceDay() => _mutate((base, content, _) {
+        final out = DailySimulation.advance(base: base, content: content, newRevision: base.revision + 1);
+        final clock = out.state.clock;
+        return CommandOutcome(
+          state: out.state,
+          journal: out.journal,
+          message: '${clock.longDate(clock.dateForDayNumber(out.state.day))} tamamlandı.',
+        );
+      });
 
-  /// Hiçbir şey yapılmazken 1:1, eylem sırasında 60× hızla oyun saatini ilerletir.
-  /// Durumu her saniye kaydetmez; 5 oyun dakikasında bir ve eylem bitince kaydeder.
+  /// Sürekli zamanı ilerletir: normal modda 1:1, eylem/uyku modunda 60×
+  /// (hız çarpanıyla çarpılır). Gün dönümü 00:00'a ulaşılınca günlük
+  /// simülasyon otomatik çalışır.
   void tickTime(Duration realDelta) {
     final current = _session;
     if (current == null || _busy) return;
-    final flow = ref.read(timeFlowProvider);
-    final tick = TimeFlowMath.advance(flow, realDelta);
-    if (tick.gameSeconds <= 0) return;
     final gameState = current.state;
-    final before = gameState.secondOfDay;
-    TimeCommands.applyElapsed(gameState, tick.gameSeconds);
-    _secondsSinceFlush += gameState.secondOfDay - before;
-    if (tick.finished) {
-      ref.read(timeFlowProvider.notifier).state = const TimeFlowState();
-    } else if (tick.flow != flow) {
-      ref.read(timeFlowProvider.notifier).state = tick.flow;
+    final multiplier = ref.read(timeSpeedProvider);
+    final gameSeconds = TimeCommands.gameSecondsFor(
+      realDelta,
+      timeMode: gameState.time.timeMode,
+      speedMultiplier: multiplier,
+    );
+    if (gameSeconds <= 0) return;
+    var effectiveSeconds = gameSeconds;
+    var actionFinished = false;
+    if (gameState.time.isAction) {
+      final remaining = gameState.time.actionRemainingGameSeconds;
+      if (gameSeconds >= remaining) {
+        effectiveSeconds = remaining;
+        gameState.time.endAction();
+        actionFinished = true;
+      } else {
+        gameState.time.actionRemainingGameSeconds = remaining - gameSeconds;
+      }
     }
+    _clockCarrySeconds += effectiveSeconds;
+    final minutes = _clockCarrySeconds ~/ 60;
+    _clockCarrySeconds %= 60;
+    if (minutes > 0) gameState.time.advanceMinutes(minutes);
+    final needsRollover = gameState.time.dayIndex > gameState.day;
     final next = current.copyWith(state: gameState);
     _session = next;
     state = AsyncData(next);
-    if (tick.finished || _secondsSinceFlush >= 300) {
+    _secondsSinceFlush += effectiveSeconds;
+    if (needsRollover) {
+      unawaited(_autoRollover());
+    } else if (actionFinished || _secondsSinceFlush >= 300) {
       unawaited(flushClock());
     }
   }
 
-  /// Sürekli saati (ve gün içi konumu) kayda yazar. Değişiklik yoksa atlar.
+  /// Saat 00:00'ı geçtiğinde her yeni gün için günlük simülasyonu otomatik
+  /// çalıştırır ve kaydeder. Rapor/olaylar bu sırada oluşur.
+  Future<void> _autoRollover() async {
+    final current = _session;
+    if (current == null || _busy) return;
+    if (current.state.time.dayIndex <= current.state.day) return;
+    _busy = true;
+    state = AsyncData(current.copyWith(busy: true));
+    try {
+      var working = current;
+      var guard = 0;
+      while (working.state.time.dayIndex > working.state.day && guard < 31) {
+        guard++;
+        final out = DailySimulation.advance(
+          base: working.state,
+          content: working.content,
+          newRevision: working.state.revision + 1,
+        );
+        await ref.read(gameRepositoryProvider).commitSlot(
+              slotId: working.slotId,
+              name: working.name,
+              state: out.state,
+              journal: out.journal,
+            );
+        working = working.copyWith(state: out.state, busy: true);
+      }
+      _trackSaved(working.state);
+      _resetTimeSpeed();
+      final next = working.copyWith(busy: false);
+      _session = next;
+      state = AsyncData(next);
+      ref.invalidate(saveSlotsProvider);
+    } on GameException {
+      // İflas gibi nedenlerle gün kapanamazsa saat 23:59'da durur.
+      final st = current.state;
+      st.time.absoluteGameMinutes = st.day * 1440 + 1439;
+      st.time.endAction();
+      _clockCarrySeconds = 0;
+      final next = current.copyWith(busy: false);
+      _session = next;
+      state = AsyncData(next);
+    } catch (_) {
+      final next = current.copyWith(busy: false);
+      _session = next;
+      state = AsyncData(next);
+    } finally {
+      _busy = false;
+    }
+  }
+
+  /// Sürekli zamanı (mutlak dakika, eylem, son senkron damgası) kayda yazar.
   Future<void> flushClock() async {
     final current = _session;
     if (current == null || _locked) return;
@@ -204,6 +270,7 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
     _busy = true;
     final gameState = current.state;
     gameState.revision += 1;
+    gameState.time.lastRealSyncMillis = DateTime.now().millisecondsSinceEpoch;
     try {
       await ref.read(gameRepositoryProvider).commitSlot(
             slotId: current.slotId,
@@ -222,6 +289,10 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
       _busy = false;
     }
   }
+
+  Future<CommandResult> startSleep() => _mutate(
+        (s, c, _) => TimeCommands.sleep(base: s),
+      );
 
   Future<CommandResult> setPrice(String productId, int priceKurus) => _mutate(
         (s, c, _) => MarketCommands.setPrice(base: s, content: c, productId: productId, priceKurus: priceKurus),
@@ -410,7 +481,7 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
     final current = _session;
     if (current == null) return const CommandResult(false, 'Aktif oturum yok.');
     if (_locked) return const CommandResult(false, 'Önceki işlemin tamamlanmasını bekle.');
-    if (ref.read(timeFlowProvider).isAction) {
+    if (current.state.time.isAction) {
       return const CommandResult(false, 'Zaten bir yolculuk/eylem sürüyor.');
     }
     TravelQuote? quote;
@@ -419,18 +490,21 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
     } on GameException catch (e) {
       return CommandResult(false, e.message);
     }
-    final result = await travelTo(targetId: targetId, mode: mode);
-    if (!result.ok) return result;
     final label = switch (mode) {
       'taxi' => 'Taksiyle yolda',
       'transit' => 'Toplu taşımada',
       _ => 'Yürüyerek yolda',
     };
-    final duration = quote.minutes * 60;
-    ref.read(timeFlowProvider.notifier).state = TimeFlowState.action(
-          actionLabel: label,
-          remainingGameSeconds: duration < 1 ? 1 : duration,
-        );
+    final result = await _mutate(
+      (s, c, _) => MapCommands.travelTo(
+        base: s,
+        content: c,
+        targetId: targetId,
+        mode: mode,
+        actionLabel: label,
+      ),
+    );
+    if (!result.ok) return result;
     return CommandResult(true, '${result.message} Yolculuk başladı (~${quote.minutes} dk).');
   }
 
@@ -702,6 +776,10 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
       _session = next;
       state = AsyncData(next);
       ref.invalidate(saveSlotsProvider);
+      if (outcome.state.time.dayIndex > outcome.state.day) {
+        // Komut saati gece yarısını aştıysa günlük simülasyonu hemen tetikle.
+        scheduleMicrotask(() => unawaited(_autoRollover()));
+      }
       return CommandResult(true, outcome.message);
     } on GameException catch (e) {
       state = AsyncData(current.copyWith(busy: false));

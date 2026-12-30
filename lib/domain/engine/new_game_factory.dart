@@ -1,4 +1,3 @@
-import '../../core/game_clock.dart';
 import '../../core/money.dart';
 import '../content/content_models.dart';
 import '../entities/banking.dart';
@@ -8,6 +7,7 @@ import '../entities/economy.dart';
 import '../entities/social.dart';
 import '../entities/finance.dart';
 import '../entities/game_state.dart';
+import '../entities/game_time.dart';
 import '../entities/investments.dart';
 import '../entities/operations.dart';
 import '../entities/os_layout.dart';
@@ -30,7 +30,7 @@ abstract final class NewGameFactory {
       seed: seed,
       nextId: 1,
       day: 0,
-      secondOfDay: GameClock.dayStartSeconds,
+      time: GameTimeState.initial(),
       startYear: ng.startYear,
       startMonth: ng.startMonth,
       startDay: ng.startDay,

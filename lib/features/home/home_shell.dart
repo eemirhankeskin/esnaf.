@@ -183,28 +183,26 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
     openNotificationCenter(context, session: widget.session, onOpenApp: _openTarget);
   }
 
-  Future<void> _advance() async {
-    if (widget.session.busy) return;
-    if (widget.session.state.finance.bankrupt) {
-      showAppSnack(context, 'İşletme iflas etti. Ayarlar’dan yeni bir oyun başlatabilirsin.', error: true);
-      return;
-    }
-    final before = widget.session.state;
-    final result = await ref.read(gameSessionProvider.notifier).advanceDay();
-    if (!mounted) return;
-    if (!result.ok) {
-      showAppSnack(context, result.message, error: true);
-      return;
-    }
-    final updated = ref.read(gameSessionProvider).valueOrNull;
-    final report = updated?.state.lastReport;
-    if (updated == null || report == null) return;
-    final goInbox = await showDailyReportSheet(context, session: updated, report: report);
-    if (!mounted) return;
-    final incoming = _newIncomingCall(before, updated.state);
-    if (incoming != null) _showIncomingCall(updated, incoming);
-    if (goInbox == true && mounted) {
-      _openMail(mode: 0);
+  bool _autoReportShowing = false;
+
+  /// Gece 00:00'da otomatik kapanan günün raporunu gösterir.
+  void _scheduleAutoReport(GameSession before, GameSession after) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showAutoReport(before, after));
+  }
+
+  Future<void> _showAutoReport(GameSession before, GameSession after) async {
+    if (!mounted || _autoReportShowing) return;
+    final report = after.state.lastReport;
+    if (report == null) return;
+    _autoReportShowing = true;
+    try {
+      final goInbox = await showDailyReportSheet(context, session: after, report: report);
+      if (!mounted) return;
+      final incoming = _newIncomingCall(before.state, after.state);
+      if (incoming != null) _showIncomingCall(after, incoming);
+      if (goInbox == true && mounted) _openMail(mode: 0);
+    } finally {
+      _autoReportShowing = false;
     }
   }
 
@@ -271,11 +269,10 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
       _delivery.cancel();
       return;
     }
-    final advancedOneDay = next.state.day == previous.state.day + 1 &&
-        next.state.revision == previous.state.revision + 1;
-    if (advancedOneDay) {
+    if (next.state.day > previous.state.day) {
       final notices = collectNewDayNotices(before: previous.state, after: next.state, content: next.content);
       _delivery.scheduleAll(notices);
+      _scheduleAutoReport(previous, next);
       return;
     }
     final prevNotifs = previous.state.phone.notifications;
@@ -319,7 +316,6 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
           child: OsHomeScreen(
             session: session,
             onOpenApp: _openApp,
-            onAdvance: _advance,
             onOpenNotifications: _openNotifications,
           ),
         ),

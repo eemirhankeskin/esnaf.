@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/session/game_session.dart';
 import '../../application/session/providers.dart';
+import '../../application/session/time_flow.dart';
 import '../../core/theme/app_theme.dart';
+import '../../domain/entities/game_time.dart';
 import '../../domain/entities/os_layout.dart';
 import '../../domain/weather.dart';
 import '../shared/soft_widgets.dart';
@@ -17,13 +19,11 @@ class OsHomeScreen extends ConsumerStatefulWidget {
     super.key,
     required this.session,
     required this.onOpenApp,
-    required this.onAdvance,
     required this.onOpenNotifications,
   });
 
   final GameSession session;
   final ValueChanged<String> onOpenApp;
-  final VoidCallback onAdvance;
   final VoidCallback onOpenNotifications;
 
   @override
@@ -85,9 +85,7 @@ class _OsHomeScreenState extends ConsumerState<OsHomeScreen> {
   Widget build(BuildContext context) {
     final session = widget.session;
     final s = session.state;
-    final clock = session.clock;
-    final upcoming = clock.dateForUpcoming(s.day);
-    final flow = ref.watch(timeFlowProvider);
+    final time = s.time;
     final layout = s.phone.layout;
     final pages = layout.pageCount;
 
@@ -110,16 +108,11 @@ class _OsHomeScreenState extends ConsumerState<OsHomeScreen> {
                   child: Row(
                     children: [
                       Text(
-                        s.timeLabel,
+                        s.dateTimeLabel,
                         key: const Key('status_bar_clock'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.text.withValues(alpha: 0.92)),
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '${upcoming.day} ${session.clock.monthLabel(upcoming)}',
-                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.text.withValues(alpha: 0.72)),
-                      ),
-                      if (flow.isAction) ...[
+                      if (time.isAction) ...[
                         const SizedBox(width: 6),
                         Flexible(
                           child: Container(
@@ -130,7 +123,7 @@ class _OsHomeScreenState extends ConsumerState<OsHomeScreen> {
                               borderRadius: BorderRadius.circular(99),
                             ),
                             child: Text(
-                              '${flow.speed}× · ${flow.actionLabel}',
+                              '${time.timeMode == 'normal' ? 1 : 60}× · ${time.actionLabel}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppColors.text.withValues(alpha: 0.82)),
@@ -168,7 +161,6 @@ class _OsHomeScreenState extends ConsumerState<OsHomeScreen> {
                   items: layout.items.where((i) => i.page == pageIndex).toList(),
                   badgeFor: _badgeFor,
                   onOpenApp: widget.onOpenApp,
-                  onAdvance: widget.onAdvance,
                   onDropItem: _dropItem,
                   onDragUpdate: (d) => _onDragUpdate(d, pages),
                   onDragEnd: () => _dragAutoPage = null,
@@ -243,7 +235,6 @@ class _HomeGridPage extends StatelessWidget {
     required this.items,
     required this.badgeFor,
     required this.onOpenApp,
-    required this.onAdvance,
     required this.onDropItem,
     required this.onDragUpdate,
     required this.onDragEnd,
@@ -254,7 +245,6 @@ class _HomeGridPage extends StatelessWidget {
   final List<OsHomeItem> items;
   final int Function(OsAppDef) badgeFor;
   final ValueChanged<String> onOpenApp;
-  final VoidCallback onAdvance;
   final Future<void> Function(String key, int page, int col, int row) onDropItem;
   final ValueChanged<DragUpdateDetails> onDragUpdate;
   final VoidCallback onDragEnd;
@@ -317,10 +307,10 @@ class _HomeGridPage extends StatelessWidget {
   Widget _buildItem(BuildContext context, OsHomeItem item, double cellW) {
     if (item.kind == 'widget') {
       if (item.refId == 'day') {
-        final widget = _AdvanceWidget(
+        final widget = _TimeWidget(
           busy: session.busy,
-          dateLabel: session.clock.upcomingShortDate(session.state.day),
-          onTap: session.busy ? null : onAdvance,
+          dateLabel: session.clock.upcomingShortDate(session.state.time.dayIndex),
+          time: session.state.time,
         );
         return _draggable(context, item, cellW, widget, allowDrag: true);
       }
@@ -360,100 +350,97 @@ class _HomeGridPage extends StatelessWidget {
   }
 }
 
-class _AdvanceWidget extends StatelessWidget {
-  const _AdvanceWidget({required this.busy, required this.dateLabel, required this.onTap});
+class _TimeWidget extends ConsumerWidget {
+  const _TimeWidget({required this.busy, required this.dateLabel, required this.time});
 
   final bool busy;
   final String dateLabel;
-  final VoidCallback? onTap;
+  final GameTimeState time;
 
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      key: const Key('advance_day_button'),
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(26),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Colors.white.withValues(alpha: 0.88), Colors.white.withValues(alpha: 0.62)],
-          ),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.75)),
-          boxShadow: const [BoxShadow(color: Color(0x1F35507A), blurRadius: 20, offset: Offset(0, 10))],
+  Widget build(BuildContext context, WidgetRef ref) {
+    final speed = ref.watch(timeSpeedProvider);
+    final inAction = time.isAction;
+    return Container(
+      key: const Key('time_widget'),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.white.withValues(alpha: 0.88), Colors.white.withValues(alpha: 0.62)],
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          children: [
-            Positioned(right: -30, top: -34, child: Container(width: 108, height: 108, decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.primary.withValues(alpha: 0.07)))),
-            Positioned(left: -34, bottom: -40, child: Container(width: 92, height: 92, decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF7B61FF).withValues(alpha: 0.06)))),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 13),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(15),
-                          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2F6FED), Color(0xFF6C8CFF)]),
-                          boxShadow: [BoxShadow(color: const Color(0xFF2F6FED).withValues(alpha: 0.34), blurRadius: 12, offset: const Offset(0, 6))],
-                        ),
-                        child: busy
-                            ? const Padding(
-                                padding: EdgeInsets.all(13),
-                                child: CircularProgressIndicator(strokeWidth: 2.3, color: Colors.white),
-                              )
-                            : const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 27),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.75)),
+        boxShadow: const [BoxShadow(color: Color(0x1F35507A), blurRadius: 20, offset: Offset(0, 10))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Positioned(right: -30, top: -34, child: Container(width: 108, height: 108, decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.primary.withValues(alpha: 0.07)))),
+          Positioned(left: -34, bottom: -40, child: Container(width: 92, height: 92, decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF7B61FF).withValues(alpha: 0.06)))),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 13, 12, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2F6FED), Color(0xFF6C8CFF)]),
+                        boxShadow: [BoxShadow(color: const Color(0xFF2F6FED).withValues(alpha: 0.34), blurRadius: 10, offset: const Offset(0, 4))],
                       ),
-                      const Spacer(),
-                      Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.85), shape: BoxShape.circle, boxShadow: const [BoxShadow(color: Color(0x1435507A), blurRadius: 8, offset: Offset(0, 3))]),
-                        child: const Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.primary),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  const Text('Devam Et', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.text, height: 1.1)),
-                  const SizedBox(height: 3),
-                  Text(
-                    'Günü ilerlet',
-                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.text.withValues(alpha: 0.58)),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(99)),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.calendar_today_rounded, size: 10, color: AppColors.primary),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            dateLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: AppColors.text.withValues(alpha: 0.75)),
-                          ),
-                        ),
-                      ],
+                      child: busy
+                          ? const Padding(
+                              padding: EdgeInsets.all(10),
+                              child: CircularProgressIndicator(strokeWidth: 2.1, color: Colors.white),
+                            )
+                          : Icon(inAction ? Icons.hourglass_top_rounded : Icons.schedule_rounded, color: Colors.white, size: 20),
                     ),
-                  ),
-                ],
-              ),
+                    const Spacer(),
+                    GestureDetector(
+                      key: const Key('time_speed_button'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => ref.read(timeSpeedProvider.notifier).state = nextTimeSpeed(speed),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(99)),
+                        child: Text(
+                          timeSpeedLabel(speed),
+                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: AppColors.primary),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                Text(
+                  time.label,
+                  style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppColors.text, height: 1.0),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  dateLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.text.withValues(alpha: 0.66)),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  inAction
+                      ? '${time.actionLabel} · ${time.remainingActionMinutes} dk'
+                      : 'Zaman otomatik akıyor',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.text.withValues(alpha: 0.52)),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

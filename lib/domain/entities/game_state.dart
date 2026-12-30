@@ -4,6 +4,7 @@ import 'career.dart';
 import 'contracts.dart';
 import 'economy.dart';
 import 'finance.dart';
+import 'game_time.dart';
 import 'investments.dart';
 import 'operations.dart';
 import 'phone.dart';
@@ -18,7 +19,7 @@ class GameState {
     required this.seed,
     required this.nextId,
     required this.day,
-    required this.secondOfDay,
+    required this.time,
     required this.startYear,
     required this.startMonth,
     required this.startDay,
@@ -47,7 +48,7 @@ class GameState {
     required this.eventCooldowns,
   });
 
-  static const int stateVersion = 18;
+  static const int stateVersion = 19;
   static const int contentVersion = 1;
 
   int revision;
@@ -57,8 +58,11 @@ class GameState {
   /// Tamamlanmış oyun günü sayısı. 0 ise henüz gün işlenmedi; sıradaki gün 1'dir.
   int day;
 
-  /// Gün içi sürekli saat (gece yarısından itibaren saniye). Yeni gün 09:00 başlar.
-  int secondOfDay;
+  /// Sürekli oyun zamanı: mutlak dakika, mod (normal/action/sleep), aktif eylem.
+  GameTimeState time;
+
+  /// Gün içi saniye (eski alanlarla uyumluluk için türetilir).
+  int get secondOfDay => time.secondOfDay;
   int startYear;
   int startMonth;
   int startDay;
@@ -94,14 +98,19 @@ class GameState {
   GameClock get clock => GameClock(startYear: startYear, startMonth: startMonth, startDay: startDay);
 
   /// Telefon durum çubuğunda gösterilen deterministik oyun saati (ör. "09:00").
-  String get timeLabel => GameClock.formatSecondOfDay(secondOfDay);
+  String get timeLabel => time.label;
 
-  /// Zaman bloğu harcandığında saati en az yeni bloğun sınırına taşır.
-  /// Örn. 09:00'da bir blok harcanınca saat 12:00 olur; saat zaten ilerideyse korunur.
-  void syncClockWithSlots() {
-    final target = GameClock.secondsForSlots(social.player.timeSlotsLeft);
-    if (secondOfDay < target) secondOfDay = target;
+  /// Durum çubuğunda gösterilen tarih + saat (ör. "7 Ocak · 14:35").
+  String get dateTimeLabel =>
+      '${clock.shortDate(clock.dateForUpcoming(time.dayIndex))} · $timeLabel';
+
+  /// Bir zaman bloğu (3 saat) harcandığında saati ileri taşır.
+  void advanceTimeForBlocks(int blocks) {
+    if (blocks > 0) time.advanceMinutes(blocks * 180);
   }
+
+  /// Eski adla uyumluluk: 1 blok harcandığında 3 saat ilerletir.
+  void syncClockWithSlots() => advanceTimeForBlocks(1);
 
   DailyReport? get lastReport => reports.isEmpty ? null : reports.last;
 
@@ -126,7 +135,7 @@ class GameState {
         'seed': seed,
         'nextId': nextId,
         'day': day,
-        'secondOfDay': secondOfDay,
+        'time': time.toJson(),
         'start': {'year': startYear, 'month': startMonth, 'day': startDay},
         'company': company.toJson(),
         'store': store.toJson(),
@@ -164,8 +173,11 @@ class GameState {
       seed: i('seed'),
       nextId: i('nextId'),
       day: i('day'),
-      secondOfDay: ((j['secondOfDay'] as num?)?.round() ?? GameClock.dayStartSeconds)
-          .clamp(0, GameClock.dayEndSeconds),
+      time: GameTimeState.fromJson(
+        j['time'] is Map ? Map<String, dynamic>.from(j['time'] as Map) : null,
+        legacySecondOfDay: (j['secondOfDay'] as num?)?.round(),
+        legacyDay: (j['day'] as num?)?.round() ?? 0,
+      ),
       startYear: (start['year'] as num).round(),
       startMonth: (start['month'] as num).round(),
       startDay: (start['day'] as num).round(),

@@ -1,117 +1,169 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:is_simulasyonu/application/session/providers.dart';
-import 'package:is_simulasyonu/application/session/time_flow.dart';
-import 'package:is_simulasyonu/core/game_clock.dart';
+import 'package:is_simulasyonu/domain/entities/game_time.dart';
 
 import '../support/fakes.dart';
 
 void main() {
-  test('boşta zaman 1:1 akar: 90 gerçek saniye = 90 oyun saniyesi', () {
-    final tick = TimeFlowMath.advance(const TimeFlowState(), const Duration(seconds: 90));
-    expect(tick.gameSeconds, 90);
-    expect(tick.finished, isFalse);
-    expect(tick.flow.isAction, isFalse);
-    expect(tick.flow.speed, 1);
-  });
+  ProviderContainer makeContainer(MemoryGameRepository repo) => ProviderContainer(overrides: [
+        gameRepositoryProvider.overrideWithValue(repo),
+        contentRepositoryProvider.overrideWithValue(FakeContentRepository()),
+      ]);
 
-  test('eylemde zaman 60× akar: 1 gerçek saniye = 1 oyun dakikası', () {
-    const flow = TimeFlowState.action(actionLabel: 'Taksiyle yolda', remainingGameSeconds: 600);
-    final tick = TimeFlowMath.advance(flow, const Duration(seconds: 1));
-    expect(tick.gameSeconds, 60);
-    expect(tick.finished, isFalse);
-    expect(tick.flow.remainingGameSeconds, 540);
-    expect(tick.flow.remainingMinutes, 9);
-    expect(tick.flow.speed, 60);
-  });
-
-  test('eylem süresi dolunca akış boştaki 1× hızına döner', () {
-    const flow = TimeFlowState.action(actionLabel: 'Yürüyerek yolda', remainingGameSeconds: 30);
-    final tick = TimeFlowMath.advance(flow, const Duration(seconds: 1));
-    expect(tick.finished, isTrue);
-    expect(tick.flow.isAction, isFalse);
-    expect(tick.flow.speed, 1);
-    expect(tick.gameSeconds, 60);
-  });
-
-  test('sıfır veya negatif süre saati ilerletmez', () {
-    final tick = TimeFlowMath.advance(const TimeFlowState(), Duration.zero);
-    expect(tick.gameSeconds, 0);
-    final negative = TimeFlowMath.advance(const TimeFlowState(), const Duration(seconds: -3));
-    expect(negative.gameSeconds, 0);
-  });
-
-  test('controller: boşta saat 1:1 ilerler ve flushClock saati kaydeder', () async {
+  Future<ProviderContainer> started({int seed = 42}) async {
     final repo = MemoryGameRepository(legacyHome: false);
-    final container = ProviderContainer(overrides: [
-      gameRepositoryProvider.overrideWithValue(repo),
-      contentRepositoryProvider.overrideWithValue(FakeContentRepository()),
-    ]);
+    final container = makeContainer(repo);
     addTearDown(container.dispose);
     final controller = container.read(gameSessionProvider.notifier);
-    final created = await controller.newGame(1, seed: 42);
+    final created = await controller.newGame(1, seed: seed);
     expect(created.ok, isTrue);
-    final start = container.read(gameSessionProvider).value!.state;
-    expect(start.secondOfDay, GameClock.dayStartSeconds);
+    return container;
+  }
+
+  test('controller: boşta zaman 1:1 ilerler (60 gerçek saniye = 1 oyun dakikası)', () async {
+    final container = await started();
+    final controller = container.read(gameSessionProvider.notifier);
+    final start = container.read(gameSessionProvider).value!.state.time.absoluteGameMinutes;
+    expect(start, 9 * 60);
 
     for (var i = 0; i < 60; i++) {
       controller.tickTime(const Duration(seconds: 1));
     }
     final session = container.read(gameSessionProvider).value!;
-    expect(session.state.secondOfDay, GameClock.dayStartSeconds + 60);
+    expect(session.state.time.absoluteGameMinutes, start + 1);
     expect(session.state.timeLabel, '09:01');
-
-    await controller.flushClock();
-    expect(repo.slots[1]!.state.secondOfDay, GameClock.dayStartSeconds + 60);
-    expect(repo.slots[1]!.state.timeLabel, '09:01');
   });
 
-  test('controller: yolculuk eylemi 60× ilerler, süre bitince biter ve saat kaydedilir', () async {
+  test('controller: flushClock zamanı ve son senkron damgasını kaydeder', () async {
     final repo = MemoryGameRepository(legacyHome: false);
-    final container = ProviderContainer(overrides: [
-      gameRepositoryProvider.overrideWithValue(repo),
-      contentRepositoryProvider.overrideWithValue(FakeContentRepository()),
-    ]);
+    final container = makeContainer(repo);
+    addTearDown(container.dispose);
+    final controller = container.read(gameSessionProvider.notifier);
+    await controller.newGame(1, seed: 42);
+    for (var i = 0; i < 60; i++) {
+      controller.tickTime(const Duration(seconds: 1));
+    }
+    await controller.flushClock();
+    final saved = repo.slots[1]!.state;
+    expect(saved.time.absoluteGameMinutes, 9 * 60 + 1);
+    expect(saved.timeLabel, '09:01');
+    expect(saved.time.lastRealSyncMillis, greaterThan(0));
+  });
+
+  test('controller: yolculuk eylemi 60× ilerler, eylem kayda yazılır ve süre bitince biter', () async {
+    final repo = MemoryGameRepository(legacyHome: false);
+    final container = makeContainer(repo);
     addTearDown(container.dispose);
     final controller = container.read(gameSessionProvider.notifier);
     await controller.newGame(1, seed: 42);
 
-    final started = await controller.startTravel(targetId: 'b_kadikoy_02', mode: 'walk');
-    expect(started.ok, isTrue);
-    final flow = container.read(timeFlowProvider);
-    expect(flow.isAction, isTrue);
-    expect(flow.speed, 60);
-    final target = repo.slots[1]!.state.worldMap;
-    final moved = container.read(gameSessionProvider).value!.state.worldMap;
-    expect(moved.currentBuildingId, 'b_kadikoy_02');
-    expect(target.lat, isNot(40.99));
-    final startSecond = container.read(gameSessionProvider).value!.state.secondOfDay;
+    final startedTravel = await controller.startTravel(targetId: 'b_kadikoy_02', mode: 'walk');
+    expect(startedTravel.ok, isTrue);
+    final actionState = container.read(gameSessionProvider).value!.state;
+    expect(actionState.time.isAction, isTrue);
+    expect(actionState.time.timeMode, GameTimeState.actionMode);
+    expect(actionState.time.activeActionId, 'travel:walk:b_kadikoy_02');
+    expect(actionState.worldMap.currentBuildingId, 'b_kadikoy_02');
+    final remaining = actionState.time.actionRemainingGameSeconds;
+    expect(remaining, greaterThan(0));
+    expect(repo.slots[1]!.state.time.isAction, isTrue, reason: 'aktif eylem kayda yazıldı');
 
+    final startMinutes = actionState.time.absoluteGameMinutes;
     controller.tickTime(const Duration(seconds: 1));
-    expect(container.read(gameSessionProvider).value!.state.secondOfDay, startSecond + 60, reason: '60× hız');
-    expect(container.read(timeFlowProvider).remainingGameSeconds, flow.remainingGameSeconds - 60);
+    final afterOne = container.read(gameSessionProvider).value!.state;
+    expect(afterOne.time.absoluteGameMinutes, startMinutes + 1, reason: '60× = 1 oyun dakikası');
+    expect(afterOne.time.actionRemainingGameSeconds, remaining - 60);
 
-    final totalSeconds = flow.remainingGameSeconds ~/ 60;
+    final totalSeconds = remaining ~/ 60;
     for (var i = 0; i < totalSeconds - 1; i++) {
       controller.tickTime(const Duration(seconds: 1));
-      await Future<void>.delayed(const Duration(milliseconds: 1));
+      await Future<void>.delayed(const Duration(milliseconds: 2));
     }
-    expect(container.read(timeFlowProvider).isAction, isFalse);
     final endState = container.read(gameSessionProvider).value!.state;
-    expect(endState.secondOfDay, startSecond + flow.remainingGameSeconds, reason: 'yolculuk süresi kadar ilerledi');
-    await Future<void>.delayed(Duration.zero);
-    expect(repo.slots[1]!.state.secondOfDay, endState.secondOfDay);
+    expect(endState.time.isAction, isFalse);
+    expect(endState.time.timeMode, GameTimeState.normalMode);
+    expect(endState.time.absoluteGameMinutes, startMinutes + totalSeconds);
+  });
+
+  test('controller: 00:00 gelince günlük simülasyon otomatik çalışır, rapor oluşur', () async {
+    final repo = MemoryGameRepository(legacyHome: false);
+    final container = makeContainer(repo);
+    addTearDown(container.dispose);
+    final controller = container.read(gameSessionProvider.notifier);
+    await controller.newGame(1, seed: 42);
+    final state = container.read(gameSessionProvider).value!.state;
+    state.time.absoluteGameMinutes = 23 * 60 + 59;
+    container.read(timeSpeedProvider.notifier).state = 60;
+
+    controller.tickTime(const Duration(seconds: 1));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    final after = container.read(gameSessionProvider).value!.state;
+    expect(after.day, 1);
+    expect(after.time.dayIndex, 1);
+    expect(after.timeLabel, '00:00');
+    expect(after.dateTimeLabel, '2 Ocak · 00:00');
+    expect(after.reports, hasLength(1));
+    expect(after.reports.last.day, 1);
+    expect(repo.slots[1]!.state.day, 1);
+    expect(repo.slots[1]!.state.time.absoluteGameMinutes, 24 * 60);
+    expect(container.read(timeSpeedProvider), 1, reason: 'gün dönümünden sonra normal hıza döner');
+  });
+
+  test('controller: uyku eylemi gece yarısını otomatik aşar ve 07:00da uyandırır', () async {
+    final repo = MemoryGameRepository(legacyHome: false);
+    final container = makeContainer(repo);
+    addTearDown(container.dispose);
+    final controller = container.read(gameSessionProvider.notifier);
+    await controller.newGame(1, seed: 42);
+    container.read(gameSessionProvider).value!.state.time.absoluteGameMinutes = 23 * 60 + 50;
+    final slept = await controller.startSleep();
+    expect(slept.ok, isTrue);
+    final startedState = container.read(gameSessionProvider).value!.state;
+    expect(startedState.time.timeMode, GameTimeState.sleepMode);
+    expect(startedState.time.activeActionId, 'sleep');
+    container.read(timeSpeedProvider.notifier).state = 60;
+
+    for (var i = 0; i < 15; i++) {
+      if (container.read(timeSpeedProvider) != 60) {
+        container.read(timeSpeedProvider.notifier).state = 60;
+      }
+      controller.tickTime(const Duration(seconds: 1));
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      if (!container.read(gameSessionProvider).value!.state.time.isAction) break;
+    }
+    final after = container.read(gameSessionProvider).value!.state;
+    expect(after.day, 1);
+    expect(after.time.dayIndex, 1);
+    expect(after.timeLabel, '07:00');
+    expect(after.dateTimeLabel, '2 Ocak · 07:00');
+    expect(after.time.isAction, isFalse);
+    expect(after.time.timeMode, GameTimeState.normalMode);
+    expect(after.reports, isNotEmpty);
+  });
+
+  test('controller: gece yarısını aşan komut da günlük simülasyonu otomatik tetikler', () async {
+    final repo = MemoryGameRepository(legacyHome: false);
+    final container = makeContainer(repo);
+    addTearDown(container.dispose);
+    final controller = container.read(gameSessionProvider.notifier);
+    await controller.newGame(1, seed: 42);
+    container.read(gameSessionProvider).value!.state.time.absoluteGameMinutes = 22 * 60 + 30;
+
+    final rested = await controller.restAtHome();
+    expect(rested.ok, isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    final after = container.read(gameSessionProvider).value!.state;
+    expect(after.day, 1);
+    expect(after.timeLabel, '01:30');
+    expect(after.reports, isNotEmpty);
+    expect(repo.slots[1]!.state.day, 1);
   });
 
   test('controller: eylem sürerken ikinci yolculuk başlatılamaz', () async {
-    final repo = MemoryGameRepository(legacyHome: false);
-    final container = ProviderContainer(overrides: [
-      gameRepositoryProvider.overrideWithValue(repo),
-      contentRepositoryProvider.overrideWithValue(FakeContentRepository()),
-    ]);
-    addTearDown(container.dispose);
+    final container = await started();
     final controller = container.read(gameSessionProvider.notifier);
-    await controller.newGame(1, seed: 42);
     expect((await controller.startTravel(targetId: 'b_kadikoy_02', mode: 'walk')).ok, isTrue);
     final second = await controller.startTravel(targetId: 'store', mode: 'walk');
     expect(second.ok, isFalse);

@@ -229,7 +229,7 @@ class _AppMarketScreenState extends ConsumerState<AppMarketScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Gün / Devam Et widget’ı', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF34256B))),
+                    Text('Zaman widget’ı (tarih + saat)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF34256B))),
                     Text('Oyun motorunun parçasıdır; silinemez/kaldırılamaz, uzun basıp sürükleyerek taşınabilir.', style: TextStyle(fontSize: 10.5, color: Color(0xFF6F678A), height: 1.3)),
                   ],
                 ),

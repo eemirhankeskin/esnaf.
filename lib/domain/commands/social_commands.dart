@@ -78,7 +78,7 @@ abstract final class SocialCommands {
     final topic = callTopicsFor(state: base, content: content, def: def).where((t) => t.id == topicId).firstOrNull;
     if (topic == null) throw const GameException('Bu konuşma konusu şu an uygun değil.');
     if (base.social.player.timeSlotsLeft <= 0) {
-      throw const GameException('Bugün için zamanın kalmadı. “Devam Et” ile günü kapatabilirsin.');
+      throw const GameException('Bugün için zamanın kalmadı; biraz dinlenip yeni günü bekle.');
     }
     final day = base.currentDayNumber;
     final last = base.social.npcs[npcId]?.topicLastUsedAt['topic:${topic.id}'];
@@ -167,7 +167,7 @@ abstract final class SocialCommands {
     }
     final basePlayer = base.social.player;
     if (basePlayer.timeSlotsLeft <= 0) {
-      throw const GameException('Bugün için zamanın kalmadı. “Devam Et” ile günü kapatabilirsin.');
+      throw const GameException('Bugün için zamanın kalmadı; biraz dinlenip yeni günü bekle.');
     }
     final state = nextRevisionState(base);
     final player = state.social.player;
@@ -213,7 +213,7 @@ abstract final class SocialCommands {
     required GameContent content,
   }) {
     if (base.social.player.timeSlotsLeft <= 0) {
-      throw const GameException('Bugün için zamanın kalmadı. “Devam Et” ile günü kapatabilirsin.');
+      throw const GameException('Bugün için zamanın kalmadı; biraz dinlenip yeni günü bekle.');
     }
     final state = nextRevisionState(base);
     final player = state.social.player;

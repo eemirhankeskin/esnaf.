@@ -31,8 +31,10 @@ class PhoneAppFrame extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final navigator = Navigator.of(context);
-    final timeLabel = ref.watch(gameSessionProvider).valueOrNull?.state.timeLabel ?? '09:00';
-    final flow = ref.watch(timeFlowProvider);
+    final session = ref.watch(gameSessionProvider).valueOrNull;
+    final timeLabel = session?.state.dateTimeLabel ?? '1 Ocak · 09:00';
+    final time = session?.state.time;
+    final inAction = time != null && time.isAction;
     void goBack() {
       if (onBack != null) {
         onBack!();
@@ -54,7 +56,7 @@ class PhoneAppFrame extends ConsumerWidget {
               key: const Key('status_bar_clock'),
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: headerForeground.withValues(alpha: 0.95)),
             ),
-            if (flow.isAction) ...[
+            if (inAction) ...[
               const SizedBox(width: 8),
               Flexible(
                 child: Container(
@@ -65,7 +67,7 @@ class PhoneAppFrame extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: Text(
-                    '${flow.speed}× · ${flow.actionLabel} · ${flow.remainingMinutes} dk',
+                    '${time.timeMode == 'normal' ? 1 : 60}× · ${time.actionLabel} · ${time.remainingActionMinutes} dk',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: headerForeground.withValues(alpha: 0.95)),

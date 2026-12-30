@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/session/game_session.dart';
 import '../../application/session/providers.dart';
+import '../../core/game_clock.dart';
 import '../../core/money.dart';
 import '../../domain/content/content_models.dart';
 import '../../domain/map/map_travel.dart';
@@ -253,7 +254,9 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
       return const ColoredBox(color: _mapSea, child: Center(child: CircularProgressIndicator(color: Colors.white)));
     }
     final session = ref.watch(gameSessionProvider).valueOrNull ?? widget.session;
-    final flow = ref.watch(timeFlowProvider);
+    final time = session.state.time;
+    final inAction = time.isAction;
+    final actionSpeed = time.timeMode == 'normal' ? 1 : 60;
     return ColoredBox(
       color: _mapSea,
       child: Stack(
@@ -400,13 +403,14 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                           Expanded(
                             child: Text(
                               '${quote.distanceKm.toStringAsFixed(1)} km · ~${quote.minutes} dk'
+                              ' · Varış ${GameClock.formatMinuteOfDay((session.state.time.minuteOfDay + quote.minutes) % 1440)}'
                               '${quote.costKurus > 0 ? ' · ${formatMoney(quote.costKurus, whole: true)}' : ' · ücretsiz'}',
                               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF6E7B6E)),
                             ),
                           ),
                           FilledButton(
                             key: const Key('map_travel_button'),
-                            onPressed: flow.isAction
+                            onPressed: inAction
                                 ? null
                                 : () async {
                                     final result = await ref.read(gameSessionProvider.notifier).startTravel(targetId: b.id, mode: _travelMode);
@@ -421,7 +425,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                                     showAppSnack(context, result.message, error: !result.ok);
                                   },
                             style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1C8F7A), foregroundColor: Colors.white, disabledBackgroundColor: const Color(0xFFB7C7C0), minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 14)),
-                            child: Text(flow.isAction ? '${flow.speed}× yolda' : 'Yola Çık', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                            child: Text(inAction ? '$actionSpeed× yolda' : 'Yola Çık', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
                           ),
                         ],
                       ),

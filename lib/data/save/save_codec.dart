@@ -7,7 +7,7 @@ import '../../domain/repositories/game_repositories.dart';
 
 /// Kayıt başlıklarını kodlar, kontrol toplamını doğrular ve sürüm migrasyonlarını yönetir.
 abstract final class SaveCodec {
-  static const int currentFormatVersion = 18;
+  static const int currentFormatVersion = 19;
 
   static const Map<String, String> _legacyBankIds = {
     'bank_guven': 'bank_tarim',
@@ -33,6 +33,7 @@ abstract final class SaveCodec {
         16: _migrateV15ToV16,
         17: _migrateV16ToV17,
         18: _migrateV17ToV18,
+        19: _migrateV18ToV19,
       };
 
   static Map<int, Map<String, dynamic> Function(Map<String, dynamic>)> _migrations = _builtInMigrations();
@@ -515,6 +516,23 @@ abstract final class SaveCodec {
     final state = Map<String, dynamic>.from(head['state'] as Map);
     state['stateVersion'] = 18;
     state.putIfAbsent('secondOfDay', () => 9 * 3600);
+    return {...head, 'state': state};
+  }
+
+  static Map<String, dynamic> _migrateV18ToV19(Map<String, dynamic> head) {
+    final state = Map<String, dynamic>.from(head['state'] as Map);
+    state['stateVersion'] = 19;
+    final day = (state['day'] as num?)?.round() ?? 0;
+    final second = ((state['secondOfDay'] as num?)?.round() ?? 9 * 3600).clamp(0, 24 * 3600 - 1);
+    state.putIfAbsent('time', () => {
+          'absoluteGameMinutes': day * 24 * 60 + second ~/ 60,
+          'lastRealSyncMillis': 0,
+          'timeMode': 'normal',
+          'activeActionId': null,
+          'actionLabel': null,
+          'actionRemainingGameSeconds': 0,
+        });
+    state.remove('secondOfDay');
     return {...head, 'state': state};
   }
 

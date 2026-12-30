@@ -5,7 +5,6 @@ import '../../domain/content/content_models.dart';
 import '../../domain/repositories/game_repositories.dart';
 import 'game_session.dart';
 import 'game_session_controller.dart';
-import 'time_flow.dart';
 
 /// Bootstrap sırasında gerçek Hive deposuyla override edilir.
 final gameRepositoryProvider = Provider<GameRepository>((ref) {
@@ -24,5 +23,6 @@ final saveSlotsProvider = FutureProvider<List<SaveSlotSummary>>((ref) {
 
 final gameSessionProvider = AsyncNotifierProvider<GameSessionController, GameSession?>(GameSessionController.new);
 
-/// Sürekli zaman akışı (boşta 1×, eylemde 60×) ve aktif eylem bilgisi.
-final timeFlowProvider = StateProvider<TimeFlowState>((ref) => const TimeFlowState());
+/// Normal akış hız çarpanı (1× varsayılan; test/denge için hızlandırılabilir).
+/// Eylemlerde bu çarpan 60× eylem hızıyla çarpılır.
+final timeSpeedProvider = StateProvider<int>((ref) => 1);

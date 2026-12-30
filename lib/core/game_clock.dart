@@ -59,14 +59,21 @@ class GameClock {
   /// deterministik oyun saati. Harcanan her blok 3 saat ilerletir.
   static const List<String> _slotTimes = ['09:00', '12:00', '15:00', '18:00', '21:00'];
 
-  /// Yeni günün Başlangıç saati (09:00) saniye cinsinden.
+  /// Yeni günün başlangıç saati (09:00) saniye/dakika cinsinden.
+  static const int dayStartMinutes = 9 * 60;
   static const int dayStartSeconds = 9 * 3600;
-
-  /// Gün içi saat, gece 23:59'a kadar ilerleyebilir; sonra "Devam Et" gerekir.
-  static const int dayEndSeconds = 23 * 3600 + 59 * 60 + 59;
 
   static const int secondsPerMinute = 60;
   static const int secondsPerHour = 3600;
+  static const int minutesPerDay = 24 * 60;
+
+  /// Dakika cinsinden gün içi saati "SS:DD" biçimine çevirir (0–1439).
+  static String formatMinuteOfDay(int minuteOfDay) {
+    final safe = minuteOfDay % minutesPerDay;
+    final hour = safe ~/ 60;
+    final minute = safe % 60;
+    return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+  }
 
   /// Saniye cinsinden gün içi saati "SS:DD" biçimine çevirir.
   static String formatSecondOfDay(int secondOfDay) {

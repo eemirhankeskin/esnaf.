@@ -40,6 +40,30 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Zaman widget'ının hız düğmesiyle 3600×'e çıkıp 00:00'ı aşarak günü
+  /// otomatik kapatır; günlük rapor alt kartı açılır.
+  Future<void> advanceOneDay(WidgetTester tester) async {
+    final speed = find.byKey(const Key('time_speed_button'));
+    if (speed.evaluate().isEmpty) {
+      final dot0 = find.byKey(const Key('home_page_dot_0'));
+      if (dot0.evaluate().isNotEmpty) {
+        await tester.tap(dot0);
+        await tester.pumpAndSettle();
+      }
+    }
+    for (var i = 0; i < 4 && find.text('3600×').evaluate().isEmpty; i++) {
+      await tester.tap(find.byKey(const Key('time_speed_button')));
+      await tester.pump();
+    }
+    expect(find.text('3600×'), findsOneWidget);
+    for (var i = 0; i < 25; i++) {
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      if (find.textContaining('tamamlandı').evaluate().isNotEmpty) break;
+    }
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('banka uygulamasında IBAN’a para gönderilir, bildirim merkezinde görünür', (tester) async {
     final repo = MemoryGameRepository();
     await pumpApp(tester, repo);
@@ -93,7 +117,7 @@ void main() {
     expect(find.byKey(const Key('os_banner')), findsNothing);
     await tester.tap(find.byKey(const Key('phone_home_button')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('advance_day_button')), findsOneWidget);
+    expect(find.byKey(const Key('time_widget')), findsOneWidget);
     await tester.fling(find.byKey(const Key('notification_center_handle')), const Offset(0, 180), 1000);
     await tester.pumpAndSettle();
     expect(find.text('Bildirimler'), findsOneWidget);
@@ -113,12 +137,11 @@ void main() {
     await newGame(tester);
     final before = repo.slots[1]!.state.deepCopy();
 
-    await tester.tap(find.byKey(const Key('advance_day_button')));
-    await tester.pumpAndSettle();
+    await advanceOneDay(tester);
     await tester.tap(find.text('Tamam'));
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.day, 1);
-    expect(find.byKey(const Key('advance_day_button')), findsOneWidget);
+    expect(find.byKey(const Key('time_widget')), findsOneWidget);
     expect(find.byKey(const Key('os_banner')), findsNothing, reason: 'Gün ilerleyince bildirimler hemen düşmez');
 
     final after = repo.slots[1]!.state;
@@ -151,8 +174,7 @@ void main() {
     await newGame(tester);
 
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byKey(const Key('advance_day_button')));
-      await tester.pumpAndSettle();
+      await advanceOneDay(tester);
       await tester.tap(find.text('Tamam'));
       await tester.pumpAndSettle();
       final reject = find.byKey(const Key('incoming_call_reject'));
@@ -177,12 +199,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Devam Et 4 uygulamalık kare widget olarak 1. sayfada kalır; 2. sayfada hava durumu widget’ı vardır', (tester) async {
+  testWidgets('Zaman widget’ı 4 uygulamalık kare olarak 1. sayfada kalır; 2. sayfada hava durumu widget’ı vardır', (tester) async {
     final repo = MemoryGameRepository();
     await pumpApp(tester, repo);
     await newGame(tester);
 
-    final advance = find.byKey(const Key('advance_day_button'));
+    final advance = find.byKey(const Key('time_widget'));
     expect(advance, findsOneWidget);
     expect(find.byKey(const Key('weather_widget')), findsNothing);
     final advanceSize = tester.getSize(advance);
@@ -192,7 +214,7 @@ void main() {
 
     await tester.drag(find.byType(PageView), const Offset(-280, 0));
     await tester.pumpAndSettle();
-    expect(advance, findsNothing, reason: 'Devam Et sayfayla birlikte kayar, sabit kalmaz');
+    expect(advance, findsNothing, reason: 'Zaman widget’ı sayfayla birlikte kayar, sabit kalmaz');
     final weather = find.byKey(const Key('weather_widget'));
     expect(weather, findsOneWidget);
     expect(find.text('Hava Durumu'), findsOneWidget);
@@ -575,7 +597,7 @@ void main() {
     expect(find.byKey(const Key('dock_app_market')), findsNothing);
     expect(find.byKey(const Key('home_page_dot_0')), findsOneWidget);
     expect(find.byKey(const Key('home_page_dot_1')), findsOneWidget);
-    expect(find.byKey(const Key('advance_day_button')), findsOneWidget);
+    expect(find.byKey(const Key('time_widget')), findsOneWidget);
 
     // iOS gibi yarım kalan kaydırma ortada kalmaz, en yakın sayfaya oturur.
     await tester.drag(find.byType(PageView), const Offset(-150, 0));
@@ -586,7 +608,7 @@ void main() {
     expect(find.byKey(const Key('app_icon_whatsapp')), findsNothing);
     expect(find.byKey(const Key('app_icon_company')), findsOneWidget);
     expect(find.byKey(const Key('weather_widget')), findsOneWidget);
-    expect(find.byKey(const Key('advance_day_button')), findsNothing);
+    expect(find.byKey(const Key('time_widget')), findsNothing);
 
     final icon = find.byKey(const Key('app_icon_company'));
     await tester.tap(icon);
@@ -600,24 +622,24 @@ void main() {
     await pumpApp(tester, repo);
     await newGame(tester);
 
-    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '09:00');
+    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '1 Ocak · 09:00');
 
     await tester.tap(find.byKey(const Key('home_page_dot_1')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('app_icon_life')));
     await tester.pumpAndSettle();
-    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '09:00');
+    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '1 Ocak · 09:00');
 
     await tester.ensureVisible(find.byKey(const Key('rest_at_home_button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('rest_at_home_button')));
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.social.player.timeSlotsLeft, 3);
-    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '12:00');
+    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '1 Ocak · 12:00');
 
     await tester.tap(find.byKey(const Key('phone_home_button')));
     await tester.pumpAndSettle();
-    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '12:00');
+    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '1 Ocak · 12:00');
     expect(tester.takeException(), isNull);
   });
 
@@ -625,11 +647,11 @@ void main() {
     final repo = MemoryGameRepository();
     await pumpApp(tester, repo);
     await newGame(tester);
-    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '09:00');
+    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '1 Ocak · 09:00');
 
     await tester.pump(const Duration(seconds: 61));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '09:01');
+    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '1 Ocak · 09:01');
     expect(tester.takeException(), isNull);
   });
 
@@ -639,8 +661,7 @@ void main() {
     await newGame(tester);
 
     for (var day = 0; day < 3; day++) {
-      await tester.tap(find.byKey(const Key('advance_day_button')));
-      await tester.pumpAndSettle();
+      await advanceOneDay(tester);
       await tester.tap(find.text('Tamam'));
       await tester.pumpAndSettle();
       if (day < 2) {
@@ -652,7 +673,7 @@ void main() {
     expect(find.text('Gelen arama'), findsOneWidget);
     expect(find.byKey(const Key('incoming_call_accept')), findsOneWidget);
     expect(find.byKey(const Key('incoming_call_reject')), findsOneWidget);
-    expect(find.byKey(const Key('advance_day_button')), findsOneWidget, reason: 'Arama tam ekran değil, üst balon');
+    expect(find.byKey(const Key('time_widget')), findsOneWidget, reason: 'Arama tam ekran değil, üst balon');
 
     await tester.tap(find.byKey(const Key('incoming_call_reject')));
     await tester.pumpAndSettle();
@@ -669,8 +690,7 @@ void main() {
     await newGame(tester);
 
     for (var day = 0; day < 3; day++) {
-      await tester.tap(find.byKey(const Key('advance_day_button')));
-      await tester.pumpAndSettle();
+      await advanceOneDay(tester);
       await tester.tap(find.text('Tamam'));
       await tester.pumpAndSettle();
     }
@@ -1100,8 +1120,7 @@ void main() {
     // Ertesi gün değerlendirme kabul eder.
     await tester.tap(find.byKey(const Key('phone_home_button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('advance_day_button')));
-    await tester.pumpAndSettle();
+    await advanceOneDay(tester);
     await tester.tap(find.text('Tamam'));
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.career.applications.single.status, 'accepted');

@@ -28,6 +28,12 @@ class _LifeScreenState extends ConsumerState<LifeScreen> {
     showAppSnack(context, result.message, error: !result.ok);
   }
 
+  Future<void> _sleep() async {
+    final result = await ref.read(gameSessionProvider.notifier).startSleep();
+    if (!mounted) return;
+    showAppSnack(context, result.message, error: !result.ok);
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = widget.session;
@@ -138,7 +144,7 @@ class _LifeScreenState extends ConsumerState<LifeScreen> {
                     const SizedBox(height: 4),
                     Text(
                       noTime
-                          ? 'Bugünlük zamanın doldu. “Devam Et” ile günü kapatıp yeni güne geçebilirsin.'
+                          ? 'Bugünlük zamanın doldu; biraz bekle, yeni gün otomatik başlar.'
                           : 'Bugün için ${player.timeSlotsLeft} zaman bloğun var.',
                       style: AppText.small,
                     ),
@@ -150,6 +156,15 @@ class _LifeScreenState extends ConsumerState<LifeScreen> {
                       variant: SoftButtonVariant.secondary,
                       expand: true,
                       onPressed: busy || noTime ? null : _rest,
+                    ),
+                    const SizedBox(height: 8),
+                    SoftButton(
+                      key: const Key('sleep_button'),
+                      label: s.time.isAction ? 'Eylem sürüyor…' : 'Uyu · sabaha kadar (07:00)',
+                      icon: Icons.bedtime_outlined,
+                      variant: SoftButtonVariant.secondary,
+                      expand: true,
+                      onPressed: busy || s.time.isAction ? null : _sleep,
                     ),
                   ],
                 ),

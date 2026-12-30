@@ -114,7 +114,7 @@ class _ModulesScreenState extends State<ModulesScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'İpucu: Günü ilerletmeden önce Pazar ekranında stoğunu ve fiyatlarını kontrol et. “Devam Et” her işlemden sonra oyunu otomatik kaydeder.',
+                        'İpucu: Pazar ekranında stoğunu ve fiyatlarını kontrol et; zaman otomatik akar ve her işlem otomatik kaydedilir.',
                         style: AppText.small.copyWith(height: 1.4),
                       ),
                     ),

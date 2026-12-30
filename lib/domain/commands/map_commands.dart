@@ -68,10 +68,18 @@ abstract final class MapCommands {
     required GameContent content,
     required String targetId,
     required String mode,
+    String? actionLabel,
   }) {
     final q = quoteFor(base: base, content: content, targetId: targetId, mode: mode);
     final (tLat, tLon) = _target(content, targetId);
     final state = nextRevisionState(base);
+    if (actionLabel != null) {
+      state.time.beginAction(
+        id: 'travel:$mode:$targetId',
+        label: actionLabel,
+        durationGameSeconds: q.minutes * 60 < 1 ? 1 : q.minutes * 60,
+      );
+    }
     if (q.costKurus > 0) {
       final ledger = LedgerWriter(
         state,

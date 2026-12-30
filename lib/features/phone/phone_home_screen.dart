@@ -288,7 +288,7 @@ class _HintWidget extends StatelessWidget {
     } else {
       icon = Icons.wb_sunny_outlined;
       title = 'Günü planla';
-      body = content.npcs.isEmpty ? 'İşlerine göz at, ardından “Devam Et” ile günü kapat.' : 'Mesajlarını kontrol et, ardından “Devam Et” ile günü kapat.';
+      body = content.npcs.isEmpty ? 'İşlerine göz at; zaman kendiliğinden akar.' : 'Mesajlarını kontrol et; zaman kendiliğinden akar.';
     }
 
     return SoftCard(
