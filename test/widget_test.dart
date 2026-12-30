@@ -98,6 +98,8 @@ void main() {
     // Sıfır sermaye: önce kuruluş kredisi çekilir (Bankacılık → Kredi Al)
     expect(repo.slots[1]!.state.finance.loans, isEmpty);
     await openApp(tester, 'bank');
+    await tester.tap(find.text('Kredi'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Kredi Al'));
     await tester.pumpAndSettle();
     expect(find.text('Kuruluş Kredisi'), findsOneWidget);
@@ -142,9 +144,14 @@ void main() {
     expect(repo.slots[1]!.state.day, 1);
     expect(repo.slots[1]!.state.social.player.timeSlotsLeft, 4, reason: 'Yeni günde zaman blokları yenilenir');
 
-    // Tarım Bankası uygulaması: hesap, IBAN, kredi ve mevduat sekmeleri
+    // Tarım Bankası uygulaması (PDF arayüzü): Özet, Kredi, Banka/POS
     await openApp(tester, 'bank');
     expect(find.text('Net varlık'), findsOneWidget);
+    expect(find.text('Yaklaşan ödemeler'), findsOneWidget);
+    expect(find.text('Kasa'), findsOneWidget);
+    expect(find.text('Borç'), findsOneWidget);
+    await tester.tap(find.text('Banka/POS'));
+    await tester.pumpAndSettle();
     expect(find.text('Hesaplar'), findsOneWidget);
     expect(find.byKey(const Key('bank_iban_bank_tarim')), findsOneWidget);
     expect(find.byKey(const Key('bank_send_button_bank_tarim')), findsOneWidget);
@@ -153,11 +160,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Kredi notun'), findsOneWidget);
     expect(find.byKey(const Key('bank_loan_apply_button')), findsOneWidget);
-    await tester.tap(find.text('Mevduat').first);
+    await tester.tap(find.text('Tablolar'));
     await tester.pumpAndSettle();
-    expect(find.text('Vadeli mevduat'), findsOneWidget);
-    await tester.tap(find.text('Hesap').first);
+    expect(find.text('Gelir Tablosu'), findsOneWidget);
+    expect(find.text('Bilanço'), findsOneWidget);
+    await tester.tap(find.text('İşlemler'));
     await tester.pumpAndSettle();
+    expect(find.text('Son İşlemler'), findsOneWidget);
+    await tester.tap(find.text('Banka/POS'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vadeli mevduat'), findsWidgets);
     expect(find.text('Para Yatır'), findsOneWidget, reason: 'Kuruluş kredisiyle vadesiz hesap zaten açıldı');
 
     // WhatsApp uygulaması: aile kategorisi, sohbet ve vakit geçirme
@@ -267,6 +279,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await openApp(tester, 'bank');
+    await tester.tap(find.text('Kredi'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Kredi Al'));
     await tester.pumpAndSettle();
     expect(find.text('Kuruluş Kredisi'), findsOneWidget);
@@ -280,6 +294,8 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Banka/POS'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Mevduat Aç'));
     await tester.pumpAndSettle();
     expect(find.text('Mevduatı Aç'), findsOneWidget);
@@ -318,6 +334,8 @@ void main() {
 
     // Sipariş için kuruluş kredisi çek.
     await openApp(tester, 'bank');
+    await tester.tap(find.text('Kredi'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Kredi Al'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Krediyi Kullan'));
@@ -392,6 +410,8 @@ void main() {
 
     // Depozito ve fesih tazminatı için kuruluş kredisi çek.
     await openApp(tester, 'bank');
+    await tester.tap(find.text('Kredi'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Kredi Al'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Krediyi Kullan'));
@@ -469,6 +489,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await openApp(tester, 'bank');
+    await tester.tap(find.text('Kredi'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Kredi Al'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Krediyi Kullan'));
@@ -506,7 +528,7 @@ void main() {
     await tester.tap(find.text('Kuruluş kredisiyle başla'));
     await tester.pumpAndSettle();
     expect(find.text('Net varlık'), findsOneWidget);
-    expect(find.text('Hesaplar'), findsOneWidget);
+    expect(find.text('Yaklaşan ödemeler'), findsOneWidget);
 
     // Ana ekran düğmesi telefon ana ekranına döndürür.
     await goHome(tester);

@@ -37,8 +37,10 @@ void main() {
     // Tarım Bankası uygulamasını aç ve kuruluş kredisiyle hesap oluştur.
     await tester.tap(find.byKey(const Key('app_icon_bank_tarim')));
     await tester.pumpAndSettle();
-    expect(find.text('Hesaplar'), findsOneWidget);
-    expect(find.byKey(const Key('bank_iban_bank_tarim')), findsOneWidget);
+    expect(find.text('Net varlık'), findsOneWidget);
+    expect(find.text('Yaklaşan ödemeler'), findsOneWidget);
+    await tester.tap(find.text('Kredi'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Kredi Al'));
     await tester.pumpAndSettle();
     expect(find.text('Kuruluş Kredisi'), findsOneWidget);
@@ -50,7 +52,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.banking.demandOf('bank_tarim'), 10000000);
 
-    // IBAN ile kayıtlı alıcıya (Nermin Hanım) para gönder.
+    // Banka/POS sekmesinde IBAN ile kayıtlı alıcıya (Nermin Hanım) para gönder.
+    await tester.tap(find.text('Banka/POS'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bank_iban_bank_tarim')), findsOneWidget);
     await tester.tap(find.byKey(const Key('bank_send_button_bank_tarim')));
     await tester.pumpAndSettle();
     expect(find.text('IBAN ile Para Gönder'), findsOneWidget);
@@ -83,7 +88,7 @@ void main() {
     // Bildirime dokununca ilgili banka uygulaması açılır ve bildirim okundu olur.
     await tester.tap(find.byKey(const Key('notification_item_0')));
     await tester.pumpAndSettle();
-    expect(find.text('Hesaplar'), findsOneWidget);
+    expect(find.text('Yaklaşan ödemeler'), findsOneWidget);
     expect(repo.slots[1]!.state.phone.notifications.first.read, isTrue);
     expect(tester.takeException(), isNull);
   });

@@ -5,6 +5,7 @@ import '../../application/session/game_session.dart';
 import '../../application/session/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../banking/bank_app_screen.dart';
+import '../banking/tarim_bank_app_screen.dart';
 import '../chat/chat_screen.dart';
 import '../company/company_screen.dart';
 import '../contracts/contracts_screen.dart';
@@ -203,7 +204,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       case 'bank_netpara':
       case 'bank_emek':
         final color = id == 'bank_tarim'
-            ? const Color(0xFF2E7D4F)
+            ? tarimGreen
             : id == 'bank_netpara'
                 ? const Color(0xFF146EF5)
                 : const Color(0xFF7A1F2B);
@@ -211,7 +212,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           title: s.content.bankName(id),
           headerColor: color,
           onOpenNotifications: _openNotifications,
-          body: BankAppScreen(session: s, bankId: id),
+          body: id == 'bank_tarim' ? TarimBankAppScreen(session: s) : BankAppScreen(session: s, bankId: id),
         );
       case 'borsa':
         return PhoneAppFrame(
