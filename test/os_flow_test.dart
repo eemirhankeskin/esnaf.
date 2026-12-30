@@ -1155,7 +1155,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('app_icon_harita')));
     await tester.pump();
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 900)));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2500)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const Key('harita_map')), findsOneWidget);

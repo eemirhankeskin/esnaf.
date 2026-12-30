@@ -10,6 +10,7 @@ import '../../application/session/providers.dart';
 import '../../core/money.dart';
 import '../../domain/content/content_models.dart';
 import '../../domain/map/map_travel.dart';
+import '../../domain/map/route_graph.dart';
 import '../shared/soft_widgets.dart';
 
 const _mapSea = Color(0xFFA9D6F5);
@@ -59,6 +60,8 @@ class HaritaAppScreen extends ConsumerStatefulWidget {
 class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
   final TransformationController _transform = TransformationController();
   Map<String, dynamic>? _map;
+  RouteGraph? _routeGraph;
+  RoutePath? _route;
   BuildingDef? _selected;
   BuildingDef? _routeTarget;
   String _travelMode = 'walk';
@@ -87,10 +90,33 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
       final map = Map<String, dynamic>.from(jsonDecode(rawMap) as Map);
       if (!mounted) return;
       setState(() => _map = map);
+      // Rota grafiği haritadan sonra arka planda yüklenir.
+      try {
+        final rawGraph = await rootBundle.loadString('assets/map/route_graph.json');
+        final graph = RouteGraph.fromJson(Map<String, dynamic>.from(jsonDecode(rawGraph) as Map));
+        if (mounted) setState(() => _routeGraph = graph);
+      } catch (_) {
+        // Rota grafiği yoksa rota düz çizgi olarak gösterilir.
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = 'Harita verisi yüklenemedi: $e');
     }
+  }
+
+  void _selectRoute(BuildingDef b) {
+    final session = ref.read(gameSessionProvider).valueOrNull ?? widget.session;
+    final wm = session.state.worldMap;
+    setState(() {
+      _routeTarget = b;
+      _travelMode = 'walk';
+      _route = _routeGraph?.findRoute(
+        fromLon: wm.lon,
+        fromLat: wm.lat,
+        toLon: b.lon,
+        toLat: b.lat,
+      );
+    });
   }
 
   void _onTapUp(TapUpDetails details) {
@@ -181,10 +207,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                 key: const Key('map_go_button'),
                 onPressed: () {
                   Navigator.of(ctx).pop();
-                  setState(() {
-                    _routeTarget = b;
-                    _travelMode = 'walk';
-                  });
+                  _selectRoute(b);
                 },
                 icon: const Icon(Icons.directions_walk_rounded, size: 18),
                 label: const Text('Buraya Git', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -258,6 +281,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                           buildings: session.content.buildings,
                           selected: _selected,
                           routeTarget: _routeTarget,
+                          route: _route,
                           storeLat: _storeLat,
                           storeLon: _storeLon,
                           playerLat: session.state.worldMap.lat,
@@ -339,7 +363,10 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                             child: Text('${b.name} yolunda', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF1F2A21)), maxLines: 1, overflow: TextOverflow.ellipsis),
                           ),
                           IconButton(
-                            onPressed: () => setState(() => _routeTarget = null),
+                            onPressed: () => setState(() {
+                              _routeTarget = null;
+                              _route = null;
+                            }),
                             icon: const Icon(Icons.close_rounded, size: 18),
                           ),
                         ],
@@ -387,6 +414,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                                     if (result.ok) {
                                       setState(() {
                                         _routeTarget = null;
+                                        _route = null;
                                         _selected = null;
                                       });
                                     }
@@ -438,6 +466,7 @@ class _MapPainter extends CustomPainter {
     required this.buildings,
     required this.selected,
     required this.routeTarget,
+    required this.route,
     required this.storeLat,
     required this.storeLon,
     required this.playerLat,
@@ -451,6 +480,7 @@ class _MapPainter extends CustomPainter {
   final List<BuildingDef> buildings;
   final BuildingDef? selected;
   final BuildingDef? routeTarget;
+  final RoutePath? route;
   final double storeLat;
   final double storeLon;
   final double playerLat;
@@ -547,14 +577,32 @@ class _MapPainter extends CustomPainter {
     // Player marker
     final playerPos = proj.project(playerLon, playerLat);
 
-    // Route line from player
+    // Route along the road network (falls back to a straight line)
     if (routeTarget != null) {
       final target = proj.project(routeTarget!.lon, routeTarget!.lat);
+      final path = Path()..moveTo(playerPos.dx, playerPos.dy);
+      final roadRoute = route;
+      if (roadRoute != null && roadRoute.points.isNotEmpty) {
+        for (final pt in roadRoute.points) {
+          final o = proj.project(pt.lon, pt.lat);
+          path.lineTo(o.dx, o.dy);
+        }
+      }
+      path.lineTo(target.dx, target.dy);
+      final casing = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 6
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round
+        ..color = Colors.white.withValues(alpha: 0.9);
       final routePaint = Paint()
+        ..style = PaintingStyle.stroke
         ..color = const Color(0xFF1C8F7A)
-        ..strokeWidth = 3
+        ..strokeWidth = 3.4
+        ..strokeJoin = StrokeJoin.round
         ..strokeCap = StrokeCap.round;
-      canvas.drawLine(playerPos, target, routePaint);
+      canvas.drawPath(path, casing);
+      canvas.drawPath(path, routePaint);
       canvas.drawCircle(target, 6, Paint()..color = const Color(0xFF1C8F7A));
     }
 
@@ -595,6 +643,7 @@ class _MapPainter extends CustomPainter {
   bool shouldRepaint(covariant _MapPainter old) =>
       old.selected != selected ||
       old.routeTarget != routeTarget ||
+      old.route != route ||
       old.zoom != zoom ||
       old.map != map ||
       old.projection.size != projection.size ||
