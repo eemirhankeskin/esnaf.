@@ -12,10 +12,20 @@ abstract final class MarketMath {
     return math.max(1, (product.baseRetailKurus * cpi * comp).round());
   }
 
-  /// Tedarikçi teklifinin güncel birim fiyatı.
+  /// Tedarikçi teklifinin güncel birim fiyatı: maliyet endeksi + günlük
+  /// deterministik piyasa dalgalanması (±0,6%) ile değişkenlik gösterir.
   static int offerPrice(GameState state, SupplierOfferDef offer) {
     final index = state.economy.supplierCostIndexMicros / 1000000;
-    return math.max(1, (offer.baseUnitPriceKurus * index).round());
+    final waveBps = (_hash('${offer.id}:${state.day}') % 121) - 60;
+    return math.max(1, (offer.baseUnitPriceKurus * index * (10000 + waveBps) / 10000).round());
+  }
+
+  static int _hash(String input) {
+    var h = 0;
+    for (final c in input.codeUnits) {
+      h = (h * 31 + c) & 0x7fffffff;
+    }
+    return h;
   }
 
   static int monthlyRent(GameState state, GameContent content) {

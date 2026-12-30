@@ -5,6 +5,7 @@ import '../entities/social.dart';
 import '../entities/game_state.dart';
 import '../finance/ledger.dart';
 import '../realestate/contract_math.dart';
+import '../realestate/property_market.dart';
 import '../social/chat_text_parser.dart';
 import '../social/npc_events.dart';
 import '../social/social_ops.dart';
@@ -236,7 +237,7 @@ abstract final class MessageActionCommands {
     if (offered == null) {
       throw const GameException('Teklif tutarını anlayamadım. Örnek: "kirayı 45 bin yapalım".');
     }
-    final currentAsking = base.contracts.negotiatedRents[property.id] ?? property.monthlyRentKurus;
+    final currentAsking = base.contracts.negotiatedRents[property.id] ?? PropertyMarket.currentRent(base, property);
     if (offered >= currentAsking) {
       throw GameException(
         'İstenen kira zaten ${formatMoney(currentAsking, whole: true)}; daha düşük bir teklif verirsen değerlendirebilirim.',

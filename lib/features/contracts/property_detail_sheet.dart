@@ -5,6 +5,7 @@ import '../../application/session/providers.dart';
 import '../../core/money.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/content/content_models.dart';
+import '../../domain/realestate/property_market.dart';
 import '../chat/chat_thread_screen.dart';
 import '../shared/soft_widgets.dart';
 import 'lease_sheet.dart';
@@ -36,7 +37,9 @@ class _PropertyDetailSheet extends ConsumerWidget {
     final owned = isCurrent && store.owned;
     final favorite = state.contracts.isFavorite(property.id);
     final negotiated = state.contracts.negotiatedRents[property.id];
-    final asking = negotiated ?? property.monthlyRentKurus;
+    final marketRent = PropertyMarket.currentRent(state, property);
+    final marketSalePrice = PropertyMarket.currentSalePrice(state, property);
+    final asking = negotiated ?? marketRent;
     final lease = isCurrent ? state.contracts.activeLease : null;
     final imageAsset = location.id == 'loc_avm' ? 'assets/images/binalar/mall_store.png' : 'assets/images/binalar/store_market.png';
     NpcDef? landlord;
@@ -118,13 +121,13 @@ class _PropertyDetailSheet extends ConsumerWidget {
               const Text('/ ay', style: TextStyle(fontSize: 12, color: Color(0xFF8A7A50), fontWeight: FontWeight.w600)),
             ],
           ),
-          if (negotiated != null && negotiated < property.monthlyRentKurus) ...[
+          if (negotiated != null && negotiated < marketRent) ...[
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(color: const Color(0xFFDDF3E7), borderRadius: BorderRadius.circular(12)),
               child: Text(
-                'WhattApp pazarlığı: ${formatMoney(negotiated, whole: true)} (ilan ${formatMoney(property.monthlyRentKurus, whole: true)}). Sözleşmede bu fiyat esas alınır.',
+                'WhattApp pazarlığı: ${formatMoney(negotiated, whole: true)} (ilan ${formatMoney(marketRent, whole: true)}). Sözleşmede bu fiyat esas alınır.',
                 style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF1F7A4D), height: 1.35),
               ),
             ),
@@ -155,7 +158,7 @@ class _PropertyDetailSheet extends ConsumerWidget {
                 children: [
                   const Icon(Icons.sell_outlined, size: 17, color: Color(0xFF1F7A4D)),
                   const SizedBox(width: 7),
-                  Expanded(child: Text('Satış fiyatı: ${formatMoney(property.salePriceKurus, whole: true)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF1F7A4D)))),
+                  Expanded(child: Text('Satış fiyatı: ${formatMoney(marketSalePrice, whole: true)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF1F7A4D)))),
                 ],
               ),
             ),
@@ -217,7 +220,7 @@ class _PropertyDetailSheet extends ConsumerWidget {
             if (forSale)
               SoftButton(
                 key: Key('detail_buy_${property.id}'),
-                label: 'Dükkânı Satın Al · ${formatMoney(property.salePriceKurus, whole: true)}',
+                label: 'Dükkânı Satın Al · ${formatMoney(marketSalePrice, whole: true)}',
                 icon: Icons.home_work_outlined,
                 dense: true,
                 onPressed: () {
@@ -247,7 +250,7 @@ class _PropertyDetailSheet extends ConsumerWidget {
           if (forSale && !isCurrent && !owned) ...[
             SoftButton(
               key: Key('detail_buy_${property.id}'),
-              label: 'Satın Al · ${formatMoney(property.salePriceKurus, whole: true)}',
+              label: 'Satın Al · ${formatMoney(marketSalePrice, whole: true)}',
               icon: Icons.home_work_outlined,
               dense: true,
               onPressed: () {

@@ -4,6 +4,7 @@ import '../engine/market_math.dart';
 import '../entities/game_state.dart';
 import '../entities/operations.dart';
 import '../finance/bank_math.dart';
+import '../realestate/property_market.dart';
 import 'social_ops.dart';
 
 /// Bir sohbet konusunun oyuncuya sunduğu hazır yanıt ve sonuçları.
@@ -399,7 +400,7 @@ abstract final class DialogueEngine {
         DialogueOption(id: 'bilgi', label: 'Bilgi alabilir miyim?', playerText: 'Bilgi alabilir miyim?', replyText: 'Elbette, sizi dinliyorum.'),
       ];
     }
-    final asking = state.contracts.negotiatedRents[property.id] ?? property.monthlyRentKurus;
+    final asking = state.contracts.negotiatedRents[property.id] ?? PropertyMarket.currentRent(state, property);
     final isCurrent = state.store.propertyId == property.id;
     return [
       DialogueOption(
@@ -441,7 +442,7 @@ abstract final class DialogueEngine {
         label: 'Dükkân satılık mı?',
         playerText: 'Bu dükkân satılık mı, satın almak mümkün mü?',
         replyText: property.isForSale
-            ? 'Satılık; peşin fiyatı ${formatMoney(property.salePriceKurus, whole: true)}. Satın alırsan kira ödemezsin, bakım ve tadilat sana ait olur.'
+            ? 'Satılık; peşin fiyatı ${formatMoney(PropertyMarket.currentSalePrice(state, property), whole: true)}. Satın alırsan kira ödemezsin, bakım ve tadilat sana ait olur.'
             : 'Bu dükkân şu an satılık değil; yalnızca kiralık. İleride durum değişirse ilanı Sahibi.com’da güncellerim.',
         trustDelta: 1,
       ),

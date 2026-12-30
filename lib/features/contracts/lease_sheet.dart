@@ -8,6 +8,7 @@ import '../../core/money.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/finance/ledger.dart';
 import '../../domain/realestate/contract_math.dart';
+import '../../domain/realestate/property_market.dart';
 import '../shared/soft_widgets.dart';
 
 Future<void> showLeaseSheet(BuildContext context, String propertyId) {
@@ -38,7 +39,8 @@ class _LeaseSheetState extends ConsumerState<_LeaseSheet> {
     final session = ref.read(gameSessionProvider).valueOrNull;
     if (session == null) return;
     final property = session.content.propertiesById[widget.propertyId]!;
-    final offeredRent = property.monthlyRentKurus * (100 - _discountPct) ~/ 100;
+    final askingRent = session.state.contracts.negotiatedRents[property.id] ?? PropertyMarket.currentRent(session.state, property);
+    final offeredRent = askingRent * (100 - _discountPct) ~/ 100;
     final result = await ref.read(gameSessionProvider.notifier).signLease(
           propertyId: widget.propertyId,
           offeredRentKurus: offeredRent,
@@ -68,7 +70,8 @@ class _LeaseSheetState extends ConsumerState<_LeaseSheet> {
     if (property == null) return const SizedBox.shrink();
     final location = content.location(property.locationId);
     final negotiated = state.contracts.negotiatedRents[property.id];
-    final asking = negotiated ?? property.monthlyRentKurus;
+    final marketRent = PropertyMarket.currentRent(state, property);
+    final asking = negotiated ?? marketRent;
     final offered = asking * (100 - _discountPct) ~/ 100;
     final depositMonths = _depositMonths ?? property.depositMonths.clamp(1, 3);
     final assessment = ContractMath.assessLease(
@@ -111,7 +114,7 @@ class _LeaseSheetState extends ConsumerState<_LeaseSheet> {
                   children: [
                     Text(
                       negotiated != null
-                          ? 'Pazarlıkla anlaşılan kira ${formatMoney(asking, whole: true)} (ilan ${formatMoney(property.monthlyRentKurus, whole: true)})'
+                          ? 'Pazarlıkla anlaşılan kira ${formatMoney(asking, whole: true)} (ilan ${formatMoney(marketRent, whole: true)})'
                           : 'İstenen kira ${formatMoney(asking, whole: true)}',
                       style: AppText.small,
                     ),

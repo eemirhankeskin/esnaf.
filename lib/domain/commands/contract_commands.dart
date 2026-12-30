@@ -6,6 +6,7 @@ import '../entities/finance.dart';
 import '../entities/game_state.dart';
 import '../finance/ledger.dart';
 import '../realestate/contract_math.dart';
+import '../realestate/property_market.dart';
 import 'command_outcome.dart';
 
 /// Kira ve gayrimenkul satın alma sözleşmeleri. Tüm sonuçlar tipli maddelerden ve
@@ -50,7 +51,7 @@ abstract final class ContractCommands {
       );
     }
 
-    final negotiatedAsking = base.contracts.negotiatedRents[property.id];
+    final negotiatedAsking = base.contracts.negotiatedRents[property.id] ?? PropertyMarket.currentRent(base, property);
     final assessment = ContractMath.assessLease(
       property: property,
       offeredRentKurus: offeredRentKurus,
@@ -229,7 +230,7 @@ abstract final class ContractCommands {
         }, relatedId: oldLease.id);
       }
     }
-    final price = property.salePriceKurus;
+    final price = PropertyMarket.currentSalePrice(base, property);
     if (!ledger.canAfford(price)) {
       throw GameException(
         'Satın alma için ${formatMoney(price, whole: true)} gerekiyor. '

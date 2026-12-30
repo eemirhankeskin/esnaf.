@@ -5,7 +5,9 @@ import '../entities/finance.dart';
 import '../entities/game_state.dart';
 import '../finance/bank_math.dart';
 import '../finance/banking_ops.dart';
+import '../../core/money.dart';
 import '../finance/ledger.dart';
+import '../phone/phone_ops.dart';
 import '../social/npc_events.dart';
 import 'message_sink.dart';
 
@@ -177,6 +179,12 @@ abstract final class FinanceEngine {
             BankingOps.addPoints(state, loan.bankId, -8);
           }
           NpcEvents.loanLate(state: state, content: content, bankId: loan.bankId);
+          PhoneOps.pushNotification(
+            state,
+            appId: loan.bankId,
+            title: content.bankName(loan.bankId),
+            body: '${formatMoney(loan.installmentKurus, whole: true)} kredi taksiti ödenemedi; gecikme ücreti işliyor.',
+          );
           pushMessage(
             state,
             maxInbox: b.maxInbox,
@@ -216,6 +224,12 @@ abstract final class FinanceEngine {
         }
       }
       NpcEvents.loanPaid(state: state, content: content, bankId: loan.bankId, onTime: !wasLate);
+      PhoneOps.pushNotification(
+        state,
+        appId: loan.bankId,
+        title: content.bankName(loan.bankId),
+        body: '${formatMoney(totalDue, whole: true)} kredi taksiti ödendi. Kalan anapara ${formatMoney(loan.outstandingPrincipalKurus, whole: true)}.',
+      );
 
       if (loan.remainingInstallments <= 0 || loan.outstandingPrincipalKurus <= 0) {
         closed.add(loan.id);

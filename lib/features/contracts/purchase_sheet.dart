@@ -5,6 +5,7 @@ import '../../application/session/providers.dart';
 import '../../core/money.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/finance/ledger.dart';
+import '../../domain/realestate/property_market.dart';
 import '../shared/soft_widgets.dart';
 
 Future<void> showPurchaseSheet(BuildContext context, String propertyId) {
@@ -45,7 +46,7 @@ class _PurchaseSheetState extends ConsumerState<_PurchaseSheet> {
     final state = session.state;
     final property = content.propertiesById[widget.propertyId];
     if (property == null) return const SizedBox.shrink();
-    final price = property.salePriceKurus;
+    final price = PropertyMarket.currentSalePrice(state, property);
     final oldLease = state.contracts.activeLease;
     final refund = oldLease?.depositKurus ?? 0;
     final available = LedgerMath.cash(state);

@@ -25,11 +25,11 @@ abstract final class EconomyEngine {
     double gdp = e.gdpGrowthBps + 0.02 * (350 - e.gdpGrowthBps) + rng.noise(5);
     double fx = e.fxMicros * (1 + (monthlyInflation - 160) / 10000 / b.monthlyDays + rng.noise(0.0006));
     double supplierCost =
-        e.supplierCostIndexMicros * (1 + monthlyInflation / 10000 / b.monthlyDays + rng.noise(0.0004));
+        e.supplierCostIndexMicros * (1 + monthlyInflation / 10000 / b.monthlyDays + rng.noise(0.0010));
     final dailyInflation = math.pow(1 + monthlyInflation / 10000, 1 / b.monthlyDays).toDouble() - 1;
     double cpi = e.cpiIndexMicros * (1 + dailyInflation);
     double wage = e.wageIndexMicros * (1 + monthlyInflation / 10000 / b.monthlyDays * 1.02);
-    double demand = e.demandIndexMicros + rng.noise(3500);
+    double demand = e.demandIndexMicros + rng.noise(4500);
 
     String? shock;
     if (targetDay >= b.shockMinDay &&
@@ -78,7 +78,7 @@ abstract final class EconomyEngine {
         : content.competitors.fold<int>(0, (a, c) => a + c.priceIndexMicros) / content.competitors.length;
     final competitor = (state.market.competitorPriceIndexMicros +
             0.02 * (competitorStart - state.market.competitorPriceIndexMicros) +
-            rng.noise(900))
+            rng.noise(1400))
         .clamp(820000.0, 1180000.0)
         .toDouble();
 

@@ -10,6 +10,7 @@ import '../../domain/content/content_models.dart';
 import '../../domain/entities/contracts.dart';
 import '../../domain/entities/operations.dart';
 import '../../domain/realestate/contract_math.dart';
+import '../../domain/realestate/property_market.dart';
 import '../chat/chat_screen.dart' show avatarPalette;
 import '../chat/chat_thread_screen.dart';
 import '../shared/soft_widgets.dart';
@@ -110,10 +111,11 @@ class _ContractsScreenState extends ConsumerState<ContractsScreen> {
       final location = session.content.location(p.locationId).name;
       return p.name.toLowerCase().contains(q) || p.description.toLowerCase().contains(q) || p.landlordName.toLowerCase().contains(q) || location.toLowerCase().contains(q);
     }).toList();
+    int rentOf(PropertyDef p) => PropertyMarket.currentRent(s, p);
     if (_sort == 'rent_asc') {
-      list.sort((a, b) => a.monthlyRentKurus.compareTo(b.monthlyRentKurus));
+      list.sort((a, b) => rentOf(a).compareTo(rentOf(b)));
     } else if (_sort == 'rent_desc') {
-      list.sort((a, b) => b.monthlyRentKurus.compareTo(a.monthlyRentKurus));
+      list.sort((a, b) => rentOf(b).compareTo(rentOf(a)));
     }
     return list;
   }
@@ -297,6 +299,9 @@ class _ContractsScreenState extends ConsumerState<ContractsScreen> {
               store: s.store,
               favorite: s.contracts.isFavorite(property.id),
               negotiatedRent: s.contracts.negotiatedRents[property.id],
+              marketRent: PropertyMarket.currentRent(s, property),
+              marketSalePrice: PropertyMarket.currentSalePrice(s, property),
+              priceUpdated: PropertyMarket.rentUpdated(s, property),
               onFavorite: () => _toggleFavorite(property.id),
               onTap: () => showPropertyDetailSheet(context, property.id),
             ),
@@ -534,6 +539,9 @@ class _PropertyCard extends StatelessWidget {
     required this.store,
     required this.favorite,
     required this.negotiatedRent,
+    required this.marketRent,
+    required this.marketSalePrice,
+    required this.priceUpdated,
     required this.onFavorite,
     required this.onTap,
   });
@@ -543,6 +551,9 @@ class _PropertyCard extends StatelessWidget {
   final Store store;
   final bool favorite;
   final int? negotiatedRent;
+  final int marketRent;
+  final int marketSalePrice;
+  final bool priceUpdated;
   final VoidCallback onFavorite;
   final VoidCallback onTap;
 
@@ -550,7 +561,7 @@ class _PropertyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isCurrent = property.id == store.propertyId;
     final owned = isCurrent && store.owned;
-    final rent = negotiatedRent ?? property.monthlyRentKurus;
+    final rent = negotiatedRent ?? marketRent;
     final forSale = property.isForSale;
     final imageAsset = location.id == 'loc_avm' ? 'assets/images/binalar/mall_store.png' : 'assets/images/binalar/store_market.png';
 
@@ -667,7 +678,7 @@ class _PropertyCard extends StatelessWidget {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Text('[SATILIK] ${formatMoney(property.salePriceKurus, whole: true)}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF1F7A4D))),
+                              Text('[SATILIK] ${formatMoney(marketSalePrice, whole: true)}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF1F7A4D))),
                               const Text('peşin', style: TextStyle(fontSize: 10.5, color: Color(0xFF8A9A8E))),
                             ],
                           ),
@@ -680,7 +691,8 @@ class _PropertyCard extends StatelessWidget {
                       children: [
                         _TinyTag('Depozito ${property.depositMonths} ay'),
                         _TinyTag('Kapasite ${property.capacityUnits}'),
-                        if (negotiatedRent != null && negotiatedRent! < property.monthlyRentKurus)
+                        if (priceUpdated && negotiatedRent == null) const _TinyTag('Güncel fiyat', highlight: true),
+                        if (negotiatedRent != null && negotiatedRent! < marketRent)
                           const _TinyTag('Pazarlık yapıldı', highlight: true),
                       ],
                     ),
