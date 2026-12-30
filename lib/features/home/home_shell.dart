@@ -204,7 +204,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       case 'bank_netpara':
       case 'bank_emek':
         final color = id == 'bank_tarim'
-            ? tarimGreen
+            ? tarimRed
             : id == 'bank_netpara'
                 ? const Color(0xFF146EF5)
                 : const Color(0xFF7A1F2B);

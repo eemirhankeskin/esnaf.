@@ -18,17 +18,18 @@ import '../shared/soft_widgets.dart';
 import 'iban_transfer_sheet.dart';
 
 /// Tarım Bankası arayüz renkleri (TarimBank.pdf referansı).
-const tarimGreen = Color(0xFF2F5E34);
+const tarimRed = Color(0xFFD64545);
+const tarimRedDark = Color(0xFF9B2C2C);
 const tarimGold = Color(0xFFF6D27A);
 const tarimCream = Color(0xFFF3F5EA);
 const tarimOrange = Color(0xFFFBE7C6);
-const tarimSoftGreen = Color(0xFFE3EDCA);
+const tarimSoftRed = Color(0xFFFBE5E7);
 const tarimInk = Color(0xFF1F2A21);
 const tarimMuted = Color(0xFF6E7B6E);
 
 String _tl(int kurus) => '${formatMoney(kurus, whole: true).replaceAll('₺', '')} TL';
 
-/// Tarım Bankası uygulaması: solda koyu yeşil finans menüsü, sağda krem zemin
+/// Tarım Bankası uygulaması: solda kırmızı finans menüsü, sağda krem zemin
 /// üzerinde net varlık grafiği, Kasa/Stok/Borç kartları ve yaklaşan ödemeler.
 /// Sekmeler: Özet, Kredi, Tablolar, İşlemler, Banka/POS.
 class TarimBankAppScreen extends ConsumerStatefulWidget {
@@ -89,7 +90,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
           // Sol yeşil finans menüsü
           Container(
             width: 104,
-            color: tarimGreen,
+            color: tarimRed,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -126,7 +127,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
               children: [
                 Container(
                   height: 42,
-                  color: tarimGreen,
+                  color: tarimRed,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Row(
                     children: [
@@ -333,14 +334,14 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text('$score', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: tarimGreen, height: 1)),
+                Text('$score', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: tarimRed, height: 1)),
                 const Padding(padding: EdgeInsets.only(left: 4, bottom: 3), child: Text('/ 1900', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: tarimMuted))),
               ],
             ),
             const SizedBox(height: 8),
             ClipRRect(
               borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(value: (score / 1900).clamp(0.0, 1.0), minHeight: 6, backgroundColor: tarimSoftGreen, valueColor: const AlwaysStoppedAnimation<Color>(tarimGreen)),
+              child: LinearProgressIndicator(value: (score / 1900).clamp(0.0, 1.0), minHeight: 6, backgroundColor: tarimSoftRed, valueColor: const AlwaysStoppedAnimation<Color>(tarimRed)),
             ),
             const SizedBox(height: 8),
             Text('${bank.name} kullanılabilir kredi limiti: ${_tl(limit)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: tarimInk)),
@@ -355,7 +356,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
           onPressed: () => showLoanSheet(context, bankId: bankId),
           icon: const Icon(Icons.request_quote_outlined, size: 18),
           label: const Text('Kredi Al', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
-          style: FilledButton.styleFrom(backgroundColor: tarimGreen, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13))),
+          style: FilledButton.styleFrom(backgroundColor: tarimRed, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13))),
         ),
       ),
       const SizedBox(height: 12),
@@ -405,7 +406,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
             _TableRow(label: 'Brüt kâr', value: _tl(gross), bold: true),
             _TableRow(label: 'Faaliyet giderleri', value: '-${_tl(otherExpenses)}'),
             const Divider(height: 16, color: Color(0xFFEDF0E6)),
-            _TableRow(label: 'Net kâr', value: _tl(net), bold: true, color: net >= 0 ? tarimGreen : const Color(0xFFB4453C)),
+            _TableRow(label: 'Net kâr', value: _tl(net), bold: true, color: net >= 0 ? tarimRed : const Color(0xFFB4453C)),
           ],
         ),
       ),
@@ -423,19 +424,19 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
             _TableRow(label: 'Gayrimenkul', value: _tl(fin.balance(Accounts.property))),
             const Divider(height: 16, color: Color(0xFFEDF0E6)),
             _TableRow(label: 'Toplam borçlar', value: _tl(totalLiabilities)),
-            _TableRow(label: 'Özkaynak', value: _tl(equity), bold: true, color: tarimGreen),
+            _TableRow(label: 'Özkaynak', value: _tl(equity), bold: true, color: tarimRed),
             const SizedBox(height: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              decoration: BoxDecoration(color: tarimSoftGreen.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(color: tarimSoftRed.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(10)),
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle_outline_rounded, size: 15, color: tarimGreen),
+                  const Icon(Icons.check_circle_outline_rounded, size: 15, color: tarimRed),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       LedgerMath.netAssets(state) == equity ? 'Bilanço dengeli: Varlıklar = Borçlar + Özkaynak' : 'Bilanço kontrol edilmeli',
-                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: tarimGreen),
+                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: tarimRed),
                     ),
                   ),
                 ],
@@ -491,7 +492,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Text(amountText, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: outgoing ? const Color(0xFFB4453C) : tarimGreen)),
+                      Text(amountText, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: outgoing ? const Color(0xFFB4453C) : tarimRed)),
                     ],
                   ),
                 );
@@ -529,10 +530,10 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
           children: [
             Row(
               children: [
-                const Icon(Icons.account_balance_rounded, size: 18, color: tarimGreen),
+                const Icon(Icons.account_balance_rounded, size: 18, color: tarimRed),
                 const SizedBox(width: 7),
                 const Expanded(child: Text('Vadesiz hesap', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: tarimInk))),
-                if (hasAccount) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: tarimSoftGreen, borderRadius: BorderRadius.circular(99)), child: const Text('Aktif', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: tarimGreen))),
+                if (hasAccount) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: tarimSoftRed, borderRadius: BorderRadius.circular(99)), child: const Text('Aktif', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: tarimRed))),
               ],
             ),
             const SizedBox(height: 8),
@@ -578,7 +579,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
                   },
                   icon: const Icon(Icons.add_card_rounded, size: 17),
                   label: const Text('Vadesiz Hesap Aç', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
-                  style: FilledButton.styleFrom(backgroundColor: tarimGreen, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11))),
+                  style: FilledButton.styleFrom(backgroundColor: tarimRed, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11))),
                 ),
               ),
             ],
@@ -649,7 +650,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
                   child: FilledButton(
                     key: const Key('bank_deposit_open_button'),
                     onPressed: () => showDepositSheet(context, bankId: bankId),
-                    style: FilledButton.styleFrom(backgroundColor: tarimGreen, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                    style: FilledButton.styleFrom(backgroundColor: tarimRed, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
                     child: const Text('Mevduat Aç', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
                   ),
                 ),
@@ -691,7 +692,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
             Row(
               children: [
                 const Expanded(child: Text('Kartlı satış POS hizmeti', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: tarimInk))),
-                if (activePos) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: tarimSoftGreen, borderRadius: BorderRadius.circular(99)), child: const Text('Aktif', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: tarimGreen))),
+                if (activePos) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: tarimSoftRed, borderRadius: BorderRadius.circular(99)), child: const Text('Aktif', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: tarimRed))),
               ],
             ),
             const SizedBox(height: 8),
@@ -709,7 +710,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
                   onPressed: _applyPos,
                   icon: const Icon(Icons.point_of_sale_rounded, size: 17),
                   label: Text(otherPos ? 'POS’u Bu Bankaya Taşı' : 'POS Başvurusu Yap', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
-                  style: FilledButton.styleFrom(backgroundColor: tarimGreen, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11))),
+                  style: FilledButton.styleFrom(backgroundColor: tarimRed, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11))),
                 ),
               ),
             if (otherPos) ...[
@@ -756,7 +757,7 @@ class _NavItem extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(icon, size: 16, color: selected ? tarimGreen : const Color(0xFFD6E2D6)),
+              Icon(icon, size: 16, color: selected ? tarimRedDark : const Color(0xFFF3DADA)),
               const SizedBox(width: 5),
               Expanded(
                 child: FittedBox(
@@ -764,7 +765,7 @@ class _NavItem extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     label,
-                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: selected ? tarimGreen : Colors.white),
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: selected ? tarimRedDark : Colors.white),
                   ),
                 ),
               ),
@@ -853,8 +854,8 @@ class _ActionBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
-    final bg = filled ? (enabled ? tarimGreen : tarimGreen.withValues(alpha: 0.4)) : Colors.white;
-    final fg = filled ? Colors.white : (enabled ? tarimGreen : tarimMuted);
+    final bg = filled ? (enabled ? tarimRed : tarimRed.withValues(alpha: 0.4)) : Colors.white;
+    final fg = filled ? Colors.white : (enabled ? tarimRed : tarimMuted);
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -904,10 +905,10 @@ class _LoanCard extends StatelessWidget {
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: overdue ? const Color(0xFFFBE3E0) : tarimSoftGreen, borderRadius: BorderRadius.circular(99)),
+                decoration: BoxDecoration(color: overdue ? const Color(0xFFFBE3E0) : tarimSoftRed, borderRadius: BorderRadius.circular(99)),
                 child: Text(
                   overdue ? 'Gecikti' : '${loan.remainingInstallments} taksit',
-                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: overdue ? const Color(0xFFB4453C) : tarimGreen),
+                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: overdue ? const Color(0xFFB4453C) : tarimRed),
                 ),
               ),
             ],
@@ -922,7 +923,7 @@ class _LoanCard extends StatelessWidget {
             child: OutlinedButton(
               onPressed: onRepay,
               style: OutlinedButton.styleFrom(
-                foregroundColor: tarimGreen,
+                foregroundColor: tarimRed,
                 side: const BorderSide(color: Color(0xFFBFD0B9)),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 padding: EdgeInsets.zero,
@@ -967,7 +968,7 @@ class _NetWorthPainter extends CustomPainter {
     }
     fill.lineTo(points.last.dx, size.height);
     fill.close();
-    canvas.drawPath(fill, Paint()..color = tarimSoftGreen.withValues(alpha: 0.75));
+    canvas.drawPath(fill, Paint()..color = tarimSoftRed.withValues(alpha: 0.75));
 
     // Çizgi
     final line = Path()..moveTo(points.first.dx, points.first.dy);
@@ -977,7 +978,7 @@ class _NetWorthPainter extends CustomPainter {
     canvas.drawPath(
       line,
       Paint()
-        ..color = tarimGreen
+        ..color = tarimRed
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.4
         ..strokeJoin = StrokeJoin.round
