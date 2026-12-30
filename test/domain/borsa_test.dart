@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:is_simulasyonu/core/game_exception.dart';
 import 'package:is_simulasyonu/domain/commands/stock_commands.dart';
+import 'package:is_simulasyonu/domain/engine/stock_engine.dart';
 import 'package:is_simulasyonu/domain/entities/finance.dart';
 import 'package:is_simulasyonu/domain/finance/ledger.dart';
 import 'package:is_simulasyonu/domain/market/stock_math.dart';
@@ -54,6 +55,61 @@ void main() {
       expect(sold.finance.balance(Accounts.investmentGain), 0);
     }
     expect(sold.finance.balance(Accounts.cash), LedgerMath.cash(later) + proceeds);
+  });
+
+  test('fiyat geçmişi ve şirket haberleri deterministik üretilir', () {
+    final state = fundedTestGame(content);
+    final stock = content.stocks.first;
+    final history = StockMath.history(state, stock);
+    expect(history, hasLength(15));
+    expect(history.last, StockMath.price(state, stock));
+    final news = StockMath.newsFor(state, stock);
+    expect(news, isNotEmpty);
+    expect(StockMath.newsFor(state, stock), news);
+    expect(StockMath.dividendPerShare(stock), greaterThan(0));
+    expect(StockMath.nextDividendInDays(state), 30);
+  });
+
+  test('temettü 30 günde bir ödenir; gelir ve nakit artar, defter dengelenir', () {
+    final start = fundedTestGame(content);
+    final stock = content.stocks.first;
+    final bought = StockCommands.buy(base: start, content: content, symbol: stock.symbol, quantity: 10).state;
+    final perShare = StockMath.dividendPerShare(stock);
+    final amount = perShare * 10;
+    final cashBefore = LedgerMath.cash(bought);
+
+    // 30'un katı olmayan günde ödeme yapılmaz.
+    final noPay = bought.deepCopy()..day = 29;
+    StockEngine.run(
+      state: noPay,
+      content: content,
+      targetDay: 29,
+      ledger: LedgerWriter(noPay, txDay: 29, maxRecentTransactions: 20),
+    );
+    expect(noPay.finance.balance(Accounts.dividendIncome), 0);
+
+    final state = bought.deepCopy()..day = 29;
+    StockEngine.run(
+      state: state,
+      content: content,
+      targetDay: 30,
+      ledger: LedgerWriter(state, txDay: 30, maxRecentTransactions: 20),
+    );
+    expect(state.finance.balance(Accounts.dividendIncome), -amount);
+    expect(LedgerMath.cash(state), cashBefore + amount);
+    expect(state.phone.notifications.first.appId, 'borsa');
+    expect(state.phone.notifications.first.title, 'Temettü ödendi');
+    expect(state.phone.notifications.first.body, contains(stock.symbol));
+    LedgerMath.assertBalanced(state);
+  });
+
+  test('günlük simülasyon 30. günde temettü öder ve defter dengede kalır', () {
+    final start = deepStockGame(content, fundedTestGame(content));
+    final stock = content.stocksBySymbol['EMMK']!;
+    final bought = StockCommands.buy(base: start, content: content, symbol: stock.symbol, quantity: 10).state;
+    final after = runDays(content, bought, 30).state;
+    expect(after.finance.balance(Accounts.dividendIncome), -StockMath.dividendPerShare(stock) * 10);
+    LedgerMath.assertBalanced(after);
   });
 
   test('yetersiz nakit ve elde olmayan adet satışı reddedilir', () {

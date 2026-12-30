@@ -25,6 +25,7 @@ abstract final class Accounts {
   static const sales = 'income.sales';
   static const interestIncome = 'income.interest';
   static const investmentGain = 'income.investmentGain';
+  static const dividendIncome = 'income.dividend';
 
   static const cogs = 'expense.cogs';
   static const salary = 'expense.salary';
@@ -42,7 +43,7 @@ abstract final class Accounts {
   static const assetAccounts = [cash, inventory, goodsInTransit, posReceivable, deposits, interestReceivable, rentDeposit, property, investments];
   static const liabilityAccounts = [loanPrincipal, lateFees, wagesPayable, rentPayable, utilitiesPayable, otherPayable, bakeryPayable];
   static const equityAccounts = [capital, drawings];
-  static const incomeAccounts = [sales, interestIncome, investmentGain];
+  static const incomeAccounts = [sales, interestIncome, investmentGain, dividendIncome];
   static const expenseAccounts = [cogs, salary, rent, utilities, other, severance, interest, fees, posCommission, bankFees, contractPenalty, investmentLoss];
 
   static const all = [
@@ -75,6 +76,7 @@ abstract final class Accounts {
     sales: 'Satış geliri',
     interestIncome: 'Faiz geliri',
     investmentGain: 'Hisse satış kârı',
+    dividendIncome: 'Temettü geliri',
     cogs: 'Satılan malın maliyeti',
     salary: 'Personel gideri',
     rent: 'Kira gideri',

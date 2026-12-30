@@ -5,35 +5,65 @@
       "name": "Esnaf Gıda A.Ş.",
       "sector": "Perakende",
       "description": "Mahalle marketleri ve gıda dağıtımı yapan bölgesel perakende şirketi.",
-      "basePriceKurus": 12500
+      "basePriceKurus": 12500,
+      "dividendYieldBps": 140,
+      "news": [
+        "Mahalle marketlerinde hafta sonu cirosu beklentinin üzerinde geldi.",
+        "Yeni soğuk zincir deposuyla tedarik süresi kısaldı.",
+        "ESNF yönetimi temettü politikasını koruyacağını açıkladı."
+      ]
     },
     {
       "symbol": "ANAD",
       "name": "Anadolu Toptan",
       "sector": "Toptan Ticaret",
       "description": "Gıda ve temizlik ürünlerinde toptan satış ağı.",
-      "basePriceKurus": 8400
+      "basePriceKurus": 8400,
+      "dividendYieldBps": 120,
+      "news": [
+        "Toptan satış ağına iki yeni il daha eklendi.",
+        "Temizlik ürünlerinde maliyet baskısı marjları daralttı.",
+        "Anadolu Toptan, bölgesel marketlerle yeni tedarik anlaşması imzaladı."
+      ]
     },
     {
       "symbol": "TARM",
       "name": "Tarım Teknoloji",
       "sector": "Tarım",
       "description": "Akıllı sulama ve çiftlik ekipmanları üreten teknoloji şirketi.",
-      "basePriceKurus": 21000
+      "basePriceKurus": 21000,
+      "dividendYieldBps": 80,
+      "news": [
+        "Akıllı sulama sistemleri için ihracat siparişleri arttı.",
+        "Kurak geçen mevsim çiftçilerin ekipman yatırımını hızlandırdı.",
+        "TARM Ar-Ge ekibi yeni nesil sensörü tanıttı."
+      ]
     },
     {
       "symbol": "NETP",
       "name": "NetPara Finans",
       "sector": "Finans",
       "description": "Dijital ödeme ve kart altyapısı sağlayan finans teknolojisi şirketi.",
-      "basePriceKurus": 15750
+      "basePriceKurus": 15750,
+      "dividendYieldBps": 180,
+      "news": [
+        "Yeni POS kampanyasıyla üye işyeri sayısı arttı.",
+        "Politika faizi kararları ödeme şirketlerinin işlem hacmini etkiliyor.",
+        "NetPara, e-ticaret siteleri için yeni ödeme arayüzünü yayına aldı."
+      ]
     },
     {
       "symbol": "EMMK",
       "name": "Emek Gayrimenkul",
       "sector": "Gayrimenkul",
       "description": "Şehir merkezlerinde dükkân ve ofis yatırımları yapan GYO.",
-      "basePriceKurus": 5300
+      "basePriceKurus": 5300,
+      "dividendYieldBps": 220,
+      "news": [
+        "Merkez ilçede yeni bir iş merkezi projesi duyuruldu.",
+        "Kira artışları GYO portföyünün gelirini destekliyor.",
+        "Emek GYO, dükkân satışlarında güçlü talep bildirdi."
+      ]
     }
   ]
 }

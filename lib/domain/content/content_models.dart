@@ -461,13 +461,21 @@ class StockDef {
         name = j['name'] as String,
         sector = j['sector'] as String? ?? '',
         description = j['description'] as String? ?? '',
-        basePriceKurus = _i(j, 'basePriceKurus');
+        basePriceKurus = _i(j, 'basePriceKurus'),
+        dividendYieldBps = _i(j, 'dividendYieldBps', 0),
+        news = ((j['news'] as List?) ?? const []).map((e) => e.toString()).toList();
 
   final String symbol;
   final String name;
   final String sector;
   final String description;
   final int basePriceKurus;
+
+  /// Yıllık temettü verimi (baz puan); 30 günde bir taban fiyat üzerinden ödenir.
+  final int dividendYieldBps;
+
+  /// Şirket haberleri (Borsa uygulamasında dönüşümlü gösterilir).
+  final List<String> news;
 }
 
 class GameContent {

@@ -336,6 +336,9 @@ void main() {
     final stock = loadTestContent().stocks.first;
     await tester.tap(find.byKey(Key('stock_row_${stock.symbol}')));
     await tester.pumpAndSettle();
+    expect(find.byKey(Key('stock_chart_${stock.symbol}')), findsOneWidget);
+    expect(find.byKey(Key('stock_dividend_${stock.symbol}')), findsOneWidget);
+    expect(find.text('Şirket Haberleri'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('stock_qty_field')), '10');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('stock_buy_button')));

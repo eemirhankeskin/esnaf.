@@ -138,7 +138,7 @@ void main() {
     expect(() => SaveCodec.decodeHead(box.get('head')!), throwsA(isA<SaveException>()));
   });
 
-  test('ileri sürüm kaydı açılmaz; eski v1 kaydı v12e migrate edilir', () {
+  test('ileri sürüm kaydı açılmaz; eski v1 kaydı v13e migrate edilir', () {
     final futureHead = jsonEncode({'formatVersion': 999, 'revision': 0, 'state': <String, dynamic>{}});
     expect(() => SaveCodec.decodeHead(futureHead), throwsA(isA<SaveException>()));
 
@@ -211,8 +211,9 @@ void main() {
     });
 
     final migrated = SaveCodec.decodeHead(v1Head);
-    expect(migrated.toJson()['stateVersion'], 12);
+    expect(migrated.toJson()['stateVersion'], 13);
     expect(migrated.phone.photos, isEmpty);
+    expect(migrated.finance.accounts['income.dividend'], 0);
     expect(migrated.contracts.ownListings, isEmpty);
     expect(migrated.portfolio.holdings, isEmpty);
     expect(migrated.finance.accounts['asset.investments'], 0);

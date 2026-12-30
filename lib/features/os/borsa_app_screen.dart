@@ -218,6 +218,37 @@ class _BorsaAppScreenState extends ConsumerState<BorsaAppScreen> {
         _MetricCard(label: 'İşsizlik', value: '%$unemployment', change: 'İşgücü', positive: e.unemploymentBps <= 900),
         _MetricCard(label: 'Tedarikçi Maliyet Endeksi', value: (e.supplierCostIndexMicros / 1000000).toStringAsFixed(3).replaceAll('.', ','), change: 'Maliyet', positive: e.supplierCostIndexMicros <= 1000000),
         _MetricCard(label: 'Talep Endeksi', value: (e.demandIndexMicros / 1000000).toStringAsFixed(3).replaceAll('.', ','), change: 'Talep', positive: e.demandIndexMicros >= 1000000),
+        const SizedBox(height: 8),
+        const Text('Piyasa Haberleri', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.textSecondary)),
+        const SizedBox(height: 6),
+        if (session.content.stocks.isEmpty)
+          const Padding(padding: EdgeInsets.all(12), child: Text('Haber bulunamadı.', style: AppText.small))
+        else
+          for (final stock in session.content.stocks)
+            Container(
+              key: Key('borsa_news_${stock.symbol}'),
+              margin: const EdgeInsets.only(bottom: 7),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      _SymbolBadge(symbol: stock.symbol),
+                      const SizedBox(width: 9),
+                      Expanded(child: Text('${stock.name} · ${stock.sector}', style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    ],
+                  ),
+                  const SizedBox(height: 7),
+                  for (final line in StockMath.newsFor(session.state, stock).take(2))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Text('• $line', style: AppText.small.copyWith(height: 1.3)),
+                    ),
+                ],
+              ),
+            ),
       ],
     );
   }
@@ -428,6 +459,38 @@ class _StockTradeSheetState extends ConsumerState<_StockTradeSheet> {
               ],
             ),
           ),
+          const SizedBox(height: 10),
+          _PriceChartCard(
+            key: Key('stock_chart_${stock.symbol}'),
+            history: StockMath.history(state, stock),
+            up: change >= 0,
+          ),
+          if (stock.dividendYieldBps > 0) ...[
+            const SizedBox(height: 10),
+            Container(
+              key: Key('stock_dividend_${stock.symbol}'),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              decoration: BoxDecoration(color: const Color(0xFFF0FAF4), borderRadius: BorderRadius.circular(14)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.payments_outlined, size: 16, color: Color(0xFF1C8F62)),
+                      const SizedBox(width: 6),
+                      const Expanded(child: Text('Temettü', style: AppLabelSmall.text)),
+                      Text('30 günde bir', style: AppText.small.copyWith(fontWeight: FontWeight.w700, color: const Color(0xFF1C8F62))),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Hisse başına ${formatMoney(StockMath.dividendPerShare(stock))} · yıllık %${(stock.dividendYieldBps / 100).toStringAsFixed(2).replaceAll('.', ',')} verim · sonraki ödemeye ${StockMath.nextDividendInDays(state)} gün',
+                    style: AppText.small.copyWith(height: 1.3),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           const Text('Adet', style: AppLabelSmall.text),
           const SizedBox(height: 6),
@@ -490,9 +553,133 @@ class _StockTradeSheetState extends ConsumerState<_StockTradeSheet> {
           ),
           const SizedBox(height: 6),
           const Text('Alım-satım anında gerçekleşir; kâr gelire, zarar gidere yazılır.', style: AppText.small, textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          const Text('Şirket Haberleri', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.textSecondary)),
+          const SizedBox(height: 5),
+          for (final line in StockMath.newsFor(state, stock))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 4, right: 6),
+                    child: Icon(Icons.circle, size: 5, color: AppColors.textMuted),
+                  ),
+                  Expanded(child: Text(line, style: AppText.small.copyWith(height: 1.3))),
+                ],
+              ),
+            ),
         ],
       ),
     );
+  }
+}
+
+/// Hisse işlem kartındaki son günlerin kapanış fiyatı mini grafiği.
+class _PriceChartCard extends StatelessWidget {
+  const _PriceChartCard({super.key, required this.history, required this.up});
+
+  final List<int> history;
+  final bool up;
+
+  @override
+  Widget build(BuildContext context) {
+    final low = history.isEmpty ? 0 : history.reduce((a, b) => a < b ? a : b);
+    final high = history.isEmpty ? 0 : history.reduce((a, b) => a > b ? a : b);
+    final color = up ? const Color(0xFF1C8F62) : AppColors.danger;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      decoration: BoxDecoration(color: const Color(0xFFF3F5F8), borderRadius: BorderRadius.circular(14)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(child: Text('Son 15 gün', style: AppLabelSmall.text)),
+              Text('${formatMoney(low)} – ${formatMoney(high)}', style: AppText.small.copyWith(fontSize: 10.5)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 64,
+            child: CustomPaint(painter: _PriceChartPainter(points: history, color: color)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PriceChartPainter extends CustomPainter {
+  _PriceChartPainter({required this.points, required this.color});
+
+  final List<int> points;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.length < 2 || size.width <= 0 || size.height <= 0) return;
+    var minV = points.first;
+    var maxV = points.first;
+    for (final p in points) {
+      if (p < minV) minV = p;
+      if (p > maxV) maxV = p;
+    }
+    final span = (maxV - minV).toDouble();
+    final divisor = span < 1 ? 1.0 : span;
+    final padding = 4.0;
+    final usableH = size.height - padding * 2;
+    final stepX = size.width / (points.length - 1);
+    final path = Path();
+    for (var i = 0; i < points.length; i++) {
+      final x = stepX * i;
+      final y = padding + usableH - ((points[i] - minV) / divisor) * usableH;
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    final fill = Path.from(path)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(
+      fill,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [color.withValues(alpha: 0.22), color.withValues(alpha: 0.02)],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+    final lastX = size.width;
+    final lastY = padding + usableH - ((points.last - minV) / divisor) * usableH;
+    canvas.drawCircle(Offset(lastX - 2, lastY), 3, Paint()..color = color);
+    canvas.drawCircle(Offset(lastX - 2, lastY), 1.4, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PriceChartPainter oldDelegate) {
+    return oldDelegate.color != color || !_samePoints(oldDelegate.points, points);
+  }
+
+  bool _samePoints(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 }
 

@@ -16,6 +16,7 @@ import 'report_engine.dart';
 import 'sales_engine.dart';
 import 'social_engine.dart';
 import 'staff_engine.dart';
+import 'stock_engine.dart';
 
 class SimulationOutcome {
   const SimulationOutcome({required this.state, required this.journal});
@@ -127,6 +128,9 @@ abstract final class DailySimulation {
       date: date,
       ledger: ledger,
     );
+
+    // 6.25) Borsa: 30 günde bir temettü ödemesi
+    StockEngine.run(state: state, content: content, targetDay: targetDay, ledger: ledger);
 
     // 6.5) Yaşam ve sosyal güncelleme (zaman blokları, ilişki aşınması)
     SocialEngine.run(state: state, content: content, targetDay: targetDay);
