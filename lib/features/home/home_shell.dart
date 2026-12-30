@@ -14,17 +14,23 @@ import '../modules/buildings_screen.dart';
 import '../modules/companies_screen.dart';
 import '../modules/employees_screen.dart';
 import '../modules/management_screen.dart';
-import '../modules/saves_screen.dart';
-import '../phone/app_registry.dart';
+import '../os/borsa_app_screen.dart';
+import '../os/calendar_app_screen.dart';
+import '../os/kamera_app_screen.dart';
+import '../os/mail_app_screen.dart';
+import '../os/notes_app_screen.dart';
+import '../os/notification_center.dart';
+import '../os/os_home_screen.dart';
+import '../os/phone_app_frame.dart';
+import '../os/phone_app_screen.dart';
+import '../os/safari_app_screen.dart';
+import '../os/settings_app_screen.dart';
 import '../phone/edevlet_screen.dart';
-import '../phone/mail_screen.dart';
-import '../phone/phone_dock.dart';
-import '../phone/phone_home_screen.dart';
 import '../shared/soft_widgets.dart';
 import 'daily_report_sheet.dart';
 
-/// Telefon kabuğu: ana ekran + uygulamalar + alt dock.
-/// Uygulama adları/ikonları [phoneApps] kaydından gelir; ekran mantığı buradan bağımsızdır.
+/// Yeni nesil telefon OS kabuğu: iOS tarzı ana ekran, sayfalar arası yatay kaydırma,
+/// sabit dock, bildirim merkezi ve her biri tam ekran açılan uygulamalar.
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key, required this.session});
 
@@ -35,45 +41,27 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> {
-  /// null = telefon ana ekranı; aksi halde açık uygulamanın kimliği.
-  String? _appId;
-  final ValueNotifier<int> _companyView = ValueNotifier(0); // 0 özet, 1 modüller
-  final ValueNotifier<int> _mailMode = ValueNotifier(0); // 0 bildirimler, 1 raporlar
-
-  /// IndexedStack içindeki uygulama sırası (0 = telefon ana ekranı).
-  static const _indexedAppIds = [
-    'whatsapp',
-    'mail',
-    'bank',
-    'company',
-    'market',
-    'employees',
-    'classifieds',
-    'edevlet',
-    'life',
-    'settings',
-  ];
+  final ValueNotifier<int> _companyView = ValueNotifier(0);
 
   @override
   void dispose() {
     _companyView.dispose();
-    _mailMode.dispose();
     super.dispose();
   }
 
   void _openApp(String id) {
-    if (_appId == id) return;
-    setState(() => _appId = id);
-  }
-
-  void _goHome() {
-    if (_appId == null) return;
-    setState(() => _appId = null);
+    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    if (id == 'bank') {
+      id = 'bank_tarim';
+    }
+    final routedId = id;
+    navigator.push(_OsAppRoute(builder: (_) => _LiveApp(builder: (s) => _buildApp(s, routedId))));
   }
 
   void _openMail({int mode = 0}) {
-    _mailMode.value = mode;
-    _openApp('mail');
+    if (!mounted) return;
+    Navigator.of(context).push(_OsAppRoute(builder: (_) => _LiveApp(builder: (s) => _mailApp(s, mode: mode))));
   }
 
   void _openTarget(String target) {
@@ -81,7 +69,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       case 'market':
         _openApp('market');
       case 'finance':
-        _openApp('bank');
+        _openApp('bank_tarim');
       case 'inbox':
         _openMail(mode: 0);
       case 'chat':
@@ -109,7 +97,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   }
 
   void _push(Widget page) {
+    if (!mounted) return;
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
+
+  void _openNotifications() {
+    openNotificationCenter(context, session: widget.session, onOpenApp: _openTarget);
   }
 
   Future<void> _advance() async {
@@ -135,103 +128,202 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.session;
-    final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
-    final inboxUnread = s.state.inbox.where((m) => !m.read).length;
-    final socialUnread = s.state.social.totalUnreadMessages;
-    final bankAlerts = s.state.finance.loans.where((l) => l.wasLate || l.nextDueDay <= s.state.day + 1).length;
-    final badges = <String, int>{
-      'mail': inboxUnread,
-      'whatsapp': socialUnread,
-      'bank': bankAlerts,
-    };
-    final rawIndex = _appId == null ? -1 : _indexedAppIds.indexOf(_appId!);
-    final stackIndex = _appId == null || rawIndex < 0 ? 0 : rawIndex + 1;
-
+    final session = widget.session;
     return Scaffold(
       backgroundColor: AppColors.bgTop,
       resizeToAvoidBottomInset: true,
-      body: SoftGradient(
-        child: SafeArea(
-          bottom: false,
-          child: Stack(
-            children: [
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: IndexedStack(
-                    index: stackIndex,
-                    children: [
-                      PhoneHomeScreen(session: s, onOpenApp: _openApp, badges: badges),
-                      ChatScreen(session: s),
-                      MailScreen(session: s, onOpenTarget: _openTarget, modeNotifier: _mailMode),
-                      FinanceScreen(session: s),
-                      CompanyScreen(
-                        session: s,
-                        onOpenInbox: () => _openMail(mode: 0),
-                        onOpenTarget: _openTarget,
-                        viewNotifier: _companyView,
-                      ),
-                      MarketScreen(session: s),
-                      const EmployeesScreen(embedded: true),
-                      const ContractsScreen(embedded: true),
-                      EDevletScreen(session: s, onOpenApp: _openApp),
-                      LifeScreen(session: s),
-                      const SavesScreen(embedded: true),
-                    ],
-                  ),
-                ),
-              ),
-              if (!keyboardOpen)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: SafeArea(
-                    top: false,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(right: 20, left: 20),
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(999),
-                                boxShadow: [
-                                  BoxShadow(color: AppColors.primary.withValues(alpha: s.busy ? 0.12 : 0.32), blurRadius: 24, offset: const Offset(0, 10)),
-                                ],
-                              ),
-                              child: SoftButton(
-                                key: const Key('advance_day_button'),
-                                label: 'Devam Et',
-                                icon: Icons.play_arrow_rounded,
-                                busy: s.busy,
-                                onPressed: s.busy ? null : _advance,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: PhoneDock(
-                            activeAppId: _appId,
-                            onOpenApp: _openApp,
-                            onHome: _goHome,
-                            badges: badges,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: OsHomeScreen(
+            session: session,
+            onOpenApp: _openApp,
+            onAdvance: _advance,
+            onOpenNotifications: _openNotifications,
           ),
         ),
       ),
     );
   }
+
+  Widget _mailApp(GameSession s, {int mode = 0}) => PhoneAppFrame(
+        title: 'Mail',
+        headerColor: const Color(0xFF2F6FED),
+        onOpenNotifications: _openNotifications,
+        body: MailAppScreen(session: s, onOpenTarget: _openTarget, initialTab: mode),
+      );
+
+  Widget _buildApp(GameSession s, String id) {
+    switch (id) {
+      case 'phone':
+        return PhoneAppFrame(
+          title: 'Telefon',
+          headerColor: const Color(0xFF2BB24C),
+          onOpenNotifications: _openNotifications,
+          body: PhoneAppScreen(session: s),
+        );
+      case 'safari':
+        return PhoneAppFrame(
+          title: 'Safari',
+          headerColor: const Color(0xFFF2F3F7),
+          headerForeground: AppColors.text,
+          onOpenNotifications: _openNotifications,
+          body: SafariAppScreen(session: s, onOpenApp: _openApp),
+        );
+      case 'mail':
+        return _mailApp(s);
+      case 'settings':
+        return PhoneAppFrame(
+          title: 'Ayarlar',
+          headerColor: const Color(0xFFF2F3F7),
+          headerForeground: AppColors.text,
+          onOpenNotifications: _openNotifications,
+          body: SettingsAppScreen(session: s),
+        );
+      case 'whatsapp':
+        return PhoneAppFrame(
+          title: 'WhatsApp',
+          headerColor: const Color(0xFF128C4A),
+          onOpenNotifications: _openNotifications,
+          backgroundColor: const Color(0xFFF4F6F2),
+          body: ChatScreen(session: s),
+        );
+      case 'classifieds':
+        return PhoneAppFrame(
+          title: 'Sahibinden',
+          headerColor: const Color(0xFFFFD84D),
+          headerForeground: const Color(0xFF3A2C00),
+          backgroundColor: const Color(0xFFFFF8E1),
+          onOpenNotifications: _openNotifications,
+          body: const ContractsScreen(embedded: true),
+        );
+      case 'bank_tarim':
+      case 'bank_netpara':
+      case 'bank_emek':
+        final color = id == 'bank_tarim'
+            ? const Color(0xFF2E7D4F)
+            : id == 'bank_netpara'
+                ? const Color(0xFF146EF5)
+                : const Color(0xFF7A1F2B);
+        return PhoneAppFrame(
+          title: s.content.bankName(id),
+          headerColor: color,
+          onOpenNotifications: _openNotifications,
+          body: FinanceScreen(session: s),
+        );
+      case 'borsa':
+        return PhoneAppFrame(
+          title: 'Borsa',
+          headerColor: const Color(0xFF23262F),
+          onOpenNotifications: _openNotifications,
+          body: BorsaAppScreen(session: s),
+        );
+      case 'kamera':
+        return PhoneAppFrame(
+          title: 'Kamera',
+          headerColor: const Color(0xFF0C0D10),
+          backgroundColor: const Color(0xFF0C0D10),
+          onOpenNotifications: _openNotifications,
+          body: KameraAppScreen(session: s),
+        );
+      case 'takvim':
+        return PhoneAppFrame(
+          title: 'Takvim',
+          headerColor: Colors.white,
+          headerForeground: const Color(0xFFD93025),
+          backgroundColor: const Color(0xFFF7F7FA),
+          onOpenNotifications: _openNotifications,
+          body: CalendarAppScreen(session: s, onOpenApp: _openApp),
+        );
+      case 'notlar':
+        return PhoneAppFrame(
+          title: 'Notlar',
+          headerColor: const Color(0xFFFFF4CC),
+          headerForeground: const Color(0xFF6B5200),
+          backgroundColor: const Color(0xFFFBF7EA),
+          onOpenNotifications: _openNotifications,
+          body: NotesAppScreen(session: s),
+        );
+      case 'company':
+        return PhoneAppFrame(
+          title: 'Şirketim',
+          headerColor: const Color(0xFF5B5BD6),
+          onOpenNotifications: _openNotifications,
+          body: CompanyScreen(
+            session: s,
+            onOpenInbox: () => _openMail(mode: 0),
+            onOpenTarget: _openTarget,
+            viewNotifier: _companyView,
+          ),
+        );
+      case 'market':
+        return PhoneAppFrame(
+          title: 'Pazar',
+          headerColor: const Color(0xFFD97A0B),
+          onOpenNotifications: _openNotifications,
+          body: MarketScreen(session: s),
+        );
+      case 'employees':
+        return PhoneAppFrame(
+          title: 'Çalışanlar',
+          headerColor: const Color(0xFF8E44AD),
+          onOpenNotifications: _openNotifications,
+          body: const EmployeesScreen(embedded: true),
+        );
+      case 'life':
+        return PhoneAppFrame(
+          title: 'Yaşam',
+          headerColor: const Color(0xFFD14D8E),
+          onOpenNotifications: _openNotifications,
+          body: LifeScreen(session: s),
+        );
+      case 'edevlet':
+        return PhoneAppFrame(
+          title: 'e-Devlet',
+          headerColor: const Color(0xFF2B5F9E),
+          onOpenNotifications: _openNotifications,
+          body: EDevletScreen(session: s, onOpenApp: _openApp),
+        );
+      default:
+        return PhoneAppFrame(
+          title: 'Uygulama',
+          headerColor: AppColors.primary,
+          onOpenNotifications: _openNotifications,
+          body: const Center(child: Text('Bu uygulama bulunamadı.', style: AppText.meta)),
+        );
+    }
+  }
+}
+
+/// Açık uygulamanın oturum değişikliklerini canlı takip etmesini sağlar.
+class _LiveApp extends ConsumerWidget {
+  const _LiveApp({required this.builder});
+
+  final Widget Function(GameSession session) builder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(gameSessionProvider).valueOrNull;
+    if (session == null) {
+      return const Scaffold(body: Center(child: Text('Oturum kapandı.', style: AppText.meta)));
+    }
+    return builder(session);
+  }
+}
+
+/// iOS tarzı yumuşak ölçek + belirme geçişiyle açılan uygulama rotası.
+class _OsAppRoute extends PageRouteBuilder<void> {
+  _OsAppRoute({required WidgetBuilder builder})
+      : super(
+          transitionDuration: const Duration(milliseconds: 260),
+          reverseTransitionDuration: const Duration(milliseconds: 200),
+          pageBuilder: (context, _, _) => builder(context),
+          transitionsBuilder: (context, animation, _, child) {
+            final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+            return FadeTransition(
+              opacity: curved,
+              child: ScaleTransition(scale: Tween<double>(begin: 0.96, end: 1).animate(curved), child: child),
+            );
+          },
+        );
 }

@@ -10,17 +10,22 @@ import 'test_helpers.dart';
 
 void main() {
   Future<void> openApp(WidgetTester tester, String id) async {
-    final dock = find.byKey(Key('dock_app_$id'));
-    if (dock.evaluate().isNotEmpty) {
+    if (id == 'bank') id = 'bank_tarim';
+    Future<bool> tryDock() async {
+      final dock = find.byKey(Key('dock_app_$id'));
+      if (dock.evaluate().isEmpty) return false;
       await tester.tap(dock);
       await tester.pumpAndSettle();
-      return;
+      return true;
     }
+
+    if (await tryDock()) return;
     final home = find.byKey(const Key('phone_home_button'));
     if (home.evaluate().isNotEmpty) {
       await tester.tap(home);
       await tester.pumpAndSettle();
     }
+    if (await tryDock()) return;
     final icon = find.byKey(Key('app_icon_$id'));
     await tester.ensureVisible(icon);
     await tester.pumpAndSettle();
@@ -126,6 +131,7 @@ void main() {
     expect(find.text('Tedarikçi teklifleri'), findsNothing);
 
     // Günü ilerlet -> günlük rapor kartı
+    await goHome(tester);
     await tester.tap(find.byKey(const Key('advance_day_button')));
     await tester.pumpAndSettle();
     expect(find.text('1 Ocak 2026 tamamlandı'), findsOneWidget);
@@ -150,8 +156,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Kredi notun'), findsOneWidget);
     expect(find.text('Bankalarım'), findsOneWidget);
-    await tester.ensureVisible(find.text('Tarım Bankası'));
-    await tester.tap(find.text('Tarım Bankası'));
+    await tester.ensureVisible(find.text('Tarım Bankası').last);
+    await tester.tap(find.text('Tarım Bankası').last);
     await tester.pumpAndSettle();
     expect(find.text('Para Yatır'), findsOneWidget, reason: 'Kuruluş kredisiyle vadesiz hesap zaten açıldı');
     await tester.tapAt(const Offset(10, 10));
@@ -511,7 +517,7 @@ void main() {
 
     // e-Devlet uygulaması: şirket kaydı, tapu/mülk ve sözleşme bağlantısı.
     await openApp(tester, 'edevlet');
-    expect(find.text('e-Devlet'), findsOneWidget);
+    expect(find.text('e-Devlet'), findsWidgets);
     expect(find.text('Şirket kaydı'), findsOneWidget);
     expect(find.text('Tapu ve mülk durumu'), findsOneWidget);
     expect(find.text('Yeni İşletme'), findsOneWidget);

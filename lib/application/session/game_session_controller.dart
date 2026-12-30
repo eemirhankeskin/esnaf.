@@ -8,6 +8,7 @@ import '../../domain/commands/contract_commands.dart';
 import '../../domain/commands/inbox_commands.dart';
 import '../../domain/commands/market_commands.dart';
 import '../../domain/commands/message_action_commands.dart';
+import '../../domain/commands/phone_commands.dart';
 import '../../domain/commands/social_commands.dart';
 import '../../domain/commands/staff_commands.dart';
 import '../../domain/commands/store_commands.dart';
@@ -247,6 +248,22 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
 
   Future<CommandResult> toggleFavoriteProperty(String propertyId) => _mutate(
         (s, c, _) => ContractCommands.toggleFavoriteProperty(base: s, content: c, propertyId: propertyId),
+      );
+
+  Future<CommandResult> setWallpaper(String wallpaperId) => _mutate(
+        (s, c, _) => PhoneCommands.setWallpaper(base: s, content: c, wallpaperId: wallpaperId),
+      );
+
+  Future<CommandResult> saveNote({String? noteId, required String title, required String body}) => _mutate(
+        (s, c, _) => PhoneCommands.saveNote(base: s, content: c, noteId: noteId, title: title, body: body),
+      );
+
+  Future<CommandResult> deleteNote(String noteId) => _mutate(
+        (s, c, _) => PhoneCommands.deleteNote(base: s, content: c, noteId: noteId),
+      );
+
+  Future<CommandResult> togglePinNote(String noteId) => _mutate(
+        (s, c, _) => PhoneCommands.togglePinNote(base: s, content: c, noteId: noteId),
       );
 
   Future<CommandResult> sendChatText(String npcId, String text) => _mutate(

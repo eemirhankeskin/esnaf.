@@ -7,6 +7,7 @@ import '../entities/social.dart';
 import '../entities/finance.dart';
 import '../entities/game_state.dart';
 import '../entities/operations.dart';
+import '../entities/phone.dart';
 
 abstract final class NewGameFactory {
   static GameState create({required GameContent content, required int seed}) {
@@ -101,6 +102,7 @@ abstract final class NewGameFactory {
         messages: [],
       ),
       contracts: ContractsState.empty(),
+      phone: PhoneState.initial(),
       inbox: [],
       reports: [],
       lastShockDay: -1000,

@@ -1,0 +1,85 @@
+import '../../core/game_exception.dart';
+import '../content/content_models.dart';
+import '../entities/game_state.dart';
+import '../entities/phone.dart';
+import '../finance/ledger.dart';
+import 'command_outcome.dart';
+
+/// Telefon OS tercihleri ve Notlar uygulaması komutları.
+abstract final class PhoneCommands {
+  static CommandOutcome setWallpaper({
+    required GameState base,
+    required GameContent content,
+    required String wallpaperId,
+  }) {
+    if (!phoneWallpaperIds.contains(wallpaperId)) throw const GameException('Duvar kâğıdı bulunamadı.');
+    final state = nextRevisionState(base);
+    state.phone.wallpaperId = wallpaperId;
+    return CommandOutcome(state: state, journal: const [], message: 'Duvar kâğıdı değiştirildi.');
+  }
+
+  static CommandOutcome saveNote({
+    required GameState base,
+    required GameContent content,
+    String? noteId,
+    required String title,
+    required String body,
+  }) {
+    final cleanTitle = title.trim();
+    final cleanBody = body.trim();
+    if (cleanTitle.isEmpty && cleanBody.isEmpty) {
+      throw const GameException('Boş not kaydedilemez; bir başlık veya metin yaz.');
+    }
+    if (cleanTitle.length > 80 || cleanBody.length > 2000) {
+      throw const GameException('Not çok uzun (başlık en fazla 80, metin en fazla 2000 karakter).');
+    }
+    final state = nextRevisionState(base);
+    final day = state.currentDayNumber;
+    if (noteId == null) {
+      final note = PhoneNote(
+        id: state.allocateId('note'),
+        title: cleanTitle.isEmpty ? 'Yeni Not' : cleanTitle,
+        body: cleanBody,
+        day: day,
+        updatedDay: day,
+      );
+      state.phone.notes.add(note);
+      LedgerMath.assertBalanced(state);
+      return CommandOutcome(state: state, journal: const [], message: 'Not kaydedildi.');
+    }
+    final index = state.phone.notes.indexWhere((n) => n.id == noteId);
+    if (index < 0) throw const GameException('Not bulunamadı.');
+    final note = state.phone.notes[index];
+    note.title = cleanTitle.isEmpty ? 'Yeni Not' : cleanTitle;
+    note.body = cleanBody;
+    note.updatedDay = day;
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(state: state, journal: const [], message: 'Not güncellendi.');
+  }
+
+  static CommandOutcome deleteNote({
+    required GameState base,
+    required GameContent content,
+    required String noteId,
+  }) {
+    if (!base.phone.notes.any((n) => n.id == noteId)) throw const GameException('Not bulunamadı.');
+    final state = nextRevisionState(base);
+    state.phone.notes.removeWhere((n) => n.id == noteId);
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(state: state, journal: const [], message: 'Not silindi.');
+  }
+
+  static CommandOutcome togglePinNote({
+    required GameState base,
+    required GameContent content,
+    required String noteId,
+  }) {
+    final index = base.phone.notes.indexWhere((n) => n.id == noteId);
+    if (index < 0) throw const GameException('Not bulunamadı.');
+    final state = nextRevisionState(base);
+    final note = state.phone.notes[index];
+    note.pinned = !note.pinned;
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(state: state, journal: const [], message: note.pinned ? 'Not sabitlendi.' : 'Not sabitlemesi kaldırıldı.');
+  }
+}

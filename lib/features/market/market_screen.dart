@@ -52,6 +52,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 170),
+      cacheExtent: 900,
       children: [
         PageHeader(
           title: 'Pazar',

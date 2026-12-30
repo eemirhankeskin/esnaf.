@@ -1,0 +1,69 @@
+int _i(Map<String, dynamic> j, String k, [int fallback = 0]) => (j[k] as num?)?.round() ?? fallback;
+
+/// Telefonda seçilebilen hazır duvar kâğıdı kimlikleri (UI tarafındaki tanımlarla eşleşir).
+const List<String> phoneWallpaperIds = ['lavanta', 'gunbatimi', 'okyanus', 'orman', 'kum', 'gok'];
+
+/// Notlar uygulamasındaki bir not.
+class PhoneNote {
+  PhoneNote({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.day,
+    this.updatedDay = 0,
+    this.pinned = false,
+  });
+
+  final String id;
+  String title;
+  String body;
+
+  /// Notun oluşturulduğu 1 tabanlı oyun günü.
+  final int day;
+  int updatedDay;
+  bool pinned;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'body': body,
+        'day': day,
+        'updatedDay': updatedDay,
+        'pinned': pinned,
+      };
+
+  factory PhoneNote.fromJson(Map<String, dynamic> j) => PhoneNote(
+        id: j['id'] as String,
+        title: j['title'] as String? ?? '',
+        body: j['body'] as String? ?? '',
+        day: _i(j, 'day'),
+        updatedDay: _i(j, 'updatedDay'),
+        pinned: j['pinned'] as bool? ?? false,
+      );
+}
+
+/// Telefon işletim sistemi tercihleri ve kişisel verileri.
+class PhoneState {
+  PhoneState({this.wallpaperId = 'lavanta', List<PhoneNote>? notes}) : notes = notes ?? [];
+
+  factory PhoneState.initial() => PhoneState();
+
+  String wallpaperId;
+  List<PhoneNote> notes;
+
+  Map<String, dynamic> toJson() => {
+        'wallpaperId': wallpaperId,
+        'notes': notes.map((e) => e.toJson()).toList(),
+      };
+
+  factory PhoneState.fromJson(Map<String, dynamic>? j) {
+    if (j == null) return PhoneState.initial();
+    final wallpaper = j['wallpaperId'] as String? ?? 'lavanta';
+    return PhoneState(
+      wallpaperId: phoneWallpaperIds.contains(wallpaper) ? wallpaper : 'lavanta',
+      notes: ((j['notes'] as List?) ?? const [])
+          .map((e) => PhoneNote.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+    );
+  }
+}
