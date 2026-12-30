@@ -98,6 +98,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('ana ekranda gün ilerlerken gelen bildirim balonu gösterilir', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await newGame(tester);
+
+    // Üçüncü günde yakın çevreden cevapsız arama bildirimi üretilir.
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byKey(const Key('advance_day_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tamam'));
+      await tester.pumpAndSettle();
+    }
+    expect(repo.slots[1]!.state.day, 3);
+    expect(repo.slots[1]!.state.phone.notifications, isNotEmpty);
+    expect(find.byKey(const Key('advance_day_button')), findsOneWidget);
+    expect(find.byKey(const Key('os_banner')), findsOneWidget);
+    expect(find.text('Cevapsız arama · seni aradı.'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('os_banner')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Ayarlar’dan duvar kâğıdı değişir; Notlar uygulamasında not eklenir ve sabitlenir', (tester) async {
     final repo = MemoryGameRepository();
     await pumpApp(tester, repo);

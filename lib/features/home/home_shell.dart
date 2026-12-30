@@ -179,12 +179,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     );
   }
 
-  /// Yeni banka bildirimi, inisiyatif mesajı veya mail geldiğinde, bir uygulama
-  /// açıkken üstten kısa süreli bildirim balonu gösterir.
+  /// Yeni banka bildirimi, inisiyatif mesajı veya mail geldiğinde, ana ekranda
+  /// veya bir uygulama açıkken üstten kısa süreli bildirim balonu gösterir.
   void _onSessionChanged(GameSession? previous, GameSession? next) {
     if (!mounted || previous == null || next == null) return;
-    // Yalnızca bir uygulama açıkken göster (ana ekranda rapor/akış bozulmasın).
-    if (ModalRoute.of(context)?.isCurrent ?? true) return;
     final prevNotifs = previous.state.phone.notifications;
     final nextNotifs = next.state.phone.notifications;
     if (nextNotifs.isNotEmpty && (prevNotifs.isEmpty || nextNotifs.first.id != prevNotifs.first.id)) {

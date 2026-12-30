@@ -482,6 +482,9 @@ void main() {
     expect(incoming, isNotEmpty, reason: 'Nermin Hanım 3. günde kendiliğinden yazmalı');
     expect(state.social.unreadFor('npc_anne'), greaterThan(0));
 
+    // Ana ekranda düşen bildirim balonunun kendiliğinden kapanmasını bekle.
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
     await openApp(tester, 'whatsapp');
     expect(find.textContaining('yeni'), findsWidgets);
     await tester.tap(find.text('Aile').first);
