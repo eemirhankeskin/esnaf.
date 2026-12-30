@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../application/session/game_session.dart';
 import '../../application/session/providers.dart';
+import '../../core/money.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/entities/social.dart';
 import '../../domain/social/dialogue_engine.dart';
 import '../../domain/social/npc_utility_ai.dart';
 import '../../domain/social/social_ops.dart';
 import '../shared/soft_widgets.dart';
+import 'chat_screen.dart' show avatarPalette, waGreen, waGreenDark, waLight;
 
-/// Bir kişiyle birebir sohbet ekranını açar. Hem Sohbet hem Yaşam sekmesinden kullanılır.
+/// Bir kişiyle birebir sohbet ekranını açar. WhatsApp tarzı yeşil başlık, balonlar,
+/// sohbet içi işlem kartları, hızlı yanıt çipleri ve mesaj kutusu.
 Future<void> openChatThread(BuildContext context, String npcId) {
   return Navigator.of(context).push(
     MaterialPageRoute<void>(builder: (_) => ChatThreadScreen(npcId: npcId)),
@@ -100,7 +104,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     final content = session.content;
     final def = content.npcsById[widget.npcId];
     if (def == null) {
-      return const Scaffold(backgroundColor: AppColors.bgTop, body: Center(child: Text('Kişi bulunamadı.', style: AppText.meta)));
+      return const Scaffold(backgroundColor: Colors.white, body: Center(child: Text('Kişi bulunamadı.', style: AppText.meta)));
     }
     final state = session.state;
     final clock = session.clock;
@@ -110,239 +114,65 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     final canSpendTime = def.category == 'aile' || def.category == 'sosyal';
     final canType = def.dialogueKind == 'supplier' || def.dialogueKind == 'bank' || def.dialogueKind == 'landlord';
     final busy = session.busy;
-    final recentMemories = [...npc.memories]..sort((a, b) {
-        final byImportance = b.importance.compareTo(a.importance);
-        return byImportance != 0 ? byImportance : b.day.compareTo(a.day);
-      });
-    final topMemories = recentMemories.take(4).toList();
     final goal = NpcUtilityAi.goalFor(state: state, content: content, def: def, npc: npc, targetDay: state.currentDayNumber);
+    final palette = avatarPalette(def.id);
 
     return Scaffold(
-      backgroundColor: AppColors.bgTop,
-      body: SoftGradient(
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
+      backgroundColor: const Color(0xFFE9F1EA),
+      resizeToAvoidBottomInset: true,
+      body: Column(
+        children: [
+          // WhatsApp yeşil başlığı
+          Container(
+            color: waGreen,
+            child: SafeArea(
+              bottom: false,
               child: Column(
                 children: [
+                  SizedBox(
+                    height: 22,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Row(
+                        children: [
+                          const Spacer(),
+                          Icon(Icons.wifi_rounded, size: 13, color: Colors.white.withValues(alpha: 0.9)),
+                          const SizedBox(width: 5),
+                          Icon(Icons.battery_full_rounded, size: 15, color: Colors.white.withValues(alpha: 0.9)),
+                        ],
+                      ),
+                    ),
+                  ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 20, 6),
+                    padding: const EdgeInsets.fromLTRB(4, 2, 6, 8),
                     child: Row(
                       children: [
-                        const CircleBackButton(key: Key('subpage_back')),
-                        const SizedBox(width: 10),
-                        InitialsAvatar(name: def.name, size: 40),
+                        IconButton(
+                          key: const Key('subpage_back'),
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 24),
+                          tooltip: 'Geri',
+                        ),
+                        InitialsAvatar(name: def.name, size: 38, background: palette.$1, foreground: palette.$2),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(def.name, style: AppText.cardTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(def.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis),
                               Text(
                                 '${def.role} · ${SocialOps.categoryLabel(def.category)}',
-                                style: AppText.small,
+                                style: const TextStyle(fontSize: 11.5, color: Color(0xFFD6F5E2)),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-                    child: SoftCard(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                      child: Row(
-                        children: [
-                          Expanded(child: ProgressStat(label: 'Güven', progress: npc.trust / 100, valueText: '${npc.trust}')),
-                          const SizedBox(width: 12),
-                          Expanded(child: ProgressStat(label: 'İlişki', progress: npc.relationship / 100, valueText: '${npc.relationship}')),
-                          const SizedBox(width: 12),
-                          Expanded(child: ProgressStat(label: 'Sadakat', progress: npc.loyalty / 100, valueText: '${npc.loyalty}')),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: ListView(
-                      controller: _scroll,
-                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
-                      children: [
-                        SoftCard(
-                          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                          color: const Color(0xFFF3F7FF),
-                          radius: 18,
-                          child: Row(
-                            children: [
-                              const Icon(Icons.flag_outlined, size: 17, color: AppColors.primary),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Gündem: ${goal.label}', style: AppText.small.copyWith(color: AppColors.text, fontWeight: FontWeight.w700)),
-                                    const SizedBox(height: 5),
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(99),
-                                      child: LinearProgressIndicator(
-                                        value: (goal.needLevel / 100).clamp(0.0, 1.0).toDouble(),
-                                        minHeight: 6,
-                                        backgroundColor: const Color(0xFFE1E8F3),
-                                        valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text('${goal.needLevel}/100', style: AppText.small),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(def.bio, style: AppText.small, textAlign: TextAlign.center),
-                        if (topMemories.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          SoftCard(
-                            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                            color: const Color(0xFFF3F7FF),
-                            radius: 18,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('Hafıza', style: AppText.label),
-                                const SizedBox(height: 4),
-                                for (final m in topMemories)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 2),
-                                    child: Text(
-                                      '• ${m.text} (${clock.shortDateForDayNumber(m.day == 0 ? 1 : m.day)})',
-                                      style: AppText.small,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 14),
-                        if (messages.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 18),
-                            child: Text(
-                              'Henüz mesaj yok. Aşağıdaki konulardan birini seçerek sohbete başla.',
-                              style: AppText.meta,
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        for (var i = 0; i < messages.length; i++) ...[
-                          if (i == 0 || messages[i - 1].day != messages[i].day)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 6, bottom: 8),
-                              child: Center(
-                                child: SoftPill.neutral(clock.shortDateForDayNumber(messages[i].day == 0 ? 1 : messages[i].day)),
-                              ),
-                            ),
-                          if (messages[i].hasAction)
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _MessageBubble(message: messages[i]),
-                                const SizedBox(height: 6),
-                                if (messages[i].actionDone)
-                                  const Padding(
-                                    padding: EdgeInsets.only(left: 4),
-                                    child: SoftPill.success('Uygulandı', icon: Icons.check_circle_outline_rounded, fontSize: 11),
-                                  )
-                                else
-                                  Padding(
-                                    padding: const EdgeInsets.only(left: 4),
-                                    child: SoftButton(
-                                      key: Key('chat_action_${messages[i].id}'),
-                                      label: (messages[i].actionData?['label'] as String?) ?? 'Uygula',
-                                      icon: Icons.bolt_rounded,
-                                      dense: true,
-                                      onPressed: busy ? null : () => _runAction(messages[i]),
-                                    ),
-                                  ),
-                              ],
-                            )
-                          else
-                            _MessageBubble(message: messages[i]),
-                          const SizedBox(height: 8),
-                        ],
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (canSpendTime) ...[
-                          SoftButton(
-                            key: const Key('chat_spend_time_button'),
-                            label: state.social.player.timeSlotsLeft <= 0
-                                ? 'Bugün için zamanın kalmadı'
-                                : 'Birlikte vakit geçir · 1 zaman bloğu',
-                            icon: Icons.hourglass_bottom_rounded,
-                            dense: true,
-                            variant: SoftButtonVariant.secondary,
-                            onPressed: busy || state.social.player.timeSlotsLeft <= 0 ? null : _spendTime,
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final o in options)
-                              SoftButton(
-                                key: Key('chat_option_${o.id}'),
-                                label: o.label,
-                                dense: true,
-                                onPressed: busy ? null : () => _send(o.id),
-                              ),
-                          ],
-                        ),
-                        if (canType) ...[
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  key: const Key('chat_message_field'),
-                                  controller: _textCtrl,
-                                  enabled: !busy,
-                                  textInputAction: TextInputAction.send,
-                                  onSubmitted: _sendText,
-                                  decoration: InputDecoration(
-                                    hintText: def.dialogueKind == 'supplier'
-                                        ? 'Ör. yarına 20 tane cips istiyorum'
-                                        : (def.dialogueKind == 'bank' ? 'Ör. 10.000 TL yatır' : 'Ör. kirayı 45 bin yapalım'),
-                                    isDense: true,
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Material(
-                                color: AppColors.primary,
-                                shape: const CircleBorder(),
-                                child: InkWell(
-                                  key: const Key('chat_send_button'),
-                                  customBorder: const CircleBorder(),
-                                  onTap: busy ? null : () => _sendText(_textCtrl.text),
-                                  child: const SizedBox(width: 44, height: 44, child: Icon(Icons.send_rounded, color: Colors.white, size: 19)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                        const Icon(Icons.call_outlined, color: Colors.white, size: 21),
+                        const SizedBox(width: 16),
+                        const Padding(padding: EdgeInsets.only(right: 8), child: Icon(Icons.more_vert_rounded, color: Colors.white, size: 21)),
                       ],
                     ),
                   ),
@@ -350,16 +180,279 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
               ),
             ),
           ),
-        ),
+          // İlişki özeti ve gündem şeridi
+          Container(
+            color: const Color(0xFF1D9A5B),
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 7),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: _MiniStat(label: 'Güven', value: npc.trust)),
+                    const SizedBox(width: 10),
+                    Expanded(child: _MiniStat(label: 'İlişki', value: npc.relationship)),
+                    const SizedBox(width: 10),
+                    Expanded(child: _MiniStat(label: 'Sadakat', value: npc.loyalty)),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    const Icon(Icons.flag_outlined, size: 13, color: Color(0xFFD6F5E2)),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        'Gündem: ${goal.label} · ${goal.needLevel}/100',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              controller: _scroll,
+              padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
+              children: [
+                if (messages.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 24),
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                        decoration: BoxDecoration(color: const Color(0xFFFFF3C4), borderRadius: BorderRadius.circular(10)),
+                        child: const Text(
+                          'Henüz mesaj yok. Aşağıdaki hazır yanıtlardan birini seçerek sohbete başla.',
+                          style: TextStyle(fontSize: 12, color: Color(0xFF5C4B00)),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                  ),
+                for (var i = 0; i < messages.length; i++) ...[
+                  if (i == 0 || messages[i - 1].day != messages[i].day)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4, bottom: 10),
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                          decoration: BoxDecoration(color: const Color(0xFFFFFFFF).withValues(alpha: 0.85), borderRadius: BorderRadius.circular(8)),
+                          child: Text(clock.shortDateForDayNumber(messages[i].day == 0 ? 1 : messages[i].day), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF66756A))),
+                        ),
+                      ),
+                    ),
+                  _MessageBubble(message: messages[i], mineColor: const Color(0xFFD9FDD3)),
+                  if (messages[i].hasAction) ...[
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: messages[i].fromPlayer ? Alignment.centerRight : Alignment.centerLeft,
+                      child: messages[i].actionDone
+                          ? Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(color: waLight, borderRadius: BorderRadius.circular(99)),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.check_circle_outline_rounded, size: 14, color: waGreen),
+                                  SizedBox(width: 4),
+                                  Text('Uygulandı', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: waGreen)),
+                                ],
+                              ),
+                            )
+                          : GestureDetector(
+                              key: Key('chat_action_${messages[i].id}'),
+                              onTap: busy ? null : () => _runAction(messages[i]),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(color: waGreen, borderRadius: BorderRadius.circular(10)),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.bolt_rounded, size: 15, color: Colors.white),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      (messages[i].actionData?['label'] as String?) ?? 'Uygula',
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                ],
+                if (def.dialogueKind == 'supplier') _OrderSummaryCard(session: session, supplierId: def.linkedId),
+              ],
+            ),
+          ),
+          // Hızlı yanıtlar + mesaj kutusu
+          Container(
+            decoration: const BoxDecoration(color: Color(0xFFF3F7F3)),
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (canSpendTime)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: GestureDetector(
+                      key: const Key('chat_spend_time_button'),
+                      onTap: busy || state.social.player.timeSlotsLeft <= 0 ? null : _spendTime,
+                      child: Container(
+                        height: 34,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(color: const Color(0xFFCFE3D4)),
+                        ),
+                        child: Text(
+                          state.social.player.timeSlotsLeft <= 0
+                              ? 'Bugün için zamanın kalmadı'
+                              : 'Birlikte vakit geçir · 1 zaman bloğu',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: waGreen),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (options.isNotEmpty)
+                  SizedBox(
+                    height: 34,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        for (final o in options)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 7),
+                            child: GestureDetector(
+                              key: Key('chat_option_${o.id}'),
+                              onTap: busy ? null : () => _send(o.id),
+                              child: Container(
+                                alignment: Alignment.center,
+                                padding: const EdgeInsets.symmetric(horizontal: 13),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(99),
+                                  border: Border.all(color: const Color(0xFFB9DFC5)),
+                                ),
+                                child: Text(o.label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: waGreenDark)),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                if (canType) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: const Color(0xFFE0E8E0)),
+                          ),
+                          child: Row(
+                            children: [
+                              const SizedBox(width: 6),
+                              const Icon(Icons.emoji_emotions_outlined, size: 21, color: Color(0xFF7E8E81)),
+                              Expanded(
+                                child: TextField(
+                                  key: const Key('chat_message_field'),
+                                  controller: _textCtrl,
+                                  enabled: !busy,
+                                  textInputAction: TextInputAction.send,
+                                  onSubmitted: _sendText,
+                                  style: const TextStyle(fontSize: 14),
+                                  decoration: InputDecoration(
+                                    hintText: def.dialogueKind == 'supplier'
+                                        ? 'Mesaj yaz · ör. yarına 20 tane cips'
+                                        : (def.dialogueKind == 'bank' ? 'Mesaj yaz · ör. 10.000 TL yatır' : 'Mesaj yaz · ör. kirayı 45 bin yapalım'),
+                                    hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF93A096)),
+                                    isDense: true,
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      GestureDetector(
+                        key: const Key('chat_send_button'),
+                        onTap: busy ? null : () => _sendText(_textCtrl.text),
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(color: waGreen, shape: BoxShape.circle, boxShadow: [BoxShadow(color: waGreen.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3))]),
+                          child: const Icon(Icons.send_rounded, color: Colors.white, size: 19),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
+class _MiniStat extends StatelessWidget {
+  const _MiniStat({required this.label, required this.value});
+  final String label;
+  final int value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text(label, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  Text('$value', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Colors.white)),
+                ],
+              ),
+              const SizedBox(height: 3),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  value: (value / 100).clamp(0.0, 1.0).toDouble(),
+                  minHeight: 4,
+                  backgroundColor: Colors.white.withValues(alpha: 0.25),
+                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFB9F6CA)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({required this.message});
+  const _MessageBubble({required this.message, required this.mineColor});
 
   final ChatMessage message;
+  final Color mineColor;
 
   @override
   Widget build(BuildContext context) {
@@ -367,25 +460,133 @@ class _MessageBubble extends StatelessWidget {
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 285),
+        constraints: const BoxConstraints(maxWidth: 292),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.fromLTRB(11, 8, 10, 6),
           decoration: BoxDecoration(
-            color: mine ? AppColors.primary : AppColors.surface,
+            color: mine ? mineColor : Colors.white,
             borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(18),
-              topRight: const Radius.circular(18),
-              bottomLeft: Radius.circular(mine ? 18 : 4),
-              bottomRight: Radius.circular(mine ? 4 : 18),
+              topLeft: const Radius.circular(12),
+              topRight: const Radius.circular(12),
+              bottomLeft: Radius.circular(mine ? 12 : 3),
+              bottomRight: Radius.circular(mine ? 3 : 12),
             ),
-            boxShadow: const [BoxShadow(color: Color(0x12506B8F), blurRadius: 12, offset: Offset(0, 5))],
+            boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 2, offset: Offset(0, 1))],
           ),
-          child: Text(
-            message.text,
-            style: AppText.body.copyWith(color: mine ? Colors.white : AppColors.text, fontSize: 14.5),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(message.text, style: const TextStyle(fontSize: 14, height: 1.32, color: Color(0xFF17251B))),
+              ),
+              const SizedBox(height: 2),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (message.proactive)
+                    const Padding(
+                      padding: EdgeInsets.only(right: 4),
+                      child: Text('kendiliğinden', style: TextStyle(fontSize: 9, color: Color(0xFF7B8C80))),
+                    ),
+                  const Text('09:41', style: TextStyle(fontSize: 9.5, color: Color(0xFF8C9A8F))),
+                  if (mine) ...[
+                    const SizedBox(width: 3),
+                    const Icon(Icons.done_all_rounded, size: 13, color: Color(0xFF53BDEB)),
+                  ],
+                ],
+              ),
+            ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Tedarikçi sohbetlerinde bekleyen siparişin özet kartı (ürün, teslim, tutar).
+class _OrderSummaryCard extends StatelessWidget {
+  const _OrderSummaryCard({required this.session, required this.supplierId});
+
+  final GameSession session;
+  final String? supplierId;
+
+  @override
+  Widget build(BuildContext context) {
+    if (supplierId == null) return const SizedBox.shrink();
+    final state = session.state;
+    final orders = state.orders.where((o) => o.supplierId == supplierId).toList();
+    if (orders.isEmpty) return const SizedBox.shrink();
+    final order = orders.last;
+    final content = session.content;
+    final productName = content.productName(order.productId);
+    final clock = session.clock;
+    final arrival = clock.shortDateForDayNumber(order.arrivalDay);
+    final qtyText = '${order.quantity} adet';
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 10),
+      child: Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 300),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFCDE8D4)),
+            boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1))],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: waLight, borderRadius: BorderRadius.circular(99)),
+                    child: const Text('Sipariş özeti', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: waGreen)),
+                  ),
+                  const Spacer(),
+                  const Icon(Icons.local_shipping_outlined, size: 17, color: waGreen),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(productName, style: AppText.bodyStrong),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(child: _SummaryCell(label: 'Miktar', value: qtyText)),
+                  Expanded(child: _SummaryCell(label: 'Teslim', value: arrival)),
+                  Expanded(child: _SummaryCell(label: 'Tutar', value: formatMoney(order.totalCostKurus, whole: true))),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryCell extends StatelessWidget {
+  const _SummaryCell({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 10, color: Color(0xFF7D8C82), fontWeight: FontWeight.w600)),
+        const SizedBox(height: 1),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF1E2B21))),
+        ),
+      ],
     );
   }
 }
