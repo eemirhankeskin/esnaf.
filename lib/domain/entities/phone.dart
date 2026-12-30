@@ -79,6 +79,27 @@ class PhoneNotification {
       );
 }
 
+/// Kamera uygulamasıyla çekilen ve galeride saklanan fotoğraf.
+class PhonePhoto {
+  PhonePhoto({required this.id, required this.label, required this.scene, required this.day});
+
+  final String id;
+  final String label;
+
+  /// `dukkan`, `vitrin` veya `sokak`.
+  final String scene;
+  final int day;
+
+  Map<String, dynamic> toJson() => {'id': id, 'label': label, 'scene': scene, 'day': day};
+
+  factory PhonePhoto.fromJson(Map<String, dynamic> j) => PhonePhoto(
+        id: j['id'] as String,
+        label: j['label'] as String? ?? 'Fotoğraf',
+        scene: j['scene'] as String? ?? 'dukkan',
+        day: _i(j, 'day'),
+      );
+}
+
 /// Telefon uygulamasındaki bir sesli arama kaydı.
 class PhoneCall {
   PhoneCall({
@@ -123,9 +144,11 @@ class PhoneState {
     List<PhoneNote>? notes,
     List<PhoneNotification>? notifications,
     List<PhoneCall>? calls,
+    List<PhonePhoto>? photos,
   })  : notes = notes ?? [],
         notifications = notifications ?? [],
-        calls = calls ?? [];
+        calls = calls ?? [],
+        photos = photos ?? [];
 
   factory PhoneState.initial() => PhoneState();
 
@@ -133,12 +156,14 @@ class PhoneState {
   List<PhoneNote> notes;
   List<PhoneNotification> notifications;
   List<PhoneCall> calls;
+  List<PhonePhoto> photos;
 
   Map<String, dynamic> toJson() => {
         'wallpaperId': wallpaperId,
         'notes': notes.map((e) => e.toJson()).toList(),
         'notifications': notifications.map((e) => e.toJson()).toList(),
         'calls': calls.map((e) => e.toJson()).toList(),
+        'photos': photos.map((e) => e.toJson()).toList(),
       };
 
   factory PhoneState.fromJson(Map<String, dynamic>? j) {
@@ -154,6 +179,9 @@ class PhoneState {
           .toList(),
       calls: ((j['calls'] as List?) ?? const [])
           .map((e) => PhoneCall.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      photos: ((j['photos'] as List?) ?? const [])
+          .map((e) => PhonePhoto.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
     );
   }

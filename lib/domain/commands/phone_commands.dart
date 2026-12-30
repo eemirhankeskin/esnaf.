@@ -123,6 +123,42 @@ abstract final class PhoneCommands {
     return CommandOutcome(state: state, journal: const [], message: 'Arama kaydedildi.');
   }
 
+  static CommandOutcome addPhoto({
+    required GameState base,
+    required GameContent content,
+    required String label,
+    required String scene,
+  }) {
+    final state = nextRevisionState(base);
+    final day = state.currentDayNumber;
+    state.phone.photos.insert(
+      0,
+      PhonePhoto(
+        id: state.allocateId('photo'),
+        label: label.trim().isEmpty ? 'Fotoğraf' : label.trim(),
+        scene: scene,
+        day: day,
+      ),
+    );
+    if (state.phone.photos.length > 60) {
+      state.phone.photos.removeRange(60, state.phone.photos.length);
+    }
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(state: state, journal: const [], message: 'Fotoğraf galeriye kaydedildi.');
+  }
+
+  static CommandOutcome removePhoto({
+    required GameState base,
+    required GameContent content,
+    required String photoId,
+  }) {
+    if (!base.phone.photos.any((p) => p.id == photoId)) throw const GameException('Fotoğraf bulunamadı.');
+    final state = nextRevisionState(base);
+    state.phone.photos.removeWhere((p) => p.id == photoId);
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(state: state, journal: const [], message: 'Fotoğraf silindi.');
+  }
+
   static CommandOutcome togglePinNote({
     required GameState base,
     required GameContent content,

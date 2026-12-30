@@ -303,6 +303,14 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         (s, c, _) => StockCommands.sell(base: s, content: c, symbol: symbol, quantity: quantity),
       );
 
+  Future<CommandResult> addPhoto({required String label, required String scene}) => _mutate(
+        (s, c, _) => PhoneCommands.addPhoto(base: s, content: c, label: label, scene: scene),
+      );
+
+  Future<CommandResult> removePhoto(String photoId) => _mutate(
+        (s, c, _) => PhoneCommands.removePhoto(base: s, content: c, photoId: photoId),
+      );
+
   Future<CommandResult> recordCall(String npcId, int durationSeconds) => _mutate(
         (s, c, _) => PhoneCommands.recordCall(base: s, content: c, npcId: npcId, durationSeconds: durationSeconds),
       );

@@ -6,7 +6,7 @@ import '../../domain/repositories/game_repositories.dart';
 
 /// Kayıt başlıklarını kodlar, kontrol toplamını doğrular ve sürüm migrasyonlarını yönetir.
 abstract final class SaveCodec {
-  static const int currentFormatVersion = 11;
+  static const int currentFormatVersion = 12;
 
   static const Map<String, String> _legacyBankIds = {
     'bank_guven': 'bank_tarim',
@@ -25,6 +25,7 @@ abstract final class SaveCodec {
         9: _migrateV8ToV9,
         10: _migrateV9ToV10,
         11: _migrateV10ToV11,
+        12: _migrateV11ToV12,
       };
 
   static Map<int, Map<String, dynamic> Function(Map<String, dynamic>)> _migrations = _builtInMigrations();
@@ -364,6 +365,15 @@ abstract final class SaveCodec {
     finance['accounts'] = accounts;
     state['finance'] = finance;
     state.putIfAbsent('portfolio', () => {'holdings': <String, dynamic>{}});
+    return {...head, 'state': state};
+  }
+
+  static Map<String, dynamic> _migrateV11ToV12(Map<String, dynamic> head) {
+    final state = Map<String, dynamic>.from(head['state'] as Map);
+    state['stateVersion'] = 12;
+    final phone = Map<String, dynamic>.from((state['phone'] as Map?) ?? {'wallpaperId': 'lavanta', 'notes': <dynamic>[], 'notifications': <dynamic>[], 'calls': <dynamic>[]});
+    phone.putIfAbsent('photos', () => <dynamic>[]);
+    state['phone'] = phone;
     return {...head, 'state': state};
   }
 

@@ -339,6 +339,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Kamera fotoğraf çeker, galeriye kaydeder ve fotoğraf silinebilir', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await newGame(tester);
+
+    await tester.tap(find.byKey(const Key('app_icon_kamera')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('camera_shutter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('camera_scene_sokak')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('camera_shutter')));
+    await tester.pumpAndSettle();
+
+    final photos = repo.slots[1]!.state.phone.photos;
+    expect(photos, hasLength(2));
+    expect(photos.first.scene, 'sokak');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('camera_gallery_button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Galeri'), findsOneWidget);
+    expect(find.text('2 fotoğraf'), findsOneWidget);
+    await tester.tap(find.byKey(Key('delete_photo_${photos.first.id}')));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.phone.photos, hasLength(1));
+    expect(find.text('1 fotoğraf'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('ana ekran sayfaları ve dock: 4 sabit uygulama, Şirketim ikinci sayfada', (tester) async {
     final repo = MemoryGameRepository();
     await pumpApp(tester, repo);
