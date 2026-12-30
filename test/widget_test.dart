@@ -500,6 +500,11 @@ void main() {
     // Yeni gün bildirimlerinin tamamının gelip kapanmasını bekle.
     await drainDayDelivery(tester);
     await openApp(tester, 'whatsapp');
+    // WhattApp yalnızca Sohbetler, Aramalar ve Kişiler sekmelerini içerir.
+    expect(find.byKey(const Key('whatsapp_tab_0')), findsOneWidget);
+    expect(find.byKey(const Key('whatsapp_tab_2')), findsOneWidget);
+    expect(find.byKey(const Key('whatsapp_tab_3')), findsNothing);
+    expect(find.text('Bildirimler'), findsNothing);
     expect(find.textContaining('yeni'), findsWidgets);
     await tester.tap(find.text('Aile').first);
     await tester.pumpAndSettle();

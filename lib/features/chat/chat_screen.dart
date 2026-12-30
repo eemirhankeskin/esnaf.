@@ -14,8 +14,8 @@ const waGreenDark = Color(0xFF075E54);
 const waLight = Color(0xFFDDF6E8);
 const waBg = Color(0xFFF5F8F5);
 
-/// WhatsApp tarzı sohbet uygulaması: kategori çipleri, sohbet listesi, aramalar,
-/// kişiler ve bildirimler sekmeleri.
+/// WhatsApp tarzı sohbet uygulaması: kategori çipleri, sohbet listesi, aramalar
+/// ve kişiler sekmeleri. Okunmamış mesaj sayısı Sohbetler sekmesinde gösterilir.
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, required this.session, this.initialNpcId});
 
@@ -59,7 +59,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             child: switch (_tab) {
               1 => _CallsTab(session: session),
               2 => _ContactsTab(session: session),
-              3 => _NotificationsTab(session: session),
               _ => _chatsTab(session, content),
             },
           ),
@@ -370,52 +369,6 @@ class _ContactsTab extends StatelessWidget {
   }
 }
 
-class _NotificationsTab extends StatelessWidget {
-  const _NotificationsTab({required this.session});
-
-  final GameSession session;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = session.state;
-    final incoming = s.social.messages.where((m) => !m.fromPlayer).toList().reversed.take(30).toList();
-    if (incoming.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(28),
-          child: Text('Yeni WhattApp bildirimi yok. Sana yazan biri olduğunda burada görünür.', style: AppText.meta, textAlign: TextAlign.center),
-        ),
-      );
-    }
-    return ListView.separated(
-      padding: const EdgeInsets.only(bottom: 20),
-      itemCount: incoming.length,
-      separatorBuilder: (_, _) => const Divider(height: 1, indent: 72, color: Color(0xFFE9EEE9)),
-      itemBuilder: (context, index) {
-        final m = incoming[index];
-        final npc = session.content.npcsById[m.npcId];
-        if (npc == null) return const SizedBox.shrink();
-        final palette = avatarPalette(npc.id);
-        return Material(
-          color: m.read ? Colors.white : waLight.withValues(alpha: 0.5),
-          child: ListTile(
-            key: Key('wa_notif_${m.id}'),
-            onTap: () => openChatThread(context, npc.id),
-            leading: InitialsAvatar(name: npc.name, size: 40, background: palette.$1, foreground: palette.$2),
-            title: Row(
-              children: [
-                Expanded(child: Text(npc.name, style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                Text(session.clock.shortDateForDayNumber(m.day == 0 ? 1 : m.day), style: const TextStyle(fontSize: 11, color: Color(0xFF8A978C))),
-              ],
-            ),
-            subtitle: Text(m.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.small.copyWith(color: const Color(0xFF3E4D41))),
-          ),
-        );
-      },
-    );
-  }
-}
-
 class _BottomBar extends StatelessWidget {
   const _BottomBar({required this.tab, required this.unread, required this.onChanged});
 
@@ -429,7 +382,6 @@ class _BottomBar extends StatelessWidget {
       ('Sohbetler', Icons.chat_bubble_rounded),
       ('Aramalar', Icons.call_rounded),
       ('Kişiler', Icons.people_alt_rounded),
-      ('Bildirimler', Icons.notifications_rounded),
     ];
     return Container(
       decoration: const BoxDecoration(
@@ -455,7 +407,7 @@ class _BottomBar extends StatelessWidget {
                           clipBehavior: Clip.none,
                           children: [
                             Icon(items[i].$2, size: 23, color: tab == i ? waGreen : const Color(0xFF7C8A7E)),
-                            if (i == 3 && unread > 0)
+                            if (i == 0 && unread > 0)
                               Positioned(
                                 right: -8,
                                 top: -5,
