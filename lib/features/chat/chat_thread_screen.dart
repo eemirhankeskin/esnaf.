@@ -9,12 +9,23 @@ import '../../domain/entities/social.dart';
 import '../../domain/social/dialogue_engine.dart';
 import '../../domain/social/npc_utility_ai.dart';
 import '../../domain/social/social_ops.dart';
+import '../os/os_router.dart';
 import '../shared/soft_widgets.dart';
 import 'chat_screen.dart' show avatarPalette, waGreen, waGreenDark, waLight;
 
-/// Bir kişiyle birebir sohbet ekranını açar. WhatsApp tarzı yeşil başlık, balonlar,
-/// sohbet içi işlem kartları, hızlı yanıt çipleri ve mesaj kutusu.
+/// Bir kişiyle birebir sohbet ekranını açar. WhattApp içindeyken doğrudan sohbet
+/// sayfasını açar; diğer uygulamalardan çağrıldığında WhattApp uygulamasını bu
+/// kişinin sohbetiyle başlatır (mesajlaşma her zaman WhattApp'da yürür).
 Future<void> openChatThread(BuildContext context, String npcId) {
+  if (OsAppScope.of(context) == 'whatsapp') {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => ChatThreadScreen(npcId: npcId)),
+    );
+  }
+  if (OsRouter.isReady) {
+    OsRouter.openChat(npcId);
+    return Future.value();
+  }
   return Navigator.of(context).push(
     MaterialPageRoute<void>(builder: (_) => ChatThreadScreen(npcId: npcId)),
   );

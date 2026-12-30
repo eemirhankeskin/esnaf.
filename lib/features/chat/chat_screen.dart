@@ -17,9 +17,12 @@ const waBg = Color(0xFFF5F8F5);
 /// WhatsApp tarzı sohbet uygulaması: kategori çipleri, sohbet listesi, aramalar,
 /// kişiler ve bildirimler sekmeleri.
 class ChatScreen extends ConsumerStatefulWidget {
-  const ChatScreen({super.key, required this.session});
+  const ChatScreen({super.key, required this.session, this.initialNpcId});
 
   final GameSession session;
+
+  /// Başka bir uygulamadan "Mesaj at" denince açılacak sohbetin kişisi.
+  final String? initialNpcId;
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -28,6 +31,18 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   String _category = 'all';
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final initialNpcId = widget.initialNpcId;
+    if (initialNpcId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        openChatThread(context, initialNpcId);
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

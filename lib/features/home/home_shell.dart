@@ -20,8 +20,10 @@ import '../os/calendar_app_screen.dart';
 import '../os/kamera_app_screen.dart';
 import '../os/mail_app_screen.dart';
 import '../os/notes_app_screen.dart';
+import '../modules/reports_screen.dart';
 import '../os/notification_center.dart';
 import '../os/os_home_screen.dart';
+import '../os/os_router.dart';
 import '../os/phone_app_frame.dart';
 import '../os/phone_app_screen.dart';
 import '../os/safari_app_screen.dart';
@@ -45,24 +47,41 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   final ValueNotifier<int> _companyView = ValueNotifier(0);
 
   @override
+  void initState() {
+    super.initState();
+    OsRouter.register(_openAppFromAnywhere);
+  }
+
+  @override
   void dispose() {
+    OsRouter.unregister(_openAppFromAnywhere);
     _companyView.dispose();
     super.dispose();
   }
 
-  void _openApp(String id) {
+  /// Başka bir uygulamadan (örn. Sahibi.com "Mesaj at") uygulama değiştirme.
+  /// Açık sayfaları kapatır, ana ekrana döner ve hedef uygulamayı açar.
+  void _openAppFromAnywhere(String id, {String? chatNpcId}) {
+    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    navigator.popUntil((route) => route.isFirst);
+    _openApp(id, chatNpcId: chatNpcId);
+  }
+
+  void _openApp(String id, {String? chatNpcId}) {
     if (!mounted) return;
     final navigator = Navigator.of(context);
     if (id == 'bank') {
       id = 'bank_tarim';
     }
     final routedId = id;
-    navigator.push(_OsAppRoute(builder: (_) => _LiveApp(builder: (s) => _buildApp(s, routedId))));
+    final initialNpc = chatNpcId;
+    navigator.push(_OsAppRoute(builder: (_) => _LiveApp(builder: (s) => _buildApp(s, routedId, chatNpcId: initialNpc))));
   }
 
   void _openMail({int mode = 0}) {
     if (!mounted) return;
-    Navigator.of(context).push(_OsAppRoute(builder: (_) => _LiveApp(builder: (s) => _mailApp(s, mode: mode))));
+    Navigator.of(context).push(_OsAppRoute(builder: (_) => _LiveApp(builder: _mailApp)));
   }
 
   void _openTarget(String target) {
@@ -85,7 +104,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       case 'personnel':
         _openApp('employees');
       case 'reports':
-        _openMail(mode: 1);
+        _openReports();
       case 'saves':
         _openApp('settings');
       case 'companies':
@@ -102,6 +121,21 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   void _push(Widget page) {
     if (!mounted) return;
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
+
+  /// Raporlar Şirketim uygulamasının Modüller bölümünden açılır.
+  void _openReports() {
+    if (!mounted) return;
+    Navigator.of(context).push(
+      _OsAppRoute(
+        builder: (_) => PhoneAppFrame(
+          title: 'Raporlar',
+          headerColor: const Color(0xFF5B5BD6),
+          onOpenNotifications: _openNotifications,
+          body: const ReportsScreen(embedded: true),
+        ),
+      ),
+    );
   }
 
   void _openNotifications() {
@@ -149,14 +183,14 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     );
   }
 
-  Widget _mailApp(GameSession s, {int mode = 0}) => PhoneAppFrame(
+  Widget _mailApp(GameSession s) => PhoneAppFrame(
         title: 'Mail',
         headerColor: const Color(0xFF2F6FED),
         onOpenNotifications: _openNotifications,
-        body: MailAppScreen(session: s, onOpenTarget: _openTarget, initialTab: mode),
+        body: MailAppScreen(session: s, onOpenTarget: _openTarget),
       );
 
-  Widget _buildApp(GameSession s, String id) {
+  Widget _buildApp(GameSession s, String id, {String? chatNpcId}) {
     switch (id) {
       case 'phone':
         return PhoneAppFrame(
@@ -189,7 +223,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           headerColor: const Color(0xFF128C4A),
           onOpenNotifications: _openNotifications,
           backgroundColor: const Color(0xFFF4F6F2),
-          body: ChatScreen(session: s),
+          body: OsAppScope(
+            appId: 'whatsapp',
+            child: ChatScreen(session: s, initialNpcId: chatNpcId),
+          ),
         );
       case 'classifieds':
         return PhoneAppFrame(

@@ -153,11 +153,16 @@ void main() {
     expect(find.byKey(const Key('home_page_dot_0')), findsOneWidget);
     expect(find.byKey(const Key('home_page_dot_1')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('home_page_dot_1')));
+    // iOS gibi yarım kalan kaydırma ortada kalmaz, en yakın sayfaya oturur.
+    await tester.drag(find.byType(PageView), const Offset(-150, 0));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('app_icon_whatsapp')), findsOneWidget, reason: 'Yarım kaydırma ilk sayfaya geri döner');
+    await tester.drag(find.byType(PageView), const Offset(-260, 0));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('app_icon_whatsapp')), findsNothing);
+    expect(find.byKey(const Key('app_icon_company')), findsOneWidget);
+
     final icon = find.byKey(const Key('app_icon_company'));
-    await tester.ensureVisible(icon);
-    await tester.pumpAndSettle();
     await tester.tap(icon);
     await tester.pumpAndSettle();
     expect(find.text('Şirket nabzı'), findsOneWidget);

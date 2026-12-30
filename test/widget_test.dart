@@ -27,6 +27,14 @@ void main() {
     }
     if (await tryDock()) return;
     final icon = find.byKey(Key('app_icon_$id'));
+    // Ana ekran sayfaları PageView ile otomatik oturur; ikonun olduğu sayfaya geç.
+    for (var page = 0; page < 2 && icon.evaluate().isEmpty; page++) {
+      final dot = find.byKey(Key('home_page_dot_$page'));
+      if (dot.evaluate().isNotEmpty) {
+        await tester.tap(dot);
+        await tester.pumpAndSettle();
+      }
+    }
     await tester.ensureVisible(icon);
     await tester.pumpAndSettle();
     await tester.tap(icon);
@@ -70,13 +78,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    // Telefon ana ekranı (açılış)
-    expect(find.text('Merhaba, Patron'), findsOneWidget);
-    expect(find.text('Uygulamalar'), findsOneWidget);
+    // Telefon ana ekranı (açılış): yalnızca uygulamalar ve widget görünümlü Devam Et
+    expect(find.text('Merhaba, Patron'), findsNothing);
+    expect(find.text('Uygulamalar'), findsNothing);
     expect(find.byKey(const Key('phone_home_button')), findsOneWidget);
     expect(find.byKey(const Key('app_icon_whatsapp')), findsOneWidget);
-    expect(find.byKey(const Key('app_icon_edevlet')), findsOneWidget);
+    expect(find.byKey(const Key('app_icon_classifieds')), findsOneWidget);
+    expect(find.byKey(const Key('dock_app_phone')), findsOneWidget);
+    expect(find.byKey(const Key('dock_app_safari')), findsOneWidget);
     expect(find.byKey(const Key('advance_day_button')), findsOneWidget);
+    expect(find.text('Devam Et'), findsOneWidget);
+    expect(find.byKey(const Key('home_page_dot_1')), findsOneWidget);
     expect(repo.slots.length, 1);
 
     // Yaşam uygulaması: evde dinlen
@@ -319,7 +331,7 @@ void main() {
 
     await tester.tap(find.text('Devam Et').first);
     await tester.pumpAndSettle();
-    expect(find.text('Uygulamalar'), findsOneWidget);
+    expect(find.byKey(const Key('advance_day_button')), findsOneWidget);
     await openApp(tester, 'company');
     expect(find.text('Şirket nabzı'), findsOneWidget);
     expect(repo.slots[1]!.state.finance.loans.length, 1);
@@ -524,15 +536,14 @@ void main() {
     await tester.tap(find.text('Yeni Oyun').first);
     await tester.pumpAndSettle();
 
-    // Ana ekran widget'ındaki yönlendirme Bankacılık uygulamasını açar.
-    await tester.tap(find.text('Kuruluş kredisiyle başla'));
-    await tester.pumpAndSettle();
+    // Tarım Bankası uygulaması ana ekrandaki ikondan açılır.
+    await openApp(tester, 'bank');
     expect(find.text('Net varlık'), findsOneWidget);
     expect(find.text('Yaklaşan ödemeler'), findsOneWidget);
 
     // Ana ekran düğmesi telefon ana ekranına döndürür.
     await goHome(tester);
-    expect(find.text('Uygulamalar'), findsOneWidget);
+    expect(find.byKey(const Key('advance_day_button')), findsOneWidget);
 
     // e-Devlet uygulaması: şirket kaydı, tapu/mülk ve sözleşme bağlantısı.
     await openApp(tester, 'edevlet');
@@ -552,9 +563,15 @@ void main() {
     expect(find.text('Stok değeri'), findsOneWidget);
     await openApp(tester, 'mail');
     expect(find.text('Gelen Kutusu'), findsOneWidget);
-    await tester.tap(find.text('Raporlar').first);
+    expect(find.text('Raporlar'), findsNothing, reason: 'Mail yalnızca gelen kutusudur');
+
+    // Raporlar Şirketim uygulamasının Modüller bölümünde açılır.
+    await openApp(tester, 'company');
+    await tester.tap(find.text('Modüller').first);
     await tester.pumpAndSettle();
-    expect(find.text('Raporlar'), findsWidgets);
+    await tester.tap(find.text('Raporlar'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Hafta'), findsWidgets);
 
     // Ayarlar uygulaması kayıt ekranını gösterir.
     await goHome(tester);
@@ -626,8 +643,15 @@ void main() {
     expect(repo.slots[1]!.state.contracts.negotiatedRents['prop_semt'], 1920000);
     expect(find.textContaining('Anlaştık'), findsOneWidget);
 
-    // Sohbetten dönünce ilanda pazarlık etiketi görünür.
+    // Sohbet WhattApp içinde açıldı; geri dönünce WhattApp sohbet listesi gelir.
     await tester.tap(find.byKey(const Key('subpage_back')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('whatsapp_tab_0')), findsOneWidget);
+
+    // Ana ekrana dönüp Sahibi.com ilanına tekrar gir: pazarlık etiketi görünür.
+    await goHome(tester);
+    await openApp(tester, 'classifieds');
+    await tester.tap(find.text('Favoriler'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Pazarlık yapıldı'));
     await tester.pumpAndSettle();
