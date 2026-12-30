@@ -1123,6 +1123,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Harita uygulaması gerçek İstanbul haritasını, satılık binaları ve OSM atfını gösterir', (tester) async {
+    final repo = MemoryGameRepository(legacyHome: false);
+    await pumpApp(tester, repo);
+    await newGame(tester);
+    await tester.tap(find.byKey(const Key('app_icon_appmarket')));
+    await tester.pumpAndSettle();
+    final install = find.byKey(const Key('appmarket_install_harita'));
+    for (var i = 0; i < 12 && install.evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(ListView).first, const Offset(0, -320));
+      await tester.pumpAndSettle();
+    }
+    await tester.ensureVisible(install);
+    await tester.pumpAndSettle();
+    await tester.tap(install);
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.phone.layout.isInstalled('harita'), isTrue);
+    await tester.tap(find.byKey(const Key('phone_home_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('app_icon_harita')));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 900)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('harita_map')), findsOneWidget);
+    expect(find.textContaining('İstanbul'), findsWidgets);
+    expect(find.textContaining('OpenStreetMap'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('banka uygulamasında banka kartı ve kredi kartı başvurusu yapılır; kart bilgileri görünür', (tester) async {
     final content = loadTestContent();
     var initial = NewGameFactory.create(content: content, seed: 42, individualStart: true, legacyAllApps: true);

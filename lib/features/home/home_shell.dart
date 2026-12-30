@@ -24,6 +24,7 @@ import '../os/borsa_app_screen.dart';
 import '../os/calendar_app_screen.dart';
 import '../os/call_screen.dart';
 import '../os/garage_app_screen.dart';
+import '../os/harita_app_screen.dart';
 import '../os/health_app_screen.dart';
 import '../os/kamera_app_screen.dart';
 import '../os/mail_app_screen.dart';
@@ -422,6 +423,14 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           backgroundColor: const Color(0xFFF2F5F9),
           onOpenNotifications: _openNotifications,
           body: NetworkAppScreen(session: s),
+        );
+      case 'harita':
+        return PhoneAppFrame(
+          title: 'Harita',
+          headerColor: const Color(0xFF1C8F7A),
+          backgroundColor: const Color(0xFFA9D6F5),
+          onOpenNotifications: _openNotifications,
+          body: HaritaAppScreen(session: s),
         );
       case 'kamera':
         return PhoneAppFrame(

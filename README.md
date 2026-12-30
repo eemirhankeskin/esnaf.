@@ -41,6 +41,7 @@ Arayüz artık iOS hissi veren bir telefon işletim sistemidir: duvar kâğıtl�
 | **Yaşam** (`life`) | Oyuncu profili, günlük zaman blokları (4), enerji/moral/sosyal ihtiyaç, “Evde dinlen”, yakınlar listesi ve ilişki durumları |
 | **AppMarket** (`appmarket`) | Sistem uygulaması; Keşfet / Widgetlar / Yüklü sekmeleri, ücretsiz uygulama indirme-kaldırma, Hava Durumu widget’ı ekleme/kaldırma |
 | **NetWork.** (`network`) | Profil düzenleme, 10 iş ilanı, başvuru takibi, teklif kabul/ayrılma, maaş hesabı seçimi, vardiya çalışıp günlük ücret kazanma ve beceri geliştirme |
+| **Harita** (`harita`) | OpenStreetMap verisinden çevrimdışı renkli İstanbul haritası (pilot 6 ilçe, gerçek yollar, bina ayak izleri, POI’ler); satılık binalar, dokununca bilgi kartı ve “Buraya Git” rota önizlemesi; OSM atfı |
 | **Tube** (`tube`) | Koyu/kırmızı kısa video akışı; reklam izleme (5 sn, günde 3 hak), izlenen reklam başına ₺25 reklam geliri, toplam kazanç ve kalan hak |
 | **Garaj** (`garage`) | Kişisel araçlar (satma, ustaya yazma), 18 modellik sıfır araç kataloğu, günlük ikinci el ilanları, oto galeri kurma + toptan araç alıp satışa çıkarma, araç kondisyon/arıza takibi |
 | **Ayarlar** (`settings`) | Kayıt yuvaları, oturum yönetimi, ana menüye dönüş |
