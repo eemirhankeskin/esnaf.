@@ -134,7 +134,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           title: 'Raporlar',
           headerColor: const Color(0xFF5B5BD6),
           onOpenNotifications: _openNotifications,
-          body: const ReportsScreen(embedded: true),
+          body: const ReportsScreen(embedded: true, hideHeader: true),
         ),
       ),
     );

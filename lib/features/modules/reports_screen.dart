@@ -20,9 +20,10 @@ class _PeriodData {
 }
 
 class ReportsScreen extends ConsumerStatefulWidget {
-  const ReportsScreen({super.key, this.embedded = false});
+  const ReportsScreen({super.key, this.embedded = false, this.hideHeader = false});
 
   final bool embedded;
+  final bool hideHeader;
 
   @override
   ConsumerState<ReportsScreen> createState() => _ReportsScreenState();
@@ -86,6 +87,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
     return SubPageScaffold(
       embedded: widget.embedded,
+      hideHeader: widget.embedded && widget.hideHeader,
       title: 'Raporlar',
       eyebrow: 'Haftalık ve aylık performans',
       trailing: SoftPill('${session.state.reports.length} gün'),

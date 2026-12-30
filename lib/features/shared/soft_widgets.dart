@@ -420,6 +420,7 @@ class SubPageScaffold extends StatelessWidget {
     this.trailing,
     this.scrollable = true,
     this.embedded = false,
+    this.hideHeader = false,
   });
 
   final String title;
@@ -432,29 +433,33 @@ class SubPageScaffold extends StatelessWidget {
   /// geri düğmesi yerine yalnızca başlık + içerik sütununu kullanır.
   final bool embedded;
 
+  /// Uygulama çerçevesi zaten başlık gösteriyorsa iç başlığı gizler (OS tutarlılığı).
+  final bool hideHeader;
+
   @override
   Widget build(BuildContext context) {
     if (embedded) {
       return Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 18, 22, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (eyebrow != null) Text(eyebrow!, style: AppText.meta, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      Text(title, style: AppText.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ],
+          if (!hideHeader)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 18, 22, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (eyebrow != null) Text(eyebrow!, style: AppText.meta, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text(title, style: AppText.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ],
+                    ),
                   ),
-                ),
-                if (trailing != null) ...[const SizedBox(width: 10), trailing!],
-              ],
+                  if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+                ],
+              ),
             ),
-          ),
           Expanded(
             child: scrollable
                 ? SingleChildScrollView(

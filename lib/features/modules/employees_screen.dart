@@ -24,6 +24,7 @@ class EmployeesScreen extends ConsumerWidget {
 
     return SubPageScaffold(
       embedded: embedded,
+      hideHeader: embedded,
       title: 'Personel',
       eyebrow: 'Ekip ve maaş yönetimi',
       trailing: SoftPill('${s.employees.length} / $maxEmployees'),

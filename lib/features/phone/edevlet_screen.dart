@@ -26,6 +26,7 @@ class EDevletScreen extends StatelessWidget {
 
     return SubPageScaffold(
       embedded: true,
+      hideHeader: true,
       title: 'e-Devlet',
       eyebrow: 'Resmî bilgi ve sorgular',
       trailing: const SoftPill('Bilgi'),
