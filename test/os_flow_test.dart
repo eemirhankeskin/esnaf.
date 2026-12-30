@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:is_simulasyonu/app/app.dart';
 import 'package:is_simulasyonu/application/session/providers.dart';
+import 'package:is_simulasyonu/features/chat/chat_thread_screen.dart';
 
 import 'support/fakes.dart';
 
@@ -189,6 +190,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.phone.calls, hasLength(2));
     expect(repo.slots[1]!.state.phone.calls.last.durationSeconds, 5);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('WhattApp sohbetlerinde genişletilmiş gerçekçi seçenekler ve mesaj saatleri çalışır', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await newGame(tester);
+
+    await tester.tap(find.byKey(const Key('app_icon_whatsapp')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aile').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nermin Hanım'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('çevrimiçi'), findsOneWidget);
+    expect(find.byKey(const Key('chat_option_saglik')), findsOneWidget);
+    expect(find.byKey(const Key('chat_option_destek')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('chat_option_saglik')));
+    await tester.pumpAndSettle();
+    final messages = repo.slots[1]!.state.social.messages;
+    expect(messages.length, 2);
+    expect(messages.last.text, contains('Sağ ol'));
+    expect(RegExp(r'^\d{2}:\d{2}$').hasMatch(messageTimeLabel(messages.last)), isTrue);
+    expect(repo.slots[1]!.state.social.npcs['npc_anne']!.relationship, 82);
     expect(tester.takeException(), isNull);
   });
 

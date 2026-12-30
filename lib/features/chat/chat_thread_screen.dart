@@ -13,6 +13,18 @@ import '../os/os_router.dart';
 import '../shared/soft_widgets.dart';
 import 'chat_screen.dart' show avatarPalette, waGreen, waGreenDark, waLight;
 
+/// Mesaj kimliğinden deterministik saat üretir (08:00–21:00 arası).
+String messageTimeLabel(ChatMessage message) {
+  var h = 0;
+  for (final c in message.id.codeUnits) {
+    h = (h * 31 + c) & 0x7fffffff;
+  }
+  final minutes = 8 * 60 + (h % (13 * 60));
+  final hh = (minutes ~/ 60).toString().padLeft(2, '0');
+  final mm = (minutes % 60).toString().padLeft(2, '0');
+  return '$hh:$mm';
+}
+
 /// Bir kişiyle birebir sohbet ekranını açar. WhattApp içindeyken doğrudan sohbet
 /// sayfasını açar; diğer uygulamalardan çağrıldığında WhattApp uygulamasını bu
 /// kişinin sohbetiyle başlatır (mesajlaşma her zaman WhattApp'da yürür).
@@ -173,7 +185,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                             children: [
                               Text(def.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis),
                               Text(
-                                '${def.role} · ${SocialOps.categoryLabel(def.category)}',
+                                '${def.role} · ${npc.lastInteractionDay >= state.day || state.day == 0 ? 'çevrimiçi' : 'son görülme ${clock.shortDateForDayNumber(npc.lastInteractionDay)}'}',
                                 style: const TextStyle(fontSize: 11.5, color: Color(0xFFD6F5E2)),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -319,31 +331,27 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                     ),
                   ),
                 if (options.isNotEmpty)
-                  SizedBox(
-                    height: 34,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        for (final o in options)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 7),
-                            child: GestureDetector(
-                              key: Key('chat_option_${o.id}'),
-                              onTap: busy ? null : () => _send(o.id),
-                              child: Container(
-                                alignment: Alignment.center,
-                                padding: const EdgeInsets.symmetric(horizontal: 13),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(99),
-                                  border: Border.all(color: const Color(0xFFB9DFC5)),
-                                ),
-                                child: Text(o.label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: waGreenDark)),
-                              ),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final o in options)
+                        GestureDetector(
+                          key: Key('chat_option_${o.id}'),
+                          onTap: busy ? null : () => _send(o.id),
+                          child: Container(
+                            height: 32,
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(99),
+                              border: Border.all(color: const Color(0xFFB9DFC5)),
                             ),
+                            child: Text(o.label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: waGreenDark)),
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
                 if (canType) ...[
                   const SizedBox(height: 6),
@@ -445,15 +453,10 @@ class _MessageBubble extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (message.proactive)
-                    const Padding(
-                      padding: EdgeInsets.only(right: 4),
-                      child: Text('kendiliğinden', style: TextStyle(fontSize: 9, color: Color(0xFF7B8C80))),
-                    ),
-                  const Text('09:41', style: TextStyle(fontSize: 9.5, color: Color(0xFF8C9A8F))),
+                  Text(messageTimeLabel(message), style: const TextStyle(fontSize: 9.5, color: Color(0xFF8C9A8F))),
                   if (mine) ...[
                     const SizedBox(width: 3),
-                    const Icon(Icons.done_all_rounded, size: 13, color: Color(0xFF53BDEB)),
+                    Icon(message.read ? Icons.done_all_rounded : Icons.done_rounded, size: 13, color: message.read ? const Color(0xFF53BDEB) : const Color(0xFF8C9A8F)),
                   ],
                 ],
               ),

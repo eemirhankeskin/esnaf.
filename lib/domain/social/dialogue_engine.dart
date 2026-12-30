@@ -152,6 +152,36 @@ abstract final class DialogueEngine {
         trustDelta: 1,
         memory: 'İşlerden kısaca bahsettin.',
       ),
+      DialogueOption(
+        id: 'saglik',
+        label: 'Kendine iyi bakıyor musun?',
+        playerText: 'Kendine iyi bakıyor musun, sağlığın nasıl?',
+        replyText: _pick([
+          'Sağ ol evladım, iyiyim. Sen de çok yorma kendini, güzel yemek ye.',
+          'İyiyim çok şükür; biraz bel ağrım var ama önemli değil. Sen nasılsın?',
+          'İdare ediyorum işte; akşamları erken yatıyorum. Sen de dikkat et.',
+        ], def, day, 3),
+        relationshipDelta: 2,
+        trustDelta: 1,
+      ),
+      DialogueOption(
+        id: 'destek',
+        label: 'Biraz moral desteği ister misin?',
+        playerText: 'İşler bazen zor geliyor; senin bir tavsiyen var mı?',
+        replyText: isFamily
+            ? _pick([
+                'Her şeyin başı sağlık. Sıkışırsan bize söyle, elimizden geleni yaparız.',
+                'Sabırlı ol, dükkân işi yavaş yavaş oturur. Bir çay içmeye geliriz.',
+              ], def, day, 4)
+            : _pick([
+                'Takma kafana, hepimiz zor günlerden geçiyoruz. Akşam bir tur atalım, kafan dağılır.',
+                'Sen iyi bir esnafsın, müşteri bunu görüyor. Biraz nefes al, gerisi gelir.',
+              ], def, day, 5),
+        relationshipDelta: 3,
+        trustDelta: 1,
+        cooldownDays: 3,
+        memory: 'Moral desteği istedi.',
+      ),
     ];
   }
 
@@ -191,6 +221,36 @@ abstract final class DialogueEngine {
         replyText: '${bank.name} POS komisyonu ${formatRateBps(commission)}. Tahsilat '
             '${bank.posSettlementDays == 0 ? 'aynı gün' : '${bank.posSettlementDays} gün sonra'} hesaba geçer; aylık kullanım ücreti '
             '${bank.posMonthlyFeeKurus == 0 ? 'yok' : formatMoney(bank.posMonthlyFeeKurus, whole: true)}.',
+        trustDelta: 1,
+      ),
+      DialogueOption(
+        id: 'iban',
+        label: 'IBAN ile transfer nasıl yapılır?',
+        playerText: 'Size IBAN ile nasıl para gönderebilirim?',
+        replyText: '${bank.name} uygulamasında Hesap → Banka/POS bölümüne gir, Para Gönder’i seç. '
+            'Kayıtlı alıcılardan bizi seçebilir ya da IBAN’ı elle girebilirsin. Ödeme anında hesaba geçer.',
+        trustDelta: 1,
+      ),
+      DialogueOption(
+        id: 'taksit',
+        label: 'Kredi taksitlerim ne durumda?',
+        playerText: 'Kredi taksitlerim ve kalan borcum ne durumda?',
+        replyText: () {
+          final loans = state.finance.loans.where((l) => l.bankId == bank.id).toList();
+          if (loans.isEmpty) return 'Bu bankada aktif kredin görünmüyor; limitin ${formatMoney(BankMath.bankLoanLimit(state, content, bank), whole: true)}.';
+          final loan = loans.first;
+          final days = loan.nextDueDay - state.day;
+          return 'Kalan anaparan ${formatMoney(loan.outstandingPrincipalKurus, whole: true)}, aylık taksitin ${formatMoney(loan.installmentKurus, whole: true)}. '
+              '${days <= 0 ? 'Taksitin gecikmiş görünüyor, gecikme maliyeti işliyor.' : 'Sonraki taksit ${loan.nextDueDay - state.day} gün sonra.'}';
+        }(),
+        trustDelta: 1,
+      ),
+      DialogueOption(
+        id: 'vade',
+        label: 'Hangi vadeli mevduat daha avantajlı?',
+        playerText: 'Hangi vadeli mevduat seçeneğiniz daha avantajlı?',
+        replyText: '30 günlük mevduat ${formatRateBps(BankMath.depositRateBps(state, content, bank, 30))} yıllık getiri sağlıyor; '
+            'daha uzun vadelerde oran değişir. Vade sonunda anapara ve faiz vadesiz hesabına döner.',
         trustDelta: 1,
       ),
     ];
@@ -235,6 +295,36 @@ abstract final class DialogueEngine {
             'Peşin ödemede fiyatlar güncel maliyet endeksine göre hesaplanır.',
         trustDelta: 1,
       ),
+      DialogueOption(
+        id: 'kalite',
+        label: 'Ürünlerin kalitesi nasıl?',
+        playerText: 'Sizin ürünlerinizin kalitesi ve tazeliği nasıl?',
+        replyText: _pick([
+          'Ürünlerimiz günlük gelir; ${content.productName(b.productId)} özellikle çok tazedir. Kutuları açmadan kontrol edebilirsin.',
+          'Kaliteye önem veriyoruz; ${content.productName(b.productId)} en çok tercih edilen ürünümüz. Sorun çıkarsa hemen değiştiririz.',
+        ], def, day, 6),
+        relationshipDelta: 1,
+        trustDelta: 1,
+      ),
+      DialogueOption(
+        id: 'odeme',
+        label: 'Ödeme ve teslim nasıl işliyor?',
+        playerText: 'Sipariş ödemesi ve teslimat nasıl işliyor?',
+        replyText: 'Siparişi onayladığında tutar peşin olarak banka hesabından düşer, teslimat ${leads.first}–${leads.last} gün içinde dükkâna gelir. '
+            'Acil ihtiyacın varsa en hızlı teslimli teklifi seçebilirsin.',
+        trustDelta: 1,
+      ),
+      DialogueOption(
+        id: 'yeni_urun',
+        label: 'Yeni ürün öneriniz var mı?',
+        playerText: 'Bu aralar önerebileceğiniz yeni bir ürün var mı?',
+        replyText: '${content.productName(b.productId)} bu hafta çok gidiyor; rafına koymak için iyi bir tercih olur. '
+            'İstersen siparişini yazıyla da geçebilirsin: “${b.minOrderQty} adet ${content.productName(b.productId)}”.',
+        relationshipDelta: 1,
+        trustDelta: 1,
+        cooldownDays: 2,
+        memory: 'Yeni ürün önerisi verdi.',
+      ),
     ];
   }
 
@@ -275,6 +365,30 @@ abstract final class DialogueEngine {
         cooldownDays: 2,
         memory: 'Maaş konuşuldu.',
       ),
+      DialogueOption(
+        id: 'musteri',
+        label: 'Müşterilerle iletişimin nasıl?',
+        playerText: 'Müşterilerle iletişimin nasıl gidiyor?',
+        replyText: _pick([
+          'Müşteriler genelde memnun; yoğun saatlerde kasada sıra oluyor ama yetişmeye çalışıyorum.',
+          'İyi gidiyor; düzenli gelen müşteriler isimlerimizi öğrendi. Biraz daha hızlı olmak isterdim.',
+        ], def, day, 7),
+        relationshipDelta: 1,
+        trustDelta: 1,
+      ),
+      DialogueOption(
+        id: 'izin',
+        label: 'Biraz dinlenmeye ihtiyacın var mı?',
+        playerText: 'Biraz dinlenmeye ihtiyacın var mı, nasıl hissediyorsun?',
+        replyText: employee.satisfaction < 50
+            ? 'Açıkçası biraz yoruldum; kısa bir mola iyi gelirdi. Yine de dükkânı yalnız bırakmak istemiyorum.'
+            : 'İyiyim, teşekkür ederim. Bir çay molası yeter; sonrasında daha verimli çalışırım.',
+        relationshipDelta: 2,
+        trustDelta: 1,
+        loyaltyDelta: 1,
+        cooldownDays: 3,
+        memory: 'Dinlenme ihtiyacını sordu.',
+      ),
     ];
   }
 
@@ -313,6 +427,32 @@ abstract final class DialogueEngine {
         relationshipDelta: 1,
         trustDelta: 1,
         cooldownDays: 2,
+      ),
+      DialogueOption(
+        id: 'bakim',
+        label: 'Bakım ve tadilat işlerini kim yapıyor?',
+        playerText: 'Bakım ve tadilat işlerini kim yapıyor, sorumluluk nasıl?',
+        replyText: 'Sözleşmede bakım sorumluluğu kiracıdaysa aylık kiranın %3’ü kadar bakım gideri oluşur; malikteyse masrafı ben karşılarım. '
+            'Her 90 günde bakım kontrolü yapılır.',
+        trustDelta: 1,
+      ),
+      DialogueOption(
+        id: 'tapu',
+        label: 'Dükkân satılık mı?',
+        playerText: 'Bu dükkân satılık mı, satın almak mümkün mü?',
+        replyText: property.isForSale
+            ? 'Satılık; peşin fiyatı ${formatMoney(property.salePriceKurus, whole: true)}. Satın alırsan kira ödemezsin, bakım ve tadilat sana ait olur.'
+            : 'Bu dükkân şu an satılık değil; yalnızca kiralık. İleride durum değişirse ilanı Sahibi.com’da güncellerim.',
+        trustDelta: 1,
+      ),
+      DialogueOption(
+        id: 'cevre',
+        label: 'Konum ve çevre nasıl?',
+        playerText: 'Dükkânın konumu ve çevresi nasıl, yaya trafiği yoğun mu?',
+        replyText: '${property.name}, ${content.location(property.locationId).name} bölgesinde; yaya trafiği puanı ${content.location(property.locationId).baseTraffic}. '
+            'Kapasite ${property.capacityUnits} birim, alan ${property.sizeM2} m².',
+        relationshipDelta: 1,
+        trustDelta: 1,
       ),
     ];
   }
@@ -371,6 +511,31 @@ abstract final class DialogueEngine {
         trustDelta: 1,
         cooldownDays: 1,
         memory: 'Ürün çeşidi önerisi verdi.',
+      ),
+      DialogueOption(
+        id: 'selam',
+        label: 'Nasılsınız, iyi misiniz?',
+        playerText: 'Merhaba, nasılsınız? İyi misiniz?',
+        replyText: _pick([
+          'İyiyim teşekkür ederim, siz nasılsınız? Dükkânınız mahalleye çok yakıştı.',
+          'Sağ olun, iyiyim. Alışverişe geldim, birazdan bakınırım.',
+          'Fena değilim, yoğun bir gündü. Sizde bir şeyler var mı?',
+        ], def, day, 8),
+        relationshipDelta: 1,
+        trustDelta: 1,
+      ),
+      DialogueOption(
+        id: 'tekrar',
+        label: 'Tekrar gelir misiniz?',
+        playerText: 'Bizi tekrar ziyaret eder misiniz?',
+        replyText: sat >= 65
+            ? 'Tabii ki, buradan memnunum. Hafta sonu yine uğrarım.'
+            : 'Gelebilirim ama biraz daha çeşit ve uygun fiyat olursa daha sık gelirim.',
+        relationshipDelta: 1,
+        trustDelta: 1,
+        loyaltyDelta: 1,
+        cooldownDays: 2,
+        memory: 'Tekrar gelmeyi düşünüyor.',
       ),
     ];
   }
