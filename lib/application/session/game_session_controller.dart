@@ -10,6 +10,7 @@ import '../../domain/commands/business_commands.dart';
 import '../../domain/commands/career_commands.dart';
 import '../../domain/commands/command_outcome.dart';
 import '../../domain/commands/contract_commands.dart';
+import '../../domain/commands/food_commands.dart';
 import '../../domain/commands/inbox_commands.dart';
 import '../../domain/commands/iban_commands.dart';
 import '../../domain/commands/map_commands.dart';
@@ -29,6 +30,7 @@ import '../../domain/engine/daily_simulation.dart';
 import '../../domain/engine/new_game_factory.dart';
 import '../../domain/entities/game_state.dart';
 import '../../domain/map/map_travel.dart';
+import '../../domain/phone/phone_ops.dart';
 import '../../domain/repositories/game_repositories.dart';
 import 'game_session.dart';
 import 'providers.dart';
@@ -183,13 +185,24 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
     if (gameSeconds <= 0) return;
     var effectiveSeconds = gameSeconds;
     var actionFinished = false;
+    String? finishedActionId;
     if (gameState.time.isAction) {
       final remaining = gameState.time.actionRemainingGameSeconds;
       if (gameSeconds >= remaining) {
         effectiveSeconds = remaining;
-        final finishedActionId = gameState.time.activeActionId;
+        finishedActionId = gameState.time.activeActionId;
         gameState.time.endAction();
-        if (finishedActionId != null && finishedActionId.startsWith('travel:')) {
+        if (finishedActionId == 'work_shift') {
+          // Vardiya tamamlandı: ücret ve etkiler ayrı komutla işlenir.
+          scheduleMicrotask(() => unawaited(_settleWorkShift()));
+        } else if (finishedActionId != null && finishedActionId.startsWith('food_wait:')) {
+          PhoneOps.pushNotification(
+            gameState,
+            appId: 'harita',
+            title: 'Siparişin hazır',
+            body: 'Yemek siparişin hazır; afiyet olsun.',
+          );
+        } else if (finishedActionId != null && finishedActionId.startsWith('travel:')) {
           final route = gameState.worldMap.activeRoute;
           if (route != null) {
             final wm = gameState.worldMap;
@@ -310,6 +323,42 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
 
   Future<CommandResult> startSleep() => _mutate(
         (s, c, _) => TimeCommands.sleep(base: s),
+      );
+
+  Future<CommandResult> orderFood({
+    required String poiId,
+    required String poiName,
+    required String itemId,
+    String paymentMethod = FoodCommands.payCash,
+    String? cardId,
+  }) =>
+      _mutate(
+        (s, c, _) => FoodCommands.orderFood(
+          base: s,
+          content: c,
+          poiId: poiId,
+          poiName: poiName,
+          itemId: itemId,
+          paymentMethod: paymentMethod,
+          cardId: cardId,
+        ),
+      );
+
+  Future<CommandResult> buyGrocery({
+    required String poiName,
+    required String itemId,
+    String paymentMethod = FoodCommands.payCash,
+    String? cardId,
+  }) =>
+      _mutate(
+        (s, c, _) => FoodCommands.buyGrocery(
+          base: s,
+          content: c,
+          poiName: poiName,
+          itemId: itemId,
+          paymentMethod: paymentMethod,
+          cardId: cardId,
+        ),
       );
 
   Future<CommandResult> setPrice(String productId, int priceKurus) => _mutate(
@@ -620,8 +669,16 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
       );
 
   Future<CommandResult> workShift() => _mutate(
-        (s, c, _) => CareerCommands.workShift(base: s, content: c),
+        (s, c, _) => CareerCommands.startWorkShift(base: s, content: c),
       );
+
+  Future<void> _settleWorkShift() async {
+    if (_locked) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      if (_session == null) return;
+    }
+    await _mutate((s, c, _) => CareerCommands.completeWorkShift(base: s, content: c));
+  }
 
   Future<CommandResult> applyDebitCard(String bankId) => _mutate(
         (s, c, _) => CardCommands.applyDebitCard(base: s, content: c, bankId: bankId),

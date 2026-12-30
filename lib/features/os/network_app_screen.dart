@@ -273,9 +273,14 @@ class _NetworkAppScreenState extends ConsumerState<NetworkAppScreen> {
                     Expanded(
                       child: FilledButton.icon(
                         key: const Key('network_work_shift'),
-                        onPressed: session.busy ? null : () => _run(() => ref.read(gameSessionProvider.notifier).workShift()),
+                        onPressed: session.busy || session.state.time.isAction
+                            ? null
+                            : () => _run(() => ref.read(gameSessionProvider.notifier).workShift()),
                         icon: const Icon(Icons.work_history_rounded, size: 17),
-                        label: const Text('Vardiya Çalış', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                        label: Text(
+                          session.state.time.activeActionId == 'work_shift' ? 'Vardiya sürüyor…' : 'Vardiya Çalış',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                        ),
                         style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2BB24C), foregroundColor: Colors.white, minimumSize: const Size(0, 38)),
                       ),
                     ),

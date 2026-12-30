@@ -166,6 +166,33 @@ void main() {
     expect(repo.slots[1]!.state.day, 1);
   });
 
+  test('controller: yemek siparişi 60× bekler; süre bitince bildirim gelir', () async {
+    final repo = MemoryGameRepository(legacyHome: false);
+    final container = makeContainer(repo);
+    addTearDown(container.dispose);
+    final controller = container.read(gameSessionProvider.notifier);
+    await controller.newGame(1, seed: 42);
+    final state = container.read(gameSessionProvider).value!.state;
+    state.finance.accounts['asset.cash'] = 10000;
+    state.finance.accounts['equity.capital'] = -10000;
+
+    final ordered = await controller.orderFood(poiId: 'poi_5', poiName: 'Kadıköy Kafe', itemId: 'cay');
+    expect(ordered.ok, isTrue);
+    final startState = container.read(gameSessionProvider).value!.state;
+    expect(startState.time.activeActionId, 'food_wait:poi_5');
+    expect(startState.time.actionRemainingGameSeconds, 15 * 60);
+    final startMinute = startState.time.absoluteGameMinutes;
+
+    for (var i = 0; i < 15; i++) {
+      controller.tickTime(const Duration(seconds: 1));
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+    }
+    final after = container.read(gameSessionProvider).value!.state;
+    expect(after.time.isAction, isFalse);
+    expect(after.time.absoluteGameMinutes, startMinute + 15, reason: '60× = 15 oyun dakikası');
+    expect(after.phone.notifications.any((n) => n.title == 'Siparişin hazır'), isTrue);
+  });
+
   test('controller: eylem sürerken ikinci yolculuk başlatılamaz', () async {
     final container = await started();
     final controller = container.read(gameSessionProvider.notifier);

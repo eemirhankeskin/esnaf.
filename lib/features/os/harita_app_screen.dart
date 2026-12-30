@@ -9,6 +9,7 @@ import '../../application/session/game_session.dart';
 import '../../application/session/providers.dart';
 import '../../core/game_clock.dart';
 import '../../core/money.dart';
+import '../../domain/commands/food_commands.dart';
 import '../../domain/commands/map_commands.dart';
 import '../../domain/content/content_models.dart';
 import '../../domain/entities/world_map.dart';
@@ -104,10 +105,26 @@ Color _poiColor(String category) {
       return const Color(0xFF2BB24C);
     case 'fuel':
       return const Color(0xFF555555);
+    case 'taxi':
+      return const Color(0xFFF1C232);
+    case 'industry':
+      return const Color(0xFF8A6A4F);
     default:
       return const Color(0xFF6E7B6E);
   }
 }
+
+const List<_MapPoi> _syntheticPois = [
+  _MapPoi(id: 'taxi_kadikoy', name: 'Kadıköy Taksi Durağı', category: 'taxi', lon: 29.0265, lat: 40.9905),
+  _MapPoi(id: 'taxi_uskudar', name: 'Üsküdar Taksi Durağı', category: 'taxi', lon: 29.0152, lat: 41.0255),
+  _MapPoi(id: 'taxi_besiktas', name: 'Beşiktaş Taksi Durağı', category: 'taxi', lon: 29.0075, lat: 41.0428),
+  _MapPoi(id: 'taxi_sisli', name: 'Şişli Taksi Durağı', category: 'taxi', lon: 28.9870, lat: 41.0602),
+  _MapPoi(id: 'taxi_fatih', name: 'Fatih Taksi Durağı', category: 'taxi', lon: 28.9495, lat: 41.0186),
+  _MapPoi(id: 'taxi_atasehir', name: 'Ataşehir Taksi Durağı', category: 'taxi', lon: 29.1240, lat: 40.9923),
+  _MapPoi(id: 'industry_kadikoy', name: 'Kadıköy Sanayi Sitesi', category: 'industry', lon: 29.0500, lat: 40.9990),
+  _MapPoi(id: 'industry_atasehir', name: 'Ataşehir Sanayi Sitesi', category: 'industry', lon: 29.1350, lat: 40.9980),
+  _MapPoi(id: 'industry_sisli', name: 'Şişli Sanayi Sitesi', category: 'industry', lon: 28.9850, lat: 41.0720),
+];
 
 String _poiLabel(String category) {
   switch (category) {
@@ -131,6 +148,10 @@ String _poiLabel(String category) {
       return 'Akaryakıt';
     case 'shop':
       return 'Dükkân';
+    case 'taxi':
+      return 'Taksi durağı';
+    case 'industry':
+      return 'Sanayi sitesi';
     default:
       return 'Yer';
   }
@@ -194,6 +215,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
           name: '${p[3]}',
         ));
       }
+      pois.addAll(_syntheticPois);
       if (!mounted) return;
       setState(() {
         _map = map;
@@ -288,6 +310,11 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
     final session = ref.read(gameSessionProvider).valueOrNull ?? widget.session;
     final scene = _transform.toScene(details.localPosition);
     final proj = _MapProjection((map['bounds'] as List), _mapSize);
+    final storePos = proj.project(_storeLon, _storeLat);
+    if ((storePos - scene).distance <= 22) {
+      _showOwnStoreSheet();
+      return;
+    }
     BuildingDef? best;
     var bestDist = 26.0;
     for (final b in session.content.buildings) {
@@ -412,7 +439,161 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
       OsRouter.openApp('bank_tarim');
       return;
     }
+    if (poi.category == 'food') {
+      _showFoodInterior(poi);
+      return;
+    }
+    if (poi.category == 'market') {
+      _showMarketInterior(poi);
+      return;
+    }
+    if (poi.category == 'taxi') {
+      showAppSnack(context, '${poi.name}: Bir hedefe “Buraya Git” deyip Taksi modunu seçebilirsin.');
+      return;
+    }
+    if (poi.category == 'industry') {
+      showAppSnack(context, '${poi.name}: Sanayi sitesi içi (atölye ve tedarikçiler) yakında açılacak.');
+      return;
+    }
     showAppSnack(context, '${poi.name}: ${_poiLabel(poi.category)} iç mekânı yakında hazır olacak.');
+  }
+
+  Future<void> _showOwnStoreSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final session = ref.watch(gameSessionProvider).valueOrNull ?? widget.session;
+        return Container(
+          key: const Key('map_store_sheet'),
+          decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 26),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(session.state.store.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1F2A21))),
+              const SizedBox(height: 4),
+              const Text('Kendi marketin · İçeri girip stok, fiyat ve siparişleri yönetebilirsin.', style: TextStyle(fontSize: 12, color: Color(0xFF6E7B6E))),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                key: const Key('map_enter_store_button'),
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  OsRouter.openApp('market');
+                },
+                icon: const Icon(Icons.storefront_rounded, size: 18),
+                label: const Text('Market içine gir', style: TextStyle(fontWeight: FontWeight.w800)),
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2F6FED), foregroundColor: Colors.white, minimumSize: const Size(0, 44)),
+              ),
+              const SizedBox(height: 8),
+              TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Kapat')),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _showFoodInterior(_MapPoi poi) async {
+    final items = FoodCommands.menuForPoi(poi.id);
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        key: const Key('map_food_sheet'),
+        decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(poi.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1F2A21))),
+            const SizedBox(height: 4),
+            const Text('Menü · Sipariş ~15 dk içinde hazır olur (60× eylem)', style: TextStyle(fontSize: 11.5, color: Color(0xFF6E7B6E))),
+            const SizedBox(height: 10),
+            for (final item in items)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(item.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1F2A21)))),
+                    Text(formatMoney(item.priceKurus, whole: true), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF4B5B4E))),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      key: Key('food_order_${item.id}'),
+                      onPressed: () async {
+                        Navigator.of(ctx).pop();
+                        final result = await ref.read(gameSessionProvider.notifier).orderFood(
+                              poiId: poi.id,
+                              poiName: poi.name,
+                              itemId: item.id,
+                            );
+                        if (!mounted) return;
+                        showAppSnack(context, result.message, error: !result.ok);
+                      },
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFFD9534F), foregroundColor: Colors.white, minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 12)),
+                      child: const Text('Sipariş', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 6),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Kapat')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showMarketInterior(_MapPoi poi) async {
+    const items = FoodCommands.groceryItems;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        key: const Key('map_market_sheet'),
+        decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(poi.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1F2A21))),
+            const SizedBox(height: 4),
+            const Text('Market · Ev ihtiyaçları', style: TextStyle(fontSize: 11.5, color: Color(0xFF6E7B6E))),
+            const SizedBox(height: 10),
+            for (final item in items)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(item.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1F2A21)))),
+                    Text(formatMoney(item.priceKurus, whole: true), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF4B5B4E))),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      key: Key('market_buy_${item.id}'),
+                      onPressed: () async {
+                        Navigator.of(ctx).pop();
+                        final result = await ref.read(gameSessionProvider.notifier).buyGrocery(
+                              poiName: poi.name,
+                              itemId: item.id,
+                            );
+                        if (!mounted) return;
+                        showAppSnack(context, result.message, error: !result.ok);
+                      },
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE0A100), foregroundColor: Colors.white, minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 12)),
+                      child: const Text('Satın Al', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 6),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Kapat')),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _showInteriorForBuilding(BuildingDef b) async {
@@ -434,10 +615,25 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
             Text(b.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1F2A21))),
             const SizedBox(height: 4),
             Text(
-              isHome ? 'Evine girdin. Burada dinlenebilir veya sabaha kadar uyuyabilirsin.' : 'Bina senin. İşletme içi arayüzü yakında eklenecek.',
+              isHome
+                  ? 'Evine girdin. Burada dinlenebilir veya sabaha kadar uyuyabilirsin.'
+                  : 'Bina senin. İçeriden şirketini ve işletmeni yönetebilirsin.',
               style: const TextStyle(fontSize: 12, color: Color(0xFF6E7B6E)),
             ),
             const SizedBox(height: 14),
+            if (!isHome) ...[
+              FilledButton.icon(
+                key: const Key('interior_company_button'),
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  OsRouter.openApp('company');
+                },
+                icon: const Icon(Icons.business_center_rounded, size: 18),
+                label: const Text('Şirketim’i Aç', style: TextStyle(fontWeight: FontWeight.w800)),
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2F6FED), foregroundColor: Colors.white, minimumSize: const Size(0, 44)),
+              ),
+              const SizedBox(height: 8),
+            ],
             if (isHome) ...[
               FilledButton.icon(
                 key: const Key('interior_rest_button'),

@@ -167,10 +167,7 @@ abstract final class CareerCommands {
     );
   }
 
-  static CommandOutcome workShift({
-    required GameState base,
-    required GameContent content,
-  }) {
+  static void _validateWorkShift(GameState base, GameContent content) {
     final jobId = base.career.employedJobId;
     if (jobId == null) throw const GameException('Önce NetWork. üzerinden bir işe başvurup teklifi kabul etmelisin.');
     final job = content.jobsById[jobId];
@@ -189,6 +186,56 @@ abstract final class CareerCommands {
         'Maaşını alabilmek için önce bir bankada vadesiz hesap açıp NetWork. profilinden maaş hesabını seçmelisin.',
       );
     }
+  }
+
+  /// Vardiyayı 60× eylem olarak başlatır (blok/enerji rezerve edilmez, süre
+  /// bitince [completeWorkShift] uygulanır).
+  static CommandOutcome startWorkShift({
+    required GameState base,
+    required GameContent content,
+  }) {
+    _validateWorkShift(base, content);
+    if (base.time.isAction) throw const GameException('Zaten bir eylem sürüyor.');
+    final job = content.jobsById[base.career.employedJobId]!;
+    final state = nextRevisionState(base);
+    state.time.beginAction(
+      id: 'work_shift',
+      label: 'Vardiyada çalışıyorsun',
+      durationGameSeconds: job.dailyBlocks * 180 * 60,
+    );
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(
+      state: state,
+      journal: const [],
+      message: '${job.title} vardiyası başladı; süre bitince ücret hesabına yatacak.',
+    );
+  }
+
+  /// Eylem süresi dolan vardiyanın ücretini ve etkilerini uygular. Saati
+  /// ilerletmez (saat eylem sırasında zaten aktı).
+  static CommandOutcome completeWorkShift({
+    required GameState base,
+    required GameContent content,
+  }) {
+    return _workShiftOutcome(base: base, content: content, advanceClock: false);
+  }
+
+  static CommandOutcome workShift({
+    required GameState base,
+    required GameContent content,
+  }) {
+    return _workShiftOutcome(base: base, content: content, advanceClock: true);
+  }
+
+  static CommandOutcome _workShiftOutcome({
+    required GameState base,
+    required GameContent content,
+    required bool advanceClock,
+  }) {
+    _validateWorkShift(base, content);
+    final job = content.jobsById[base.career.employedJobId]!;
+    final bankId = base.career.salaryBankId!;
+    final bank = content.banksById[bankId]!;
     final state = nextRevisionState(base);
     final day = state.currentDayNumber;
     final wage = job.dailyWageKurus;
@@ -208,7 +255,7 @@ abstract final class CareerCommands {
     state.career.totalEarnedKurus += wage;
     final p = state.social.player;
     p.timeSlotsLeft -= job.dailyBlocks;
-    state.advanceTimeForBlocks(job.dailyBlocks);
+    if (advanceClock) state.advanceTimeForBlocks(job.dailyBlocks);
     p.energy = (p.energy - job.energyCost).clamp(0, 100);
     p.morale = (p.morale + 1).clamp(0, 100);
     LedgerMath.assertBalanced(state);

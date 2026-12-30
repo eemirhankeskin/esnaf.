@@ -1147,7 +1147,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(work);
     await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.time.activeActionId, 'work_shift');
+    // 60× eylem: 1 blok = 3 oyun saati = 180 gerçek saniye.
+    await tester.pump(const Duration(seconds: 185));
+    await tester.pumpAndSettle();
     final state = repo.slots[1]!.state;
+    expect(state.time.activeActionId, isNull);
     expect(state.career.shiftsWorked, 1);
     expect(state.banking.demandOf('bank_tarim'), content.job('job_market_cashier').dailyWageKurus);
     expect(state.social.player.timeSlotsLeft, 3);
