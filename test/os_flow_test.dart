@@ -8,6 +8,7 @@ import 'package:is_simulasyonu/domain/commands/bank_commands.dart';
 import 'package:is_simulasyonu/domain/commands/banking_commands.dart';
 import 'package:is_simulasyonu/domain/commands/contract_commands.dart';
 import 'package:is_simulasyonu/domain/commands/vehicle_commands.dart';
+import 'package:is_simulasyonu/domain/engine/new_game_factory.dart';
 import 'package:is_simulasyonu/domain/entities/finance.dart';
 import 'package:is_simulasyonu/domain/realestate/property_market.dart';
 import 'package:is_simulasyonu/features/chat/chat_thread_screen.dart';
@@ -993,6 +994,168 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('₺30.000'), findsWidgets);
     expect(find.text('₺10.000'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('yeni oyun sistem uygulamalarıyla başlar; AppMarket’ten uygulama iner ve uzun basıp sürükleyerek yer değiştirilir', (tester) async {
+    final repo = MemoryGameRepository(legacyHome: false);
+    await pumpApp(tester, repo);
+    await newGame(tester);
+
+    expect(find.byKey(const Key('app_icon_appmarket')), findsOneWidget);
+    expect(find.byKey(const Key('app_icon_whatsapp')), findsNothing);
+    expect(find.byKey(const Key('app_icon_network')), findsNothing);
+    expect(repo.slots[1]!.state.businessStarted, isFalse);
+
+    // Uzun basıp sürükleyerek Kamera ile AppMarket’in yerini değiştir.
+    final beforeApp = repo.slots[1]!.state.phone.layout.itemFor('app:appmarket')!;
+    final beforeCam = repo.slots[1]!.state.phone.layout.itemFor('app:kamera')!;
+    final start = tester.getCenter(find.byKey(const Key('app_icon_kamera')));
+    final end = tester.getCenter(find.byKey(const Key('app_icon_appmarket')));
+    final gesture = await tester.startGesture(start);
+    await tester.pump(const Duration(milliseconds: 650));
+    await gesture.moveTo(end);
+    await tester.pump(const Duration(milliseconds: 250));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    final afterLayout = repo.slots[1]!.state.phone.layout;
+    expect(afterLayout.itemFor('app:kamera')!.col, beforeApp.col);
+    expect(afterLayout.itemFor('app:appmarket')!.col, beforeCam.col);
+
+    // AppMarket’ten NetWork. indir.
+    await tester.tap(find.byKey(const Key('app_icon_appmarket')));
+    await tester.pumpAndSettle();
+    final installNetwork = find.byKey(const Key('appmarket_install_network'));
+    for (var i = 0; i < 4 && installNetwork.evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(ListView).last, const Offset(0, -260));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(installNetwork);
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.phone.layout.isInstalled('network'), isTrue);
+    expect(find.byKey(const Key('appmarket_open_network')), findsOneWidget);
+
+    // Widget sekmesinden hava durumunu kaldır ve tekrar ekle.
+    await tester.tap(find.byKey(const Key('appmarket_tab_1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('appmarket_remove_weather')));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.phone.layout.hasWidget('weather'), isFalse);
+    await tester.tap(find.byKey(const Key('appmarket_widget_weather')));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.phone.layout.hasWidget('weather'), isTrue);
+
+    await tester.tap(find.byKey(const Key('phone_home_button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('app_icon_network')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('NetWork.’ta profil düzenlenir, işe başvurulur, teklif kabul edilip vardiya çalışılır', (tester) async {
+    final content = loadTestContent();
+    var initial = NewGameFactory.create(content: content, seed: 42, individualStart: true, legacyAllApps: true);
+    initial = BankingCommands.openDemandAccount(base: initial, content: content, bankId: 'bank_tarim').state;
+    final repo = MemoryGameRepository(legacyHome: false);
+    await repo.createSlot(slotId: 1, name: 'Kariyer', initialState: initial);
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Devam Et').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('app_icon_network')));
+    await tester.pumpAndSettle();
+    expect(find.text('NetWork.'), findsWidgets);
+
+    // Profil düzenle
+    await tester.tap(find.byKey(const Key('network_tab_2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('network_edit_profile')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('network_profile_name')), 'Deniz Yılmaz');
+    await tester.tap(find.byKey(const Key('network_profile_save')));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.career.fullName, 'Deniz Yılmaz');
+
+    // İlanlara dön ve kasiyerlik ilanına başvur.
+    await tester.tap(find.byKey(const Key('network_tab_0')));
+    await tester.pumpAndSettle();
+    final apply = find.byKey(const Key('network_apply_job_market_cashier'));
+    await tester.scrollUntilVisible(apply, 180, scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.career.applications, hasLength(1));
+
+    // Ertesi gün değerlendirme kabul eder.
+    await tester.tap(find.byKey(const Key('phone_home_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('advance_day_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tamam'));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.career.applications.single.status, 'accepted');
+
+    await tester.tap(find.byKey(const Key('app_icon_network')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('network_tab_1')));
+    await tester.pumpAndSettle();
+    final appId = repo.slots[1]!.state.career.applications.single.id;
+    await tester.tap(find.byKey(Key('network_accept_$appId')));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.career.employedJobId, 'job_market_cashier');
+
+    // Maaş hesabını seç ve vardiya çalış.
+    await tester.tap(find.byKey(const Key('network_tab_0')));
+    await tester.pumpAndSettle();
+    final bankChip = find.byKey(const Key('network_salary_bank_bank_tarim'));
+    await tester.scrollUntilVisible(bankChip, -180, scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    await tester.tap(bankChip);
+    await tester.pumpAndSettle();
+    final work = find.byKey(const Key('network_work_shift'));
+    await tester.scrollUntilVisible(work, -180, scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    await tester.tap(work);
+    await tester.pumpAndSettle();
+    final state = repo.slots[1]!.state;
+    expect(state.career.shiftsWorked, 1);
+    expect(state.banking.demandOf('bank_tarim'), content.job('job_market_cashier').dailyWageKurus);
+    expect(state.social.player.timeSlotsLeft, 3);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('banka uygulamasında banka kartı ve kredi kartı başvurusu yapılır; kart bilgileri görünür', (tester) async {
+    final content = loadTestContent();
+    var initial = NewGameFactory.create(content: content, seed: 42, individualStart: true, legacyAllApps: true);
+    initial = BankingCommands.openDemandAccount(base: initial, content: content, bankId: 'bank_tarim').state;
+    final repo = MemoryGameRepository(legacyHome: false);
+    await repo.createSlot(slotId: 1, name: 'Kart', initialState: initial);
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Devam Et').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('app_icon_bank_tarim')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kartlar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('card_apply_debit_bank_tarim')));
+    await tester.pumpAndSettle();
+    var cards = repo.slots[1]!.state.banking.cards;
+    expect(cards, hasLength(1));
+    final debit = cards.single;
+    expect(debit.type, 'debit');
+    final numberWidget = tester.widget<Text>(find.byKey(Key('card_number_${debit.id}')));
+    expect(numberWidget.data, contains(' '));
+    expect(numberWidget.data!.replaceAll(' ', '').length, 16);
+    expect(find.text(debit.cvv), findsOneWidget);
+
+    final applyCredit = find.byKey(const Key('card_apply_credit_bank_tarim'));
+    await tester.ensureVisible(applyCredit);
+    await tester.pumpAndSettle();
+    await tester.tap(applyCredit);
+    await tester.pumpAndSettle();
+    cards = repo.slots[1]!.state.banking.cards;
+    expect(cards, hasLength(2));
+    expect(cards.any((c) => c.isCredit), isTrue);
     expect(tester.takeException(), isNull);
   });
 }

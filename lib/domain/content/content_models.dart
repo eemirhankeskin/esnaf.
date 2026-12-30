@@ -390,6 +390,40 @@ class CarsConfig {
   }
 }
 
+/// NetWork. uygulamasındaki bir iş ilanı.
+class JobDef {
+  JobDef.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        title = j['title'] as String,
+        employer = j['employer'] as String,
+        sector = j['sector'] as String? ?? '',
+        level = _i(j, 'level', 1),
+        monthlySalaryKurus = _i(j, 'monthlySalaryKurus'),
+        dailyBlocks = _i(j, 'dailyBlocks', 1),
+        energyCost = _i(j, 'energyCost', 8),
+        minExperienceDays = _i(j, 'minExperienceDays'),
+        skillKey = j['skillKey'] as String? ?? 'genel',
+        skillName = j['skillName'] as String? ?? 'Genel',
+        minSkill = _i(j, 'minSkill'),
+        description = j['description'] as String? ?? '';
+
+  final String id;
+  final String title;
+  final String employer;
+  final String sector;
+  final int level;
+  final int monthlySalaryKurus;
+  final int dailyBlocks;
+  final int energyCost;
+  final int minExperienceDays;
+  final String skillKey;
+  final String skillName;
+  final int minSkill;
+  final String description;
+
+  int get dailyWageKurus => monthlySalaryKurus ~/ 30;
+}
+
 class CompetitorDef {
   CompetitorDef.fromJson(Map<String, dynamic> j)
       : id = j['id'] as String,
@@ -543,10 +577,13 @@ class GameContent {
     required this.newGame,
     required this.npcs,
     required this.cars,
+    List<JobDef>? jobs,
     List<StockDef>? stocks,
   })  : stocks = stocks ?? [],
+        jobs = jobs ?? [],
         stocksBySymbol = {for (final s in (stocks ?? const <StockDef>[])) s.symbol: s},
         carsById = {for (final c in cars.cars) c.id: c},
+        jobsById = {for (final j in (jobs ?? const <JobDef>[])) j.id: j},
         categoriesById = {for (final c in categories) c.id: c},
         productsById = {for (final p in products) p.id: p},
         suppliersById = {for (final s in suppliers) s.id: s},
@@ -575,6 +612,7 @@ class GameContent {
   final NewGameConfig newGame;
   final List<NpcDef> npcs;
   final CarsConfig cars;
+  final List<JobDef> jobs;
   final List<StockDef> stocks;
   final Map<String, StockDef> stocksBySymbol;
 
@@ -589,6 +627,7 @@ class GameContent {
   final Map<String, EventTemplate> shocksByKind;
   final Map<String, NpcDef> npcsById;
   final Map<String, CarDef> carsById;
+  final Map<String, JobDef> jobsById;
   final Map<String, List<SupplierOfferDef>> offersByProduct;
 
   static Map<String, List<SupplierOfferDef>> _groupOffers(List<SupplierOfferDef> offers) {
@@ -610,6 +649,7 @@ class GameContent {
   BankDef bank(String id) => banksById[id]!;
   NpcDef npc(String id) => npcsById[id]!;
   CarDef car(String id) => carsById[id]!;
+  JobDef job(String id) => jobsById[id]!;
   LocationDef location(String id) => locationsById[id]!;
   PropertyDef property(String id) => propertiesById[id]!;
 
@@ -699,6 +739,7 @@ class GameContent {
     required Map<String, dynamic> npcs,
     Map<String, dynamic>? stocks,
     Map<String, dynamic>? cars,
+    Map<String, dynamic>? jobs,
   }) {
     final balanceConfig = BalanceConfig.fromJson(balance);
     final bakeryConfig = BakeryConfig.fromJson(bakery);
@@ -773,6 +814,9 @@ class GameContent {
     final stockList = ((stocks?['stocks'] as List?) ?? const [])
         .map((e) => StockDef.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
+    final jobList = ((jobs?['jobs'] as List?) ?? const [])
+        .map((e) => JobDef.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
 
     final content = GameContent(
       balance: balanceConfig,
@@ -791,6 +835,7 @@ class GameContent {
       newGame: newGameConfig,
       npcs: npcList,
       cars: CarsConfig.fromJson(cars),
+      jobs: jobList,
       stocks: stockList,
     );
     content.validate();

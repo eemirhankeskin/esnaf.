@@ -1,6 +1,7 @@
 import '../../core/money.dart';
 import '../content/content_models.dart';
 import '../entities/banking.dart';
+import '../entities/career.dart';
 import '../entities/contracts.dart';
 import '../entities/economy.dart';
 import '../entities/social.dart';
@@ -8,12 +9,18 @@ import '../entities/finance.dart';
 import '../entities/game_state.dart';
 import '../entities/investments.dart';
 import '../entities/operations.dart';
+import '../entities/os_layout.dart';
 import '../entities/phone.dart';
 import '../entities/tube.dart';
 import '../entities/vehicles.dart';
 
 abstract final class NewGameFactory {
-  static GameState create({required GameContent content, required int seed}) {
+  static GameState create({
+    required GameContent content,
+    required int seed,
+    bool individualStart = false,
+    bool legacyAllApps = false,
+  }) {
     final b = content.balance;
     final ng = content.newGame;
     final state = GameState(
@@ -90,6 +97,7 @@ abstract final class NewGameFactory {
         posStartedDay: 0,
         posNextFeeDay: 0,
         pendingCardSettlements: [],
+        cards: [],
       ),
       social: SocialState(
         player: PlayerState.initial(),
@@ -105,10 +113,14 @@ abstract final class NewGameFactory {
         messages: [],
       ),
       contracts: ContractsState.empty(),
-      phone: PhoneState.initial(),
+      phone: PhoneState(
+        layout: legacyAllApps ? OsLayoutState.legacyAll() : OsLayoutState.fresh(),
+      ),
       portfolio: PortfolioState.empty(),
       tube: TubeState.initial(),
       vehicles: VehiclesState.empty(),
+      career: CareerState.initial(),
+      businessStarted: !individualStart,
       inbox: [],
       reports: [],
       lastShockDay: -1000,

@@ -5,6 +5,8 @@ import '../entities/finance.dart';
 import '../entities/game_state.dart';
 import '../finance/ledger.dart';
 import 'bakery_engine.dart';
+import 'card_engine.dart';
+import 'career_engine.dart';
 import 'contract_engine.dart';
 import 'economy_engine.dart';
 import 'event_engine.dart';
@@ -76,54 +78,60 @@ abstract final class DailySimulation {
       );
     }
 
-    // 1.5) Kira sözleşmeleri: yıllık artış, yenileme, ihlal ve bakım olayları
-    ContractEngine.run(state: state, content: content, targetDay: targetDay, ledger: ledger);
+    final business = state.businessStarted;
+    if (business) {
+      // 1.5) Kira sözleşmeleri: yıllık artış, yenileme, ihlal ve bakım olayları
+      ContractEngine.run(state: state, content: content, targetDay: targetDay, ledger: ledger);
 
-    // 1.6) Sahibi.com ilan pazarı: gelen teklifler ve kira geliri
-    ListingMarketEngine.run(state: state, content: content, targetDay: targetDay, ledger: ledger);
+      // 1.6) Sahibi.com ilan pazarı: gelen teklifler ve kira geliri
+      ListingMarketEngine.run(state: state, content: content, targetDay: targetDay, ledger: ledger);
 
-    // 1.75) Fırın: her sabah ekmek stoğunu hedefe tamamlar
-    BakeryEngine.run(state: state, content: content, targetDay: targetDay, ledger: ledger);
+      // 1.75) Fırın: her sabah ekmek stoğunu hedefe tamamlar
+      BakeryEngine.run(state: state, content: content, targetDay: targetDay, ledger: ledger);
 
-    // 2) Teslimatlar
-    OperationsEngine.receiveOrders(
-      state: state,
-      content: content,
-      targetDay: targetDay,
-      ledger: ledger,
-    );
+      // 2) Teslimatlar
+      OperationsEngine.receiveOrders(
+        state: state,
+        content: content,
+        targetDay: targetDay,
+        ledger: ledger,
+      );
+    }
 
     // 3) Müşteri, satış, stok, memnuniyet, sadakat, itibar
-    final salesRng = GameRandom(deriveSeed(state.seed, targetDay, RngStreams.customers));
-    final sales = SalesEngine.run(
-      state: state,
-      content: content,
-      targetDay: targetDay,
-      date: date,
-      rng: salesRng,
-      ledger: ledger,
-    );
+    var sales = SalesDayResult();
+    if (business) {
+      final salesRng = GameRandom(deriveSeed(state.seed, targetDay, RngStreams.customers));
+      sales = SalesEngine.run(
+        state: state,
+        content: content,
+        targetDay: targetDay,
+        date: date,
+        rng: salesRng,
+        ledger: ledger,
+      );
 
-    // 4) Personel tahakkuku ve memnuniyeti
-    StaffEngine.run(
-      state: state,
-      content: content,
-      targetDay: targetDay,
-      date: date,
-      daysInMonth: daysInMonth,
-      visitors: sales.visitors,
-      ledger: ledger,
-    );
+      // 4) Personel tahakkuku ve memnuniyeti
+      StaffEngine.run(
+        state: state,
+        content: content,
+        targetDay: targetDay,
+        date: date,
+        daysInMonth: daysInMonth,
+        visitors: sales.visitors,
+        ledger: ledger,
+      );
 
-    // 5) Gider tahakkukları ve vadesi gelen ödemeler
-    ExpenseEngine.run(
-      state: state,
-      content: content,
-      targetDay: targetDay,
-      date: date,
-      daysInMonth: daysInMonth,
-      ledger: ledger,
-    );
+      // 5) Gider tahakkukları ve vadesi gelen ödemeler
+      ExpenseEngine.run(
+        state: state,
+        content: content,
+        targetDay: targetDay,
+        date: date,
+        daysInMonth: daysInMonth,
+        ledger: ledger,
+      );
+    }
 
     // 6) Kredi, gecikme, mevduat
     FinanceEngine.run(
@@ -134,11 +142,17 @@ abstract final class DailySimulation {
       ledger: ledger,
     );
 
+    // 6.1) Kredi kartı ekstre ve gecikme takibi
+    CardEngine.run(state: state, content: content, targetDay: targetDay, date: date, ledger: ledger);
+
     // 6.15) Araçlar: bakım/aşınma, arıza ve galeri satışı
     VehicleEngine.run(state: state, content: content, targetDay: targetDay, ledger: ledger);
 
     // 6.25) Borsa: 30 günde bir temettü ödemesi
     StockEngine.run(state: state, content: content, targetDay: targetDay, ledger: ledger);
+
+    // 6.4) NetWork. başvuru değerlendirmesi
+    CareerEngine.run(state: state, content: content, targetDay: targetDay);
 
     // 6.5) Yaşam ve sosyal güncelleme (zaman blokları, ilişki aşınması)
     SocialEngine.run(state: state, content: content, targetDay: targetDay);
@@ -146,12 +160,14 @@ abstract final class DailySimulation {
     state.day = targetDay;
 
     // 7) Olaylar / gelen kutusu
-    EventEngine.run(
-      state: state,
-      content: content,
-      targetDay: targetDay,
-      date: date,
-    );
+    if (business) {
+      EventEngine.run(
+        state: state,
+        content: content,
+        targetDay: targetDay,
+        date: date,
+      );
+    }
 
     // 8) Günlük rapor
     ReportEngine.build(
@@ -163,7 +179,7 @@ abstract final class DailySimulation {
 
     // 9) Bütünlük kontrolleri
     LedgerMath.assertBalanced(state);
-    if (state.reservedCapacityUnits > state.store.capacityUnits) {
+    if (business && state.reservedCapacityUnits > state.store.capacityUnits) {
       throw StateError('Depo kapasitesi aşıldı.');
     }
     for (final ps in state.products.values) {

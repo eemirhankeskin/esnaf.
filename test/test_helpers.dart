@@ -36,11 +36,12 @@ GameContent loadTestContent() {
     npcs: read('npcs'),
     stocks: read('stocks'),
     cars: read('cars'),
+    jobs: read('jobs'),
   );
 }
 
 GameState newTestGame(GameContent content, {int seed = 42}) =>
-    NewGameFactory.create(content: content, seed: seed);
+    NewGameFactory.create(content: content, seed: seed, legacyAllApps: true);
 
 /// Eski senaryolar için 150.000 TL özkaynakla başlayan test oyunu.
 /// Gerçek oyun sıfır sermayeyle başlar ([newTestGame]); sermaye gerektiren

@@ -13,6 +13,7 @@ import '../../domain/finance/bank_math.dart';
 import '../../domain/finance/iban_math.dart';
 import '../../domain/finance/ledger.dart';
 import '../../domain/finance/mail_payment.dart';
+import 'bank_cards_section.dart';
 import '../finance/bank_sheets.dart';
 import '../finance/banking_sheets.dart';
 import '../shared/soft_widgets.dart';
@@ -138,6 +139,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
                 _NavItem(index: 2, label: 'Tablolar', icon: Icons.table_chart_outlined, selected: _tab == 2, onTap: () => setState(() => _tab = 2)),
                 _NavItem(index: 3, label: 'İşlemler', icon: Icons.swap_vert_rounded, selected: _tab == 3, onTap: () => setState(() => _tab = 3)),
                 _NavItem(index: 4, label: 'Banka/POS', icon: Icons.account_balance_outlined, selected: _tab == 4, onTap: () => setState(() => _tab = 4)),
+                _NavItem(index: 5, label: 'Kartlar', icon: Icons.credit_card_rounded, selected: _tab == 5, onTap: () => setState(() => _tab = 5)),
               ],
             ),
           ),
@@ -170,6 +172,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
                       2 => _tablesTab(session),
                       3 => _transactionsTab(session),
                       4 => _bankPosTab(session),
+                      5 => _cardsTab(session),
                       _ => _overviewTab(session),
                     },
                   ),
@@ -433,6 +436,12 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
           _LoanCard(loan: loan, session: session, onRepay: () => _repay(loan)),
           const SizedBox(height: 8),
         ],
+    ];
+  }
+
+  List<Widget> _cardsTab(GameSession session) {
+    return [
+      BankCardsSection(bankId: bankId, primary: tarimRed, accent: tarimGold),
     ];
   }
 

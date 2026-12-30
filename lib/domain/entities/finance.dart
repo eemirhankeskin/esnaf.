@@ -19,6 +19,7 @@ abstract final class Accounts {
   static const utilitiesPayable = 'liability.utilitiesPayable';
   static const otherPayable = 'liability.otherPayable';
   static const bakeryPayable = 'liability.bakeryPayable';
+  static const creditCard = 'liability.creditCard';
 
   static const capital = 'equity.capital';
   static const drawings = 'equity.drawings';
@@ -29,6 +30,7 @@ abstract final class Accounts {
   static const dividendIncome = 'income.dividend';
   static const rentIncome = 'income.rent';
   static const adRevenue = 'income.adRevenue';
+  static const salaryIncome = 'income.salary';
 
   static const cogs = 'expense.cogs';
   static const salary = 'expense.salary';
@@ -44,9 +46,9 @@ abstract final class Accounts {
   static const investmentLoss = 'expense.investmentLoss';
 
   static const assetAccounts = [cash, inventory, goodsInTransit, posReceivable, deposits, interestReceivable, rentDeposit, property, vehicles, investments];
-  static const liabilityAccounts = [loanPrincipal, lateFees, wagesPayable, rentPayable, utilitiesPayable, otherPayable, bakeryPayable];
+  static const liabilityAccounts = [loanPrincipal, lateFees, wagesPayable, rentPayable, utilitiesPayable, otherPayable, bakeryPayable, creditCard];
   static const equityAccounts = [capital, drawings];
-  static const incomeAccounts = [sales, interestIncome, investmentGain, dividendIncome, rentIncome, adRevenue];
+  static const incomeAccounts = [sales, interestIncome, investmentGain, dividendIncome, rentIncome, adRevenue, salaryIncome];
   static const expenseAccounts = [cogs, salary, rent, utilities, other, severance, interest, fees, posCommission, bankFees, contractPenalty, investmentLoss];
 
   static const all = [
@@ -75,6 +77,7 @@ abstract final class Accounts {
     utilitiesPayable: 'Ödenecek faturalar',
     otherPayable: 'Diğer ödenecekler',
     bakeryPayable: 'Fırın borcu',
+    creditCard: 'Kredi kartı borcu',
     capital: 'Sermaye',
     drawings: 'Sahibe ödemeler',
     sales: 'Satış geliri',
@@ -83,6 +86,7 @@ abstract final class Accounts {
     dividendIncome: 'Temettü geliri',
     rentIncome: 'Kira geliri',
     adRevenue: 'Reklam geliri',
+    salaryIncome: 'Maaş geliri',
     cogs: 'Satılan malın maliyeti',
     salary: 'Personel gideri',
     rent: 'Kira gideri',

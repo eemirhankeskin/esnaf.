@@ -22,6 +22,7 @@ abstract final class ReportEngine {
     final revenue = incomeDelta(Accounts.sales);
     final interestIncome = incomeDelta(Accounts.interestIncome);
     final adRevenue = incomeDelta(Accounts.adRevenue);
+    final salaryIncome = incomeDelta(Accounts.salaryIncome);
     final cogs = expenseDelta(Accounts.cogs);
     final salary = expenseDelta(Accounts.salary);
     final rent = expenseDelta(Accounts.rent);
@@ -33,7 +34,7 @@ abstract final class ReportEngine {
     final interestExpense = expenseDelta(Accounts.interest);
     final feeExpense = expenseDelta(Accounts.fees) + expenseDelta(Accounts.contractPenalty);
 
-    final netProfit = revenue + interestIncome + adRevenue - cogs - salary - rent - utilities - other - severance - interestExpense - feeExpense;
+    final netProfit = revenue + interestIncome + adRevenue + salaryIncome - cogs - salary - rent - utilities - other - severance - interestExpense - feeExpense;
 
     fin.reportPnlBaseline = LedgerMath.pnlBalances(state);
 

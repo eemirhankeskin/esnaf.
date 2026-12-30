@@ -211,7 +211,7 @@ void main() {
     });
 
     final migrated = SaveCodec.decodeHead(v1Head);
-    expect(migrated.toJson()['stateVersion'], 15);
+    expect(migrated.toJson()['stateVersion'], 16);
     expect(migrated.phone.photos, isEmpty);
     expect(migrated.finance.accounts['income.dividend'], 0);
     expect(migrated.finance.accounts['income.rent'], 0);
@@ -259,7 +259,7 @@ void main() {
     expect(() => LedgerMath.assertBalanced(migrated), returnsNormally);
   });
 
-  test('v13 kaydı v15e migrate edilir: kira/reklam geliri, ilan teklifleri ve Tube eklenir', () {
+  test('v13 kaydı v16ya migrate edilir: kira/reklam/maaş geliri, ilan teklifleri, Tube ve araçlar eklenir', () {
     final v13 = fundedTestGame(content).toJson();
     v13['stateVersion'] = 13;
     final fin = Map<String, dynamic>.from(v13['finance'] as Map);
@@ -290,8 +290,11 @@ void main() {
       'state': v13,
     });
     final migrated = SaveCodec.decodeHead(head);
-    expect(migrated.toJson()['stateVersion'], 15);
+    expect(migrated.toJson()['stateVersion'], 16);
     expect(migrated.finance.accounts['income.rent'], 0);
+    expect(migrated.finance.accounts['income.salary'], 0);
+    expect(migrated.businessStarted, isTrue);
+    expect(migrated.phone.layout.isInstalled('whatsapp'), isTrue);
     expect(migrated.finance.reportPnlBaseline['income.rent'], 0);
     expect(migrated.finance.accounts['income.adRevenue'], 0);
     expect(migrated.finance.reportPnlBaseline['income.adRevenue'], 0);
@@ -304,7 +307,7 @@ void main() {
     expect(() => LedgerMath.assertBalanced(migrated), returnsNormally);
   });
 
-  test('v14 kaydı v15e migrate edilir: reklam geliri hesabı ve Tube durumu eklenir', () {
+  test('v14 kaydı v16ya migrate edilir: reklam/maaş geliri, Tube, araçlar ve NetWork eklenir', () {
     final v14 = fundedTestGame(content).toJson();
     v14['stateVersion'] = 14;
     final fin = Map<String, dynamic>.from(v14['finance'] as Map);
@@ -327,7 +330,12 @@ void main() {
       'state': v14,
     });
     final migrated = SaveCodec.decodeHead(head);
-    expect(migrated.toJson()['stateVersion'], 15);
+    expect(migrated.toJson()['stateVersion'], 16);
+    expect(migrated.finance.accounts['income.salary'], 0);
+    expect(migrated.finance.accounts['liability.creditCard'], 0);
+    expect(migrated.banking.cards, isEmpty);
+    expect(migrated.career.experienceDays, 0);
+    expect(migrated.businessStarted, isTrue);
     expect(migrated.finance.accounts['income.adRevenue'], 0);
     expect(migrated.finance.reportPnlBaseline['income.adRevenue'], 0);
     expect(migrated.finance.accounts['asset.vehicles'], 0);

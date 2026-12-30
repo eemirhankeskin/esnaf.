@@ -19,12 +19,15 @@ import '../../domain/entities/game_state.dart';
 import '../../domain/entities/phone.dart';
 import '../../domain/finance/mail_payment.dart';
 import '../../domain/social/social_ops.dart';
+import '../os/app_market_screen.dart';
 import '../os/borsa_app_screen.dart';
 import '../os/calendar_app_screen.dart';
 import '../os/call_screen.dart';
 import '../os/garage_app_screen.dart';
+import '../os/health_app_screen.dart';
 import '../os/kamera_app_screen.dart';
 import '../os/mail_app_screen.dart';
+import '../os/network_app_screen.dart';
 import '../os/notes_app_screen.dart';
 import '../modules/reports_screen.dart';
 import '../os/notification_center.dart';
@@ -395,6 +398,30 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           backgroundColor: const Color(0xFF10151F),
           onOpenNotifications: _openNotifications,
           body: GarageAppScreen(session: s),
+        );
+      case 'appmarket':
+        return PhoneAppFrame(
+          title: 'AppMarket',
+          headerColor: const Color(0xFF6C4CF5),
+          backgroundColor: const Color(0xFFF5F3FF),
+          onOpenNotifications: _openNotifications,
+          body: const AppMarketScreen(),
+        );
+      case 'saglik':
+        return PhoneAppFrame(
+          title: 'Sağlık',
+          headerColor: const Color(0xFF120E16),
+          backgroundColor: const Color(0xFF120E16),
+          onOpenNotifications: _openNotifications,
+          body: const HealthAppScreen(),
+        );
+      case 'network':
+        return PhoneAppFrame(
+          title: 'NetWork.',
+          headerColor: const Color(0xFF0A66C2),
+          backgroundColor: const Color(0xFFF2F5F9),
+          onOpenNotifications: _openNotifications,
+          body: NetworkAppScreen(session: s),
         );
       case 'kamera':
         return PhoneAppFrame(

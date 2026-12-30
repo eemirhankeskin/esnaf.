@@ -66,4 +66,5 @@ class RngStreams {
   static const demandNoise = 7;
   static const listingMarket = 8;
   static const vehicles = 9;
+  static const cards = 10;
 }

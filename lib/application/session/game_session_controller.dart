@@ -3,12 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/game_exception.dart';
 import '../../domain/commands/bank_commands.dart';
 import '../../domain/commands/banking_commands.dart';
+import '../../domain/commands/card_commands.dart';
+import '../../domain/commands/business_commands.dart';
+import '../../domain/commands/career_commands.dart';
 import '../../domain/commands/command_outcome.dart';
 import '../../domain/commands/contract_commands.dart';
 import '../../domain/commands/inbox_commands.dart';
 import '../../domain/commands/iban_commands.dart';
 import '../../domain/commands/market_commands.dart';
 import '../../domain/commands/message_action_commands.dart';
+import '../../domain/commands/os_commands.dart';
 import '../../domain/commands/phone_commands.dart';
 import '../../domain/commands/stock_commands.dart';
 import '../../domain/commands/social_commands.dart';
@@ -44,7 +48,7 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
     try {
       final content = await ref.read(gameContentProvider.future);
       final actualSeed = seed ?? (DateTime.now().millisecondsSinceEpoch & 0x7FFFFFFF);
-      final initial = NewGameFactory.create(content: content, seed: actualSeed);
+      final initial = NewGameFactory.create(content: content, seed: actualSeed, individualStart: true);
       final loaded = await ref.read(gameRepositoryProvider).createSlot(
             slotId: slotId,
             name: name ?? 'Kayıt $slotId',
@@ -283,6 +287,108 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
 
   Future<CommandResult> toggleFavoriteProperty(String propertyId) => _mutate(
         (s, c, _) => ContractCommands.toggleFavoriteProperty(base: s, content: c, propertyId: propertyId),
+      );
+
+  Future<CommandResult> installApp(String appId) => _mutate(
+        (s, c, _) => OsCommands.installApp(base: s, content: c, appId: appId),
+      );
+
+  Future<CommandResult> uninstallApp(String appId) => _mutate(
+        (s, c, _) => OsCommands.uninstallApp(base: s, content: c, appId: appId),
+      );
+
+  Future<CommandResult> installWidget(String widgetId) => _mutate(
+        (s, c, _) => OsCommands.installWidget(base: s, content: c, widgetId: widgetId),
+      );
+
+  Future<CommandResult> removeWidget(String widgetId) => _mutate(
+        (s, c, _) => OsCommands.removeWidget(base: s, content: c, widgetId: widgetId),
+      );
+
+  Future<CommandResult> moveHomeItem({required String key, required int page, required int col, required int row}) => _mutate(
+        (s, c, _) => OsCommands.moveHomeItem(base: s, content: c, key: key, page: page, col: col, row: row),
+      );
+
+  Future<CommandResult> startBusiness(String companyName) => _mutate(
+        (s, c, _) => BusinessCommands.startBusiness(base: s, content: c, companyName: companyName),
+      );
+
+  Future<CommandResult> updateCareerProfile({
+    required String fullName,
+    required String headline,
+    required String about,
+    required String education,
+  }) =>
+      _mutate(
+        (s, c, _) => CareerCommands.updateProfile(
+          base: s,
+          content: c,
+          fullName: fullName,
+          headline: headline,
+          about: about,
+          education: education,
+        ),
+      );
+
+  Future<CommandResult> applyJob(String jobId) => _mutate(
+        (s, c, _) => CareerCommands.applyJob(base: s, content: c, jobId: jobId),
+      );
+
+  Future<CommandResult> withdrawJobApplication(String applicationId) => _mutate(
+        (s, c, _) => CareerCommands.withdrawApplication(base: s, content: c, applicationId: applicationId),
+      );
+
+  Future<CommandResult> acceptJob(String applicationId) => _mutate(
+        (s, c, _) => CareerCommands.acceptJob(base: s, content: c, applicationId: applicationId),
+      );
+
+  Future<CommandResult> quitJob() => _mutate(
+        (s, c, _) => CareerCommands.quitJob(base: s, content: c),
+      );
+
+  Future<CommandResult> setSalaryBank(String bankId) => _mutate(
+        (s, c, _) => CareerCommands.setSalaryBank(base: s, content: c, bankId: bankId),
+      );
+
+  Future<CommandResult> workShift() => _mutate(
+        (s, c, _) => CareerCommands.workShift(base: s, content: c),
+      );
+
+  Future<CommandResult> applyDebitCard(String bankId) => _mutate(
+        (s, c, _) => CardCommands.applyDebitCard(base: s, content: c, bankId: bankId),
+      );
+
+  Future<CommandResult> applyCreditCard(String bankId) => _mutate(
+        (s, c, _) => CardCommands.applyCreditCard(base: s, content: c, bankId: bankId),
+      );
+
+  Future<CommandResult> toggleCardFreeze(String cardId) => _mutate(
+        (s, c, _) => CardCommands.toggleFreeze(base: s, content: c, cardId: cardId),
+      );
+
+  Future<CommandResult> cancelCard(String cardId) => _mutate(
+        (s, c, _) => CardCommands.cancelCard(base: s, content: c, cardId: cardId),
+      );
+
+  Future<CommandResult> payCreditCard(String cardId, int amountKurus) => _mutate(
+        (s, c, _) => CardCommands.payCreditCard(base: s, content: c, cardId: cardId, amountKurus: amountKurus),
+      );
+
+  Future<CommandResult> spendWithCard({
+    required String cardId,
+    required int amountKurus,
+    required String description,
+    required String debitAccount,
+  }) =>
+      _mutate(
+        (s, c, _) => CardCommands.spendWithCard(
+          base: s,
+          content: c,
+          cardId: cardId,
+          amountKurus: amountKurus,
+          description: description,
+          debitAccount: debitAccount,
+        ),
       );
 
   Future<CommandResult> setWallpaper(String wallpaperId) => _mutate(

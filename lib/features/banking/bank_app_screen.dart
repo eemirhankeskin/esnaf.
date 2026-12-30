@@ -14,6 +14,7 @@ import '../finance/bank_sheets.dart';
 import '../finance/banking_sheets.dart';
 import '../finance/banking_tab.dart';
 import '../shared/soft_widgets.dart';
+import 'bank_cards_section.dart';
 import 'iban_transfer_sheet.dart';
 
 Color _hexColor(String hex) {
@@ -107,10 +108,10 @@ class _BankAppScreenState extends ConsumerState<BankAppScreen> {
             padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
             child: Row(
               children: [
-                for (var i = 0; i < 4; i++)
+                for (var i = 0; i < 5; i++)
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 1.5),
                       child: GestureDetector(
                         key: Key('bank_tab_$i'),
                         onTap: () => setState(() => _tab = i),
@@ -121,11 +122,14 @@ class _BankAppScreenState extends ConsumerState<BankAppScreen> {
                             color: _tab == i ? primary : primary.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(11),
                           ),
-                          child: Text(
-                            const ['Hesap', 'Kredi', 'Mevduat', 'POS'][i],
-                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: _tab == i ? Colors.white : primary),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              const ['Hesap', 'Kredi', 'Mevduat', 'POS', 'Kartlar'][i],
+                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: _tab == i ? Colors.white : primary),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ),
                       ),
@@ -142,6 +146,7 @@ class _BankAppScreenState extends ConsumerState<BankAppScreen> {
                 if (_tab == 1) ..._loanTab(session, bank.id, bank.name, primary, accent),
                 if (_tab == 2) ..._depositTab(session, bank.id, primary, accent),
                 if (_tab == 3) ..._posTab(session, bank.id, bank.name, primary, accent),
+                if (_tab == 4) BankCardsSection(bankId: bank.id, primary: primary, accent: accent),
               ],
             ),
           ),

@@ -1,3 +1,5 @@
+import 'payment_cards.dart';
+
 int _i(Map<String, dynamic> j, String k, [int fallback = 0]) => (j[k] as num?)?.round() ?? fallback;
 
 /// Banka ile müşteri ilişkisi; genel kredi notundan ayrıdır.
@@ -103,7 +105,8 @@ class BankingState {
     required this.posStartedDay,
     required this.posNextFeeDay,
     required this.pendingCardSettlements,
-  });
+    List<PaymentCard>? cards,
+  }) : cards = cards ?? [];
 
   factory BankingState.empty() => BankingState(
         demandBalances: {},
@@ -112,6 +115,7 @@ class BankingState {
         posStartedDay: 0,
         posNextFeeDay: 0,
         pendingCardSettlements: [],
+        cards: [],
       );
 
   Map<String, int> demandBalances;
@@ -120,6 +124,9 @@ class BankingState {
   int posStartedDay;
   int posNextFeeDay;
   List<CardSettlement> pendingCardSettlements;
+  List<PaymentCard> cards;
+
+  List<PaymentCard> cardsOfBank(String bankId) => cards.where((c) => c.bankId == bankId).toList();
 
   int get totalDemand => demandBalances.values.fold<int>(0, (a, b) => a + b);
 
@@ -136,6 +143,7 @@ class BankingState {
         'posStartedDay': posStartedDay,
         'posNextFeeDay': posNextFeeDay,
         'pendingCardSettlements': pendingCardSettlements.map((e) => e.toJson()).toList(),
+        'cards': cards.map((e) => e.toJson()).toList(),
       };
 
   factory BankingState.fromJson(Map<String, dynamic>? j) {
@@ -153,6 +161,9 @@ class BankingState {
       posNextFeeDay: _i(j, 'posNextFeeDay'),
       pendingCardSettlements: rawSettlements
           .map((e) => CardSettlement.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      cards: ((j['cards'] as List?) ?? const [])
+          .map((e) => PaymentCard.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
     );
   }

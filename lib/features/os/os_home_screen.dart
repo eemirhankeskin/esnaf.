@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/session/game_session.dart';
+import '../../application/session/providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../domain/entities/os_layout.dart';
 import '../../domain/weather.dart';
+import '../shared/soft_widgets.dart';
 import 'os_app_registry.dart';
 import 'wallpapers.dart';
 
-/// iOS tarzı ana ekran: duvar kâğıdı, durum çubuğu, yatay kaydırılan uygulama
-/// sayfaları (1. sayfada 2x2 "Devam Et", 2. sayfada 2x2 hava durumu widget'ı)
-/// ve sabit dock.
-class OsHomeScreen extends StatefulWidget {
+/// iOS tarzı ana ekran: duvar kâğıdı, durum çubuğu, 4x4 ızgaralı uygulama
+/// sayfaları, sabit dock ve uzun basıp sürükleyerek taşınabilen simgeler.
+class OsHomeScreen extends ConsumerStatefulWidget {
   const OsHomeScreen({
     super.key,
     required this.session,
@@ -24,12 +27,13 @@ class OsHomeScreen extends StatefulWidget {
   final VoidCallback onOpenNotifications;
 
   @override
-  State<OsHomeScreen> createState() => _OsHomeScreenState();
+  ConsumerState<OsHomeScreen> createState() => _OsHomeScreenState();
 }
 
-class _OsHomeScreenState extends State<OsHomeScreen> {
+class _OsHomeScreenState extends ConsumerState<OsHomeScreen> {
   late final PageController _pageController = PageController();
   int _page = 0;
+  int? _dragAutoPage;
 
   @override
   void dispose() {
@@ -40,6 +44,27 @@ class _OsHomeScreenState extends State<OsHomeScreen> {
   void _goToPage(int index) {
     if (!_pageController.hasClients) return;
     _pageController.animateToPage(index, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
+  }
+
+  void _onDragUpdate(DragUpdateDetails details, int pages) {
+    final width = MediaQuery.sizeOf(context).width;
+    final x = details.globalPosition.dx;
+    int? target;
+    if (x < 36 && _page > 0) target = _page - 1;
+    if (x > width - 36 && _page < pages - 1) target = _page + 1;
+    if (target == null || _dragAutoPage == target) return;
+    _dragAutoPage = target;
+    _pageController
+        .animateToPage(target, duration: const Duration(milliseconds: 240), curve: Curves.easeOutCubic)
+        .whenComplete(() => _dragAutoPage = null);
+  }
+
+  Future<void> _dropItem(String key, int page, int col, int row) async {
+    final result = await ref.read(gameSessionProvider.notifier).moveHomeItem(key: key, page: page, col: col, row: row);
+    if (!mounted) return;
+    if (!result.ok) {
+      showAppSnack(context, result.message.isEmpty ? 'Buraya taşınamaz.' : result.message, error: true);
+    }
   }
 
   int _badgeFor(OsAppDef app) {
@@ -62,6 +87,8 @@ class _OsHomeScreenState extends State<OsHomeScreen> {
     final s = session.state;
     final clock = session.clock;
     final upcoming = clock.dateForUpcoming(s.day);
+    final layout = s.phone.layout;
+    final pages = layout.pageCount;
 
     return WallpaperView(
       wallpaperId: s.phone.wallpaperId,
@@ -69,7 +96,6 @@ class _OsHomeScreenState extends State<OsHomeScreen> {
         bottom: false,
         child: Column(
           children: [
-            // Durum çubuğu: aşağı çekince bildirim merkezi açılır.
             GestureDetector(
               key: const Key('notification_center_handle'),
               behavior: HitTestBehavior.opaque,
@@ -108,40 +134,31 @@ class _OsHomeScreenState extends State<OsHomeScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                 child: _BankruptBanner(onOpenSettings: () => widget.onOpenApp('settings')),
               ),
-            // Uygulama sayfaları: iOS gibi kaydırınca otomatik sayfaya oturur.
-            // "Devam Et" ve hava durumu widget'ları sayfayla birlikte kayar.
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
-                allowImplicitScrolling: true,
+                allowImplicitScrolling: false,
                 physics: const PageScrollPhysics(parent: BouncingScrollPhysics()),
                 onPageChanged: (i) => setState(() => _page = i),
-                itemCount: osHomePages.length,
-                itemBuilder: (context, pageIndex) {
-                  final apps = osHomePages[pageIndex];
-                  final Widget? leading = switch (pageIndex) {
-                    0 => _AdvanceWidget(
-                        busy: session.busy,
-                        dateLabel: clock.upcomingShortDate(s.day),
-                        onTap: session.busy ? null : widget.onAdvance,
-                      ),
-                    1 => _WeatherWidget(session: session),
-                    _ => null,
-                  };
-                  return _OsHomePage(
-                    apps: apps,
-                    leading: leading,
-                    badgeFor: _badgeFor,
-                    onOpenApp: widget.onOpenApp,
-                  );
-                },
+                itemCount: pages,
+                itemBuilder: (context, pageIndex) => _HomeGridPage(
+                  key: ValueKey('home_page_grid_$pageIndex'),
+                  pageIndex: pageIndex,
+                  session: session,
+                  items: layout.items.where((i) => i.page == pageIndex).toList(),
+                  badgeFor: _badgeFor,
+                  onOpenApp: widget.onOpenApp,
+                  onAdvance: widget.onAdvance,
+                  onDropItem: _dropItem,
+                  onDragUpdate: (d) => _onDragUpdate(d, pages),
+                  onDragEnd: () => _dragAutoPage = null,
+                ),
               ),
             ),
-            // Sayfa noktaları
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                for (var i = 0; i < osHomePages.length; i++)
+                for (var i = 0; i < pages; i++)
                   GestureDetector(
                     key: Key('home_page_dot_$i'),
                     behavior: HitTestBehavior.opaque,
@@ -161,7 +178,6 @@ class _OsHomeScreenState extends State<OsHomeScreen> {
                   ),
               ],
             ),
-            // Dock
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
               child: Container(
@@ -179,14 +195,17 @@ class _OsHomeScreenState extends State<OsHomeScreen> {
                 ),
               ),
             ),
-            // Ana ekran göstergesi
             Padding(
               padding: const EdgeInsets.only(top: 4, bottom: 6),
-              child: Container(
+              child: GestureDetector(
                 key: const Key('phone_home_button'),
-                width: 130,
-                height: 5,
-                decoration: BoxDecoration(color: AppColors.text.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(99)),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Navigator.of(context).popUntil((r) => r.isFirst),
+                child: Container(
+                  width: 130,
+                  height: 5,
+                  decoration: BoxDecoration(color: AppColors.text.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(99)),
+                ),
               ),
             ),
           ],
@@ -196,97 +215,131 @@ class _OsHomeScreenState extends State<OsHomeScreen> {
   }
 }
 
-/// Ana ekran sayfası: 4 sütunluk ızgarada 2x2 [leading] widget'ı ve uygulama
-/// ikonlarını iOS yerleşimiyle dizer.
-class _OsHomePage extends StatelessWidget {
-  const _OsHomePage({
-    required this.apps,
-    required this.leading,
+class _HomeGridPage extends StatelessWidget {
+  const _HomeGridPage({
+    super.key,
+    required this.pageIndex,
+    required this.session,
+    required this.items,
     required this.badgeFor,
     required this.onOpenApp,
+    required this.onAdvance,
+    required this.onDropItem,
+    required this.onDragUpdate,
+    required this.onDragEnd,
   });
 
-  final List<OsAppDef> apps;
-  final Widget? leading;
-  final int Function(OsAppDef app) badgeFor;
+  final int pageIndex;
+  final GameSession session;
+  final List<OsHomeItem> items;
+  final int Function(OsAppDef) badgeFor;
   final ValueChanged<String> onOpenApp;
+  final VoidCallback onAdvance;
+  final Future<void> Function(String key, int page, int col, int row) onDropItem;
+  final ValueChanged<DragUpdateDetails> onDragUpdate;
+  final VoidCallback onDragEnd;
 
   static const double _gap = 8;
   static const double _rowGap = 16;
-  static const double _tileHeight = 86;
+  static const double _cellH = 86;
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      physics: const NeverScrollableScrollPhysics(),
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final cellW = (constraints.maxWidth - _gap * 3) / 4;
-          Widget tile(int index) {
-            if (index >= apps.length) return SizedBox(width: cellW, height: _tileHeight);
-            final app = apps[index];
-            return SizedBox(
-              width: cellW,
-              height: _tileHeight,
-              child: _OsAppTile(app: app, badge: badgeFor(app), onTap: () => onOpenApp(app.id)),
-            );
-          }
-
-          Widget row(List<int> indices) {
-            return Row(
-              children: [
-                for (var i = 0; i < indices.length; i++) ...[
-                  if (i > 0) const SizedBox(width: _gap),
-                  tile(indices[i]),
-                ],
-              ],
-            );
-          }
-
-          if (leading == null) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                row(const [0, 1, 2, 3]),
-                const SizedBox(height: _rowGap),
-                row(const [4, 5, 6, 7]),
-                const SizedBox(height: _rowGap),
-                row(const [8, 9, 10, 11]),
-              ],
-            );
-          }
-
-          final sideW = cellW * 2 + _gap;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(width: sideW, height: _tileHeight * 2 + _rowGap, child: leading),
-                  const SizedBox(width: _gap),
-                  Column(
-                    children: [
-                      row(const [0, 1]),
-                      const SizedBox(height: _rowGap),
-                      row(const [2, 3]),
-                    ],
-                  ),
-                ],
+      child: Builder(
+        builder: (pageContext) {
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              final cellW = (constraints.maxWidth - _gap * 3) / 4;
+              final stackHeight = _cellH * 4 + _rowGap * 3;
+              return SingleChildScrollView(
+                physics: const NeverScrollableScrollPhysics(),
+                child: SizedBox(
+                height: stackHeight,
+                child: DragTarget<String>(
+                  onWillAcceptWithDetails: (d) => true,
+                  onAcceptWithDetails: (details) {
+                    final box = pageContext.findRenderObject() as RenderBox?;
+                    if (box == null) return;
+                    final local = box.globalToLocal(details.offset);
+                    final rawCol = (local.dx / (cellW + _gap)).floor();
+                    final rawRow = (local.dy / (_cellH + _rowGap)).floor();
+                    final col = rawCol.clamp(0, 3);
+                    final row = rawRow.clamp(0, 3);
+                    onDropItem(details.data, pageIndex, col, row);
+                  },
+                  builder: (context, candidates, rejected) {
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        for (final item in items)
+                          Positioned(
+                            left: item.col * (cellW + _gap),
+                            top: item.row * (_cellH + _rowGap),
+                            width: item.w * cellW + (item.w - 1) * _gap,
+                            height: item.h * _cellH + (item.h - 1) * _rowGap,
+                            child: _buildItem(context, item, cellW),
+                          ),
+                      ],
+                    );
+                  },
+                ),
               ),
-              const SizedBox(height: _rowGap),
-              row(const [4, 5, 6, 7]),
-            ],
+              );
+            },
           );
         },
       ),
     );
   }
+
+  Widget _buildItem(BuildContext context, OsHomeItem item, double cellW) {
+    if (item.kind == 'widget') {
+      if (item.refId == 'day') {
+        final widget = _AdvanceWidget(
+          busy: session.busy,
+          dateLabel: session.clock.upcomingShortDate(session.state.day),
+          onTap: session.busy ? null : onAdvance,
+        );
+        return _draggable(context, item, cellW, widget, allowDrag: true);
+      }
+      if (item.refId == 'weather') {
+        final widget = _WeatherWidget(session: session);
+        return _draggable(context, item, cellW, widget, allowDrag: true);
+      }
+      return const SizedBox.shrink();
+    }
+    final app = osAppById(item.refId);
+    if (app == null) return const SizedBox.shrink();
+    final tile = _OsAppTile(app: app, badge: badgeFor(app), onTap: () => onOpenApp(app.id));
+    return _draggable(context, item, cellW, tile, allowDrag: true);
+  }
+
+  Widget _draggable(BuildContext context, OsHomeItem item, double cellW, Widget child, {required bool allowDrag}) {
+    if (!allowDrag) return child;
+    final feedbackWidth = item.w * cellW + (item.w - 1) * _gap;
+    final feedbackHeight = item.h * _cellH + (item.h - 1) * _rowGap;
+    return LongPressDraggable<String>(
+      data: item.key,
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      onDragUpdate: onDragUpdate,
+      onDragEnd: (_) => onDragEnd(),
+      onDraggableCanceled: (_, _) => onDragEnd(),
+      feedback: Material(
+        color: Colors.transparent,
+        child: SizedBox(
+          width: feedbackWidth,
+          height: feedbackHeight,
+          child: Opacity(opacity: 0.82, child: IgnorePointer(child: child)),
+        ),
+      ),
+      childWhenDragging: Opacity(opacity: 0.25, child: child),
+      child: child,
+    );
+  }
 }
 
-/// 4 uygulama büyüklüğünde (2x2) iOS widget estetiğinde "Devam Et" kartı.
-/// Sayfayla birlikte kayar; 2. sayfaya geçince ekrandan çıkar.
 class _AdvanceWidget extends StatelessWidget {
   const _AdvanceWidget({required this.busy, required this.dateLabel, required this.onTap});
 
@@ -386,7 +439,6 @@ class _AdvanceWidget extends StatelessWidget {
   }
 }
 
-/// 4 uygulama büyüklüğünde (2x2) hava durumu widget'ı (2. sayfa).
 class _WeatherWidget extends StatelessWidget {
   const _WeatherWidget({required this.session});
 
@@ -503,6 +555,7 @@ class _OsAppTile extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           _IconBox(app: app, badge: badge, size: 56, radius: 17),
           const SizedBox(height: 6),

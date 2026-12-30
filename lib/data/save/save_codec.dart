@@ -1,12 +1,13 @@
 import 'dart:convert';
 
 import '../../domain/entities/game_state.dart';
+import '../../domain/entities/os_layout.dart';
 import '../../domain/finance/ledger.dart';
 import '../../domain/repositories/game_repositories.dart';
 
 /// Kayıt başlıklarını kodlar, kontrol toplamını doğrular ve sürüm migrasyonlarını yönetir.
 abstract final class SaveCodec {
-  static const int currentFormatVersion = 15;
+  static const int currentFormatVersion = 16;
 
   static const Map<String, String> _legacyBankIds = {
     'bank_guven': 'bank_tarim',
@@ -29,6 +30,7 @@ abstract final class SaveCodec {
         13: _migrateV12ToV13,
         14: _migrateV13ToV14,
         15: _migrateV14ToV15,
+        16: _migrateV15ToV16,
       };
 
   static Map<int, Map<String, dynamic> Function(Map<String, dynamic>)> _migrations = _builtInMigrations();
@@ -452,6 +454,46 @@ abstract final class SaveCodec {
           'vehicles': <dynamic>[],
           'soldUsedKeys': <dynamic>[],
         });
+    return {...head, 'state': state};
+  }
+
+  static Map<String, dynamic> _migrateV15ToV16(Map<String, dynamic> head) {
+    final state = Map<String, dynamic>.from(head['state'] as Map);
+    state['stateVersion'] = 16;
+    final finance = Map<String, dynamic>.from(state['finance'] as Map);
+    final accounts = Map<String, dynamic>.from(finance['accounts'] as Map);
+    accounts.putIfAbsent('income.salary', () => 0);
+    accounts.putIfAbsent('liability.creditCard', () => 0);
+    finance['accounts'] = accounts;
+    final baseline = finance['reportPnlBaseline'];
+    if (baseline is Map) {
+      final updated = Map<String, dynamic>.from(baseline);
+      updated.putIfAbsent('income.salary', () => 0);
+      finance['reportPnlBaseline'] = updated;
+    }
+    state['finance'] = finance;
+    final phone = Map<String, dynamic>.from((state['phone'] as Map?) ?? const {});
+    phone.putIfAbsent('layout', () => OsLayoutState.legacyAll().toJson());
+    state['phone'] = phone;
+    state.putIfAbsent('career', () => {
+          'fullName': 'Patron',
+          'headline': '',
+          'about': '',
+          'education': '',
+          'skills': <String, dynamic>{},
+          'experienceDays': 0,
+          'employedJobId': null,
+          'employedSinceDay': 0,
+          'salaryBankId': null,
+          'shiftsWorked': 0,
+          'totalEarnedKurus': 0,
+          'applications': <dynamic>[],
+          'history': <dynamic>[],
+        });
+    state.putIfAbsent('businessStarted', () => true);
+    final banking = Map<String, dynamic>.from((state['banking'] as Map?) ?? const {});
+    banking.putIfAbsent('cards', () => <dynamic>[]);
+    state['banking'] = banking;
     return {...head, 'state': state};
   }
 

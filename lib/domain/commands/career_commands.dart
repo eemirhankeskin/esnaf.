@@ -1,0 +1,225 @@
+import 'dart:math' as math;
+
+import '../../core/game_exception.dart';
+import '../../core/money.dart';
+import '../career/career_rules.dart';
+import '../content/content_models.dart';
+import '../entities/career.dart';
+import '../entities/finance.dart';
+import '../entities/game_state.dart';
+import '../finance/banking_ops.dart';
+import '../finance/ledger.dart';
+import 'command_outcome.dart';
+
+/// NetWork. kariyer komutları: profil, başvuru, iş kabulü, maaş hesabı ve vardiya.
+abstract final class CareerCommands {
+  static CommandOutcome updateProfile({
+    required GameState base,
+    required GameContent content,
+    required String fullName,
+    required String headline,
+    required String about,
+    required String education,
+  }) {
+    final name = fullName.trim();
+    if (name.isEmpty) throw const GameException('Ad soyad boş olamaz.');
+    if (name.length > 60 || headline.length > 90 || about.length > 500 || education.length > 120) {
+      throw const GameException('Profil alanlarından biri çok uzun.');
+    }
+    final state = nextRevisionState(base);
+    final c = state.career;
+    c.fullName = name;
+    c.headline = headline.trim();
+    c.about = about.trim();
+    c.education = education.trim();
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(state: state, journal: const [], message: 'Profil güncellendi.');
+  }
+
+  static CommandOutcome applyJob({
+    required GameState base,
+    required GameContent content,
+    required String jobId,
+  }) {
+    final job = content.jobsById[jobId];
+    if (job == null) throw const GameException('İş ilanı bulunamadı.');
+    if (base.career.employedJobId == jobId) throw const GameException('Bu işte zaten çalışıyorsun.');
+    if (base.career.applications.any((a) => a.jobId == jobId && a.status == 'pending')) {
+      throw const GameException('Bu ilana zaten bekleyen bir başvurun var.');
+    }
+    if (base.career.applications.any((a) => a.jobId == jobId && a.status == 'accepted')) {
+      throw const GameException('Bu ilandan kabul edilmiş bir teklifin var; önce onu değerlendir.');
+    }
+    final state = nextRevisionState(base);
+    final day = state.currentDayNumber;
+    state.career.applications.add(
+      JobApplication(
+        id: state.allocateId('app'),
+        jobId: jobId,
+        day: day,
+        decisionDay: day,
+      ),
+    );
+    state.career.applications.removeRange(0, math.max(0, state.career.applications.length - 40));
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(
+      state: state,
+      journal: const [],
+      message: '${job.title} ilanına başvuruldu. Değerlendirme yarın sonuçlanacak.',
+    );
+  }
+
+  static CommandOutcome withdrawApplication({
+    required GameState base,
+    required GameContent content,
+    required String applicationId,
+  }) {
+    final app = base.career.applications.where((a) => a.id == applicationId).firstOrNull;
+    if (app == null) throw const GameException('Başvuru bulunamadı.');
+    if (app.status != 'pending' && app.status != 'accepted') {
+      throw const GameException('Bu başvuru artık geri çekilemez.');
+    }
+    final state = nextRevisionState(base);
+    final updated = state.career.applications.firstWhere((a) => a.id == applicationId);
+    updated.status = 'withdrawn';
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(state: state, journal: const [], message: 'Başvuru geri çekildi.');
+  }
+
+  static CommandOutcome acceptJob({
+    required GameState base,
+    required GameContent content,
+    required String applicationId,
+  }) {
+    final app = base.career.applications.where((a) => a.id == applicationId).firstOrNull;
+    if (app == null) throw const GameException('Başvuru bulunamadı.');
+    if (app.status != 'accepted') throw const GameException('Bu başvuru kabul edilmiş bir teklif değil.');
+    final job = content.jobsById[app.jobId];
+    if (job == null) throw const GameException('İş ilanı bulunamadı.');
+    final state = nextRevisionState(base);
+    final day = state.currentDayNumber;
+    for (final h in state.career.history) {
+      if (h.active) {
+        h.active = false;
+        h.endDay = day;
+      }
+    }
+    state.career.employedJobId = job.id;
+    state.career.employedSinceDay = day;
+    state.career.history.add(
+      WorkHistoryEntry(
+        id: state.allocateId('work'),
+        jobId: job.id,
+        title: job.title,
+        employer: job.employer,
+        startDay: day,
+        active: true,
+      ),
+    );
+    if (state.career.headline.isEmpty) {
+      state.career.headline = '${job.title} · ${job.employer}';
+    }
+    state.career.applications.removeWhere((a) => a.id == applicationId);
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(
+      state: state,
+      journal: const [],
+      message: '${job.title} işine başladın. Hayırlı olsun!',
+    );
+  }
+
+  static CommandOutcome quitJob({
+    required GameState base,
+    required GameContent content,
+  }) {
+    if (!base.career.employed) throw const GameException('Şu an çalıştığın bir iş yok.');
+    final state = nextRevisionState(base);
+    final day = state.currentDayNumber;
+    for (final h in state.career.history) {
+      if (h.active) {
+        h.active = false;
+        h.endDay = day;
+      }
+    }
+    state.career.employedJobId = null;
+    state.career.employedSinceDay = 0;
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(state: state, journal: const [], message: 'İşten ayrıldın.');
+  }
+
+  static CommandOutcome setSalaryBank({
+    required GameState base,
+    required GameContent content,
+    required String bankId,
+  }) {
+    final bank = content.banksById[bankId];
+    if (bank == null) throw const GameException('Banka bulunamadı.');
+    if (!base.banking.hasAccount(bankId)) {
+      throw GameException('${bank.name} vadesiz hesabın yok. Önce banka uygulamasından vadesiz hesap açmalısın.');
+    }
+    final state = nextRevisionState(base);
+    state.career.salaryBankId = bankId;
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(
+      state: state,
+      journal: const [],
+      message: 'Maaş hesabı ${bank.name} vadesiz hesabına bağlandı.',
+    );
+  }
+
+  static CommandOutcome workShift({
+    required GameState base,
+    required GameContent content,
+  }) {
+    final jobId = base.career.employedJobId;
+    if (jobId == null) throw const GameException('Önce NetWork. üzerinden bir işe başvurup teklifi kabul etmelisin.');
+    final job = content.jobsById[jobId];
+    if (job == null) throw const GameException('Çalıştığın iş ilanı bulunamadı.');
+    final player = base.social.player;
+    if (player.timeSlotsLeft < job.dailyBlocks) {
+      throw GameException('Bu vardiya için yeterli zaman bloğun yok (gereken ${job.dailyBlocks} blok).');
+    }
+    if (player.energy < job.energyCost) {
+      throw GameException('Bu vardiya için enerjin yetersiz (gereken ${job.energyCost}).');
+    }
+    final bankId = base.career.salaryBankId;
+    final bank = bankId == null ? null : content.banksById[bankId];
+    if (bankId == null || bank == null || !base.banking.hasAccount(bankId)) {
+      throw const GameException(
+        'Maaşını alabilmek için önce bir bankada vadesiz hesap açıp NetWork. profilinden maaş hesabını seçmelisin.',
+      );
+    }
+    final state = nextRevisionState(base);
+    final day = state.currentDayNumber;
+    final wage = job.dailyWageKurus;
+    final ledger = LedgerWriter(
+      state,
+      txDay: day,
+      maxRecentTransactions: content.balance.maxRecentTransactions,
+    );
+    ledger.post('salary_payment', '${job.employer} maaş ödemesi (${job.title})', (tx) {
+      tx.debit(Accounts.cash, wage);
+      tx.credit(Accounts.salaryIncome, wage);
+    });
+    BankingOps.creditDemand(state, bankId, wage);
+    state.career.experienceDays += 1;
+    state.career.skills[job.skillKey] = (state.career.skillOf(job.skillKey) + 1).clamp(0, 100);
+    state.career.shiftsWorked += 1;
+    state.career.totalEarnedKurus += wage;
+    final p = state.social.player;
+    p.timeSlotsLeft -= job.dailyBlocks;
+    p.energy = (p.energy - job.energyCost).clamp(0, 100);
+    p.morale = (p.morale + 1).clamp(0, 100);
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(
+      state: state,
+      journal: List.unmodifiable(ledger.journal),
+      message: '${job.title} vardiyası tamamlandı: ${formatMoney(wage, whole: true)} ${bank.name} hesabına yatırıldı.',
+    );
+  }
+
+  static String suitabilityLabel(JobDef job, CareerState career) {
+    if (CareerRules.meets(job, career)) return 'Şartları karşılıyorsun';
+    return CareerRules.rejectionReason(job, career);
+  }
+}

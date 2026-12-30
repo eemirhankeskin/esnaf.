@@ -1,3 +1,5 @@
+import 'os_layout.dart';
+
 int _i(Map<String, dynamic> j, String k, [int fallback = 0]) => (j[k] as num?)?.round() ?? fallback;
 
 /// Telefonda seçilebilen hazır duvar kâğıdı kimlikleri (UI tarafındaki tanımlarla eşleşir).
@@ -145,10 +147,12 @@ class PhoneState {
     List<PhoneNotification>? notifications,
     List<PhoneCall>? calls,
     List<PhonePhoto>? photos,
+    OsLayoutState? layout,
   })  : notes = notes ?? [],
         notifications = notifications ?? [],
         calls = calls ?? [],
-        photos = photos ?? [];
+        photos = photos ?? [],
+        layout = layout ?? OsLayoutState.fresh();
 
   factory PhoneState.initial() => PhoneState();
 
@@ -157,6 +161,7 @@ class PhoneState {
   List<PhoneNotification> notifications;
   List<PhoneCall> calls;
   List<PhonePhoto> photos;
+  OsLayoutState layout;
 
   Map<String, dynamic> toJson() => {
         'wallpaperId': wallpaperId,
@@ -164,6 +169,7 @@ class PhoneState {
         'notifications': notifications.map((e) => e.toJson()).toList(),
         'calls': calls.map((e) => e.toJson()).toList(),
         'photos': photos.map((e) => e.toJson()).toList(),
+        'layout': layout.toJson(),
       };
 
   factory PhoneState.fromJson(Map<String, dynamic>? j) {
@@ -183,6 +189,9 @@ class PhoneState {
       photos: ((j['photos'] as List?) ?? const [])
           .map((e) => PhonePhoto.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
+      layout: j['layout'] is Map
+          ? OsLayoutState.fromJson(Map<String, dynamic>.from(j['layout'] as Map))
+          : OsLayoutState.legacyAll(),
     );
   }
 }
