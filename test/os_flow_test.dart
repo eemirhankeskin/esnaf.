@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:is_simulasyonu/app/app.dart';
 import 'package:is_simulasyonu/application/session/providers.dart';
 import 'package:is_simulasyonu/core/money.dart';
+import 'package:is_simulasyonu/domain/commands/bank_commands.dart';
 import 'package:is_simulasyonu/domain/commands/contract_commands.dart';
+import 'package:is_simulasyonu/domain/entities/finance.dart';
 import 'package:is_simulasyonu/domain/realestate/property_market.dart';
 import 'package:is_simulasyonu/features/chat/chat_thread_screen.dart';
 import 'package:is_simulasyonu/features/os/notification_delivery.dart';
@@ -150,6 +152,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tamam'));
       await tester.pumpAndSettle();
+      final reject = find.byKey(const Key('incoming_call_reject'));
+      if (reject.evaluate().isNotEmpty) {
+        expect(find.byKey(const Key('incoming_call_accept')), findsOneWidget);
+        await tester.tap(reject);
+        await tester.pumpAndSettle();
+      }
     }
     expect(repo.slots[1]!.state.day, 3);
     expect(find.byKey(const Key('os_banner')), findsNothing);
@@ -581,6 +589,200 @@ void main() {
     await tester.tap(icon);
     await tester.pumpAndSettle();
     expect(find.text('Şirket nabzı'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('oyun saati durum çubuğunda görünür ve zaman bloğu harcanınca ilerler', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await newGame(tester);
+
+    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '09:00');
+
+    await tester.tap(find.byKey(const Key('home_page_dot_1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('app_icon_life')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '09:00');
+
+    await tester.ensureVisible(find.byKey(const Key('rest_at_home_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('rest_at_home_button')));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.social.player.timeSlotsLeft, 3);
+    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '12:00');
+
+    await tester.tap(find.byKey(const Key('phone_home_button')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '12:00');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('gelen arama Reddet ve Aç düğmeleriyle gelir; reddedilen arama cevapsız kalır', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await newGame(tester);
+
+    for (var day = 0; day < 3; day++) {
+      await tester.tap(find.byKey(const Key('advance_day_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tamam'));
+      await tester.pumpAndSettle();
+      if (day < 2) {
+        expect(find.byKey(const Key('incoming_call_status')), findsNothing);
+      }
+    }
+    expect(find.byKey(const Key('incoming_call_status')), findsOneWidget);
+    expect(find.text('Gelen arama'), findsOneWidget);
+    expect(find.byKey(const Key('incoming_call_accept')), findsOneWidget);
+    expect(find.byKey(const Key('incoming_call_reject')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('incoming_call_reject')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('incoming_call_status')), findsNothing);
+    final call = repo.slots[1]!.state.phone.calls.last;
+    expect(call.outgoing, isFalse);
+    expect(call.missed, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('gelen arama açılınca görüşme kaydı cevaplandı olur ve cevapsız bildirimi güncellenir', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await newGame(tester);
+
+    for (var day = 0; day < 3; day++) {
+      await tester.tap(find.byKey(const Key('advance_day_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tamam'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.byKey(const Key('incoming_call_status')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('incoming_call_accept')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const Key('call_status')), findsOneWidget);
+    expect(find.text('Görüşme sürüyor'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('00:03'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('call_end_button')));
+    await tester.pumpAndSettle();
+
+    final state = repo.slots[1]!.state;
+    final call = state.phone.calls.last;
+    expect(call.outgoing, isFalse);
+    expect(call.missed, isFalse);
+    expect(call.durationSeconds, 3);
+    expect(state.phone.notifications.any((n) => n.body.contains('Cevapsız arama')), isFalse);
+    expect(state.social.player.timeSlotsLeft, 3);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Mail’deki ödeme bildirimi banka seçilerek ödenir; banka uygulaması hazır transferle açılır', (tester) async {
+    final content = loadTestContent();
+    var state = runDays(content, newTestGame(content), 5).state;
+    final rentMsg = state.inbox.firstWhere((m) => m.title == 'Ödeme yapılamadı: Kira ödemesi');
+    final rentDue = -state.finance.balance(Accounts.rentPayable);
+    expect(rentDue, greaterThan(0));
+    state = BankCommands.takeLoan(
+      base: state,
+      content: content,
+      bankId: 'bank_tarim',
+      amountKurus: 10000000,
+      termMonths: 12,
+    ).state;
+    final balanceBefore = state.banking.demandOf('bank_tarim');
+
+    final repo = MemoryGameRepository();
+    await repo.createSlot(slotId: 1, name: 'Mail', initialState: state);
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Devam Et').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('dock_app_mail')));
+    await tester.pumpAndSettle();
+
+    final item = find.byKey(Key('mail_item_${rentMsg.id}'));
+    await tester.ensureVisible(item);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: item, matching: find.text('Ödeme yapılamadı: Kira ödemesi')));
+    await tester.pumpAndSettle();
+    expect(find.text('Mail'), findsWidgets, reason: 'Mail uygulaması içinde kalınır');
+    expect(find.byKey(const Key('mail_detail_pay')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('mail_detail_pay')));
+    await tester.pumpAndSettle();
+    expect(find.text('Bankayı Seç'), findsOneWidget);
+    expect(find.byKey(const Key('mail_pay_bank_bank_netpara')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('mail_pay_bank_bank_tarim')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ödeme Gönder'), findsOneWidget);
+    expect(find.byKey(const Key('iban_send_submit')), findsOneWidget);
+    expect(find.byKey(const Key('iban_amount_field')), findsNothing, reason: 'Alanlar hazır doldurulmuş, yalnızca Gönder kalır');
+    expect(find.text('Ödeme Gönder'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('iban_send_submit')));
+    await tester.pumpAndSettle();
+    final after = repo.slots[1]!.state;
+    expect(after.finance.balance(Accounts.rentPayable), 0);
+    expect(after.banking.demandOf('bank_tarim'), balanceBefore - rentDue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('her banka uygulamasının kredi başvurusu yalnızca kendi şartlarını gösterir', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await newGame(tester);
+
+    Future<void> closeSheet() async {
+      await tester.tapAt(const Offset(195, 24));
+      await tester.pumpAndSettle();
+    }
+
+    // Tarım Bankası
+    await tester.tap(find.byKey(const Key('app_icon_bank_tarim')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kredi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kredi Al'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kuruluş Kredisi'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('loan_terms_bank_name'))).data, 'Tarım Bankası');
+    expect(find.text('NetPara'), findsNothing);
+    expect(find.text('Emek Bankası'), findsNothing);
+    expect(find.textContaining('850'), findsWidgets);
+    await closeSheet();
+    await tester.tap(find.byKey(const Key('phone_home_button')));
+    await tester.pumpAndSettle();
+
+    // NetPara
+    await tester.tap(find.byKey(const Key('app_icon_bank_netpara')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kredi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kredi Al'));
+    await tester.pumpAndSettle();
+    expect(find.text('NetPara Kuruluş Kredisi'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('loan_terms_bank_name'))).data, 'NetPara');
+    expect(find.text('Tarım Bankası'), findsNothing);
+    expect(find.text('Emek Bankası'), findsNothing);
+    expect(find.textContaining('1250'), findsWidgets);
+    await closeSheet();
+    await tester.tap(find.byKey(const Key('phone_home_button')));
+    await tester.pumpAndSettle();
+
+    // Emek Bankası
+    await tester.tap(find.byKey(const Key('app_icon_bank_emek')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kredi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kredi Al'));
+    await tester.pumpAndSettle();
+    expect(find.text('Emek Kuruluş Kredisi'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('loan_terms_bank_name'))).data, 'Emek Bankası');
+    expect(find.text('Tarım Bankası'), findsNothing);
+    expect(find.text('NetPara'), findsNothing);
+    expect(find.byKey(const Key('emek_term_6')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -3,9 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/session/game_session.dart';
 import '../../application/session/providers.dart';
+import '../../core/money.dart';
 import '../../core/theme/app_theme.dart';
+import '../../domain/finance/mail_payment.dart';
+import '../finance/bank_style.dart';
+import '../shared/soft_widgets.dart';
+import 'os_router.dart';
 
-/// iOS Mail benzeri uygulama: yalnızca gelen kutusu (bildirimler).
+/// iOS Mail benzeri uygulama: gelen kutusu (bildirimler). Ödenebilir bildirimlerde
+/// "Öde" düğmesiyle banka seçilir ve banka uygulaması hazır transferle açılır.
 /// Raporlar Şirketim uygulamasının Modüller bölümündedir.
 class MailAppScreen extends ConsumerWidget {
   const MailAppScreen({super.key, required this.session, required this.onOpenTarget});
@@ -57,6 +63,7 @@ class MailAppScreen extends ConsumerWidget {
                     final m = s.inbox[index];
                     final warn = m.severity == 'warning' || m.severity == 'danger';
                     final accent = warn ? AppColors.warning : (m.severity == 'success' ? AppColors.success : AppColors.primary);
+                    final payment = mailPaymentFor(message: m, state: s, content: session.content);
                     return Material(
                       color: m.read ? Colors.white : const Color(0xFFEEF5FF),
                       child: InkWell(
@@ -65,7 +72,11 @@ class MailAppScreen extends ConsumerWidget {
                           if (!m.read) {
                             await ref.read(gameSessionProvider.notifier).markRead(m.id);
                           }
-                          if (m.target != 'none') onOpenTarget(m.target);
+                          if (!context.mounted) return;
+                          await showSoftSheet<void>(
+                            context: context,
+                            builder: (_) => _MailDetailSheet(messageId: m.id, onOpenTarget: onOpenTarget),
+                          );
                         },
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -104,6 +115,16 @@ class MailAppScreen extends ConsumerWidget {
                                     Text(m.title, style: AppText.bodyStrong.copyWith(fontWeight: m.read ? FontWeight.w600 : FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis),
                                     const SizedBox(height: 2),
                                     Text(m.body, style: AppText.small.copyWith(height: 1.35), maxLines: 2, overflow: TextOverflow.ellipsis),
+                                    if (payment != null) ...[
+                                      const SizedBox(height: 8),
+                                      SoftButton(
+                                        key: Key('mail_pay_${m.id}'),
+                                        label: 'Öde · ${formatMoney(payment.amountKurus, whole: true)}',
+                                        icon: Icons.payments_outlined,
+                                        dense: true,
+                                        onPressed: () => showMailBankPicker(context, payment: payment),
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),
@@ -149,5 +170,164 @@ class MailAppScreen extends ConsumerWidget {
       'genel': 'Genel',
     };
     return labels[category] ?? category;
+  }
+}
+
+/// Mail'i uygulama içinde okuma ve ödeme/ilgili sayfa aksiyonları için alt kart.
+class _MailDetailSheet extends ConsumerWidget {
+  const _MailDetailSheet({required this.messageId, required this.onOpenTarget});
+
+  final String messageId;
+  final ValueChanged<String> onOpenTarget;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(gameSessionProvider).valueOrNull;
+    if (session == null) return const SizedBox.shrink();
+    final message = session.state.inbox.where((m) => m.id == messageId).firstOrNull;
+    if (message == null) {
+      return SoftSheetBody(
+        title: 'Mail bulunamadı',
+        child: SoftButton(label: 'Kapat', variant: SoftButtonVariant.secondary, onPressed: () => Navigator.of(context).pop(), expand: true),
+      );
+    }
+    final payment = mailPaymentFor(message: message, state: session.state, content: session.content);
+    return SoftSheetBody(
+      title: message.title,
+      subtitle: '${MailAppScreen._labelFor(message.category)} · ${session.clock.shortDateForDayNumber(message.day == 0 ? 1 : message.day)}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(message.body, style: AppText.meta.copyWith(height: 1.5, color: AppColors.text)),
+          if (payment != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(color: AppColors.warningSoft, borderRadius: BorderRadius.circular(16)),
+              child: Row(
+                children: [
+                  const Icon(Icons.receipt_long_rounded, size: 19, color: AppColors.warning),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(payment.label, style: AppText.bodyStrong.copyWith(fontSize: 13))),
+                  Text(formatMoney(payment.amountKurus, whole: true), style: AppText.bodyStrong.copyWith(color: AppColors.warning)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            SoftButton(
+              key: const Key('mail_detail_pay'),
+              label: 'Öde',
+              icon: Icons.payments_outlined,
+              onPressed: () => showMailBankPicker(context, payment: payment),
+              expand: true,
+            ),
+          ],
+          if (message.target != 'none') ...[
+            const SizedBox(height: 8),
+            SoftButton(
+              key: const Key('mail_detail_open_target'),
+              label: 'İlgili sayfaya git',
+              icon: Icons.arrow_forward_rounded,
+              variant: SoftButtonVariant.secondary,
+              dense: true,
+              onPressed: () {
+                Navigator.of(context).pop();
+                onOpenTarget(message.target);
+              },
+              expand: true,
+            ),
+          ],
+          const SizedBox(height: 8),
+          SoftButton(
+            label: 'Kapat',
+            variant: SoftButtonVariant.ghost,
+            dense: true,
+            onPressed: () => Navigator.of(context).pop(),
+            expand: true,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ödenecek mail için banka seçimi. Seçilen banka uygulaması hazır transferle açılır.
+Future<void> showMailBankPicker(BuildContext context, {required MailPayment payment}) {
+  return showSoftSheet<void>(context: context, builder: (_) => _MailBankPickerSheet(payment: payment));
+}
+
+class _MailBankPickerSheet extends ConsumerWidget {
+  const _MailBankPickerSheet({required this.payment});
+
+  final MailPayment payment;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(gameSessionProvider).valueOrNull;
+    if (session == null) return const SizedBox.shrink();
+    final state = session.state;
+    return SoftSheetBody(
+      title: 'Bankayı Seç',
+      subtitle: '${payment.label} · ${formatMoney(payment.amountKurus, whole: true)}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final bank in session.content.banks) ...[
+            Builder(builder: (context) {
+              final hasAccount = state.banking.hasAccount(bank.id);
+              final balance = state.banking.demandOf(bank.id);
+              final enough = hasAccount && balance >= payment.amountKurus;
+              final status = !hasAccount
+                  ? 'Vadesiz hesap yok'
+                  : (enough ? 'Vadesiz bakiye: ${formatMoney(balance, whole: true)}' : 'Bakiye yetersiz: ${formatMoney(balance, whole: true)}');
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Opacity(
+                  opacity: enough ? 1 : 0.55,
+                  child: GestureDetector(
+                    key: Key('mail_pay_bank_${bank.id}'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: enough
+                        ? () {
+                            OsRouter.openBankTransfer(payment.forBank(bank.id));
+                          }
+                        : null,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(18)),
+                      child: Row(
+                        children: [
+                          BankLogo(bank: bank, size: 36),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(bank.name, style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                const SizedBox(height: 2),
+                                Text(status, style: AppText.small.copyWith(color: enough ? AppColors.textSecondary : AppColors.danger)),
+                              ],
+                            ),
+                          ),
+                          Icon(Icons.chevron_right_rounded, size: 20, color: enough ? AppColors.textSecondary : AppColors.textMuted),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ],
+          const SizedBox(height: 4),
+          SoftButton(
+            label: 'Vazgeç',
+            variant: SoftButtonVariant.ghost,
+            dense: true,
+            onPressed: () => Navigator.of(context).pop(),
+            expand: true,
+          ),
+        ],
+      ),
+    );
   }
 }

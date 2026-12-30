@@ -60,6 +60,18 @@ class NotificationDelivery {
     _lastDue = 0;
   }
 
+  /// Bekleyen bildirimlerden koşulu sağlayanları çıkarır (ör. cevaplanan aramanın
+  /// cevapsız balonu). Kalanlar kalan süreyle yeniden planlanır.
+  void dropWhere(bool Function(BannerNotice notice) test) {
+    if (_queue.isEmpty) return;
+    final remaining = <BannerNotice>[];
+    for (var i = _index; i < _queue.length; i++) {
+      if (!test(_queue[i])) remaining.add(_queue[i]);
+    }
+    cancel();
+    if (remaining.isNotEmpty) scheduleAll(remaining);
+  }
+
   List<int> _buildSchedule(int count) {
     final windowMs = window.inMilliseconds;
     final minMs = math.min(minDelay.inMilliseconds, windowMs);

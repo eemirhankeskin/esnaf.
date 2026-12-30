@@ -7,16 +7,25 @@ import '../../core/money.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/content/content_models.dart';
 import '../../domain/finance/iban_math.dart';
+import '../../domain/finance/mail_payment.dart';
 import '../shared/soft_widgets.dart';
 
-Future<void> showIbanTransferSheet(BuildContext context, {required String bankId}) {
-  return showSoftSheet<void>(context: context, builder: (_) => _IbanTransferSheet(bankId: bankId));
+Future<void> showIbanTransferSheet(
+  BuildContext context, {
+  required String bankId,
+  PendingBankTransfer? prefill,
+}) {
+  return showSoftSheet<void>(
+    context: context,
+    builder: (_) => _IbanTransferSheet(bankId: bankId, prefill: prefill),
+  );
 }
 
 class _IbanTransferSheet extends ConsumerStatefulWidget {
-  const _IbanTransferSheet({required this.bankId});
+  const _IbanTransferSheet({required this.bankId, this.prefill});
 
   final String bankId;
+  final PendingBankTransfer? prefill;
 
   @override
   ConsumerState<_IbanTransferSheet> createState() => _IbanTransferSheetState();
@@ -29,6 +38,18 @@ class _IbanTransferSheetState extends ConsumerState<_IbanTransferSheet> {
   String? _selectedNpcId;
   String? _error;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final prefill = widget.prefill;
+    if (prefill != null) {
+      _selectedNpcId = prefill.recipientNpcId;
+      _nameCtrl.text = prefill.recipientName;
+      _ibanCtrl.text = IbanMath.format(prefill.recipientIban);
+      _amountCtrl.text = editableTl(prefill.amountKurus);
+    }
+  }
 
   @override
   void dispose() {
@@ -79,6 +100,7 @@ class _IbanTransferSheetState extends ConsumerState<_IbanTransferSheet> {
           recipientName: name,
           amountKurus: amount,
           recipientNpcId: _selectedNpcId,
+          paymentKind: widget.prefill?.paymentKind,
         );
     if (!mounted) return;
     setState(() => _busy = false);
@@ -92,6 +114,21 @@ class _IbanTransferSheetState extends ConsumerState<_IbanTransferSheet> {
   }
 
   String _infoFor(GameSession session, String? npcId, String rawIban) {
+    final kind = widget.prefill?.paymentKind;
+    if (kind != null) {
+      switch (kind) {
+        case 'rent':
+          return 'Kira ödemesi: ödenmemiş kira borcundan düşülür, kalan kısım kira gideri yazılır.';
+        case 'utilities':
+          return 'Fatura ödemesi: ödenmemiş elektrik, su ve internet borcundan düşülür, kalan kısım gider yazılır.';
+        case 'wages':
+          return 'Maaş ödemesi: ödenmemiş maaş borcundan düşülür, kalan kısım personel gideri yazılır.';
+        case 'bakery':
+          return 'Fırın ödemesi: fırın borcundan düşülür; borç kapanınca teslimat yeniden başlar.';
+        case 'other':
+          return 'Diğer gider ödemesi: ödenmemiş diğer borçlardan düşülür, kalan kısım gider yazılır.';
+      }
+    }
     final npc = npcId == null ? null : session.content.npcsById[npcId];
     if (npc != null) {
       switch (npc.category) {
@@ -131,6 +168,65 @@ class _IbanTransferSheetState extends ConsumerState<_IbanTransferSheet> {
     final balance = session.state.banking.demandOf(widget.bankId);
     final quick = content.npcs.where((n) => const ['sirket', 'ticaret', 'emlak', 'aile', 'sosyal'].contains(n.category)).toList();
     final info = _infoFor(session, _selectedNpcId, _ibanCtrl.text);
+
+    if (widget.prefill != null) {
+      final prefill = widget.prefill!;
+      return SoftSheetBody(
+        title: 'Ödeme Gönder',
+        subtitle: '${bank.name} vadesiz hesabından gönderim · Bakiye: ${formatMoney(balance, whole: true)}',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Ödeme bilgileri hazır. Onaylamak için Gönder’e bas.', style: AppText.small),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(18)),
+              child: Column(
+                children: [
+                  ValueRow(label: 'Alıcı', value: prefill.recipientName),
+                  const SoftRowDivider(vertical: 0),
+                  ValueRow(label: 'IBAN', value: IbanMath.format(prefill.recipientIban)),
+                  if (prefill.label != null) ...[
+                    const SoftRowDivider(vertical: 0),
+                    ValueRow(label: 'Açıklama', value: prefill.label!),
+                  ],
+                  const SoftRowDivider(vertical: 0),
+                  ValueRow(label: 'Tutar', value: formatMoney(prefill.amountKurus, whole: true), bold: true),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(color: const Color(0xFFF1F5FF), borderRadius: BorderRadius.circular(12)),
+              child: Text(info, style: AppText.small.copyWith(color: AppColors.textSecondary, height: 1.35)),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(_error!, style: AppText.small.copyWith(color: AppColors.danger, fontWeight: FontWeight.w700)),
+            ],
+            const SizedBox(height: 14),
+            SoftButton(
+              key: const Key('iban_send_submit'),
+              label: 'Gönder',
+              icon: Icons.send_rounded,
+              busy: _busy,
+              onPressed: _busy ? null : _submit,
+              expand: true,
+            ),
+            const SizedBox(height: 6),
+            SoftButton(
+              label: 'Vazgeç',
+              variant: SoftButtonVariant.ghost,
+              dense: true,
+              onPressed: _busy ? null : () => Navigator.of(context).pop(),
+              expand: true,
+            ),
+          ],
+        ),
+      );
+    }
 
     return SoftSheetBody(
       title: 'IBAN ile Para Gönder',

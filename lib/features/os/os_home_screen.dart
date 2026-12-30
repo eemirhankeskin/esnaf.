@@ -83,8 +83,14 @@ class _OsHomeScreenState extends State<OsHomeScreen> {
                   child: Row(
                     children: [
                       Text(
+                        s.timeLabel,
+                        key: const Key('status_bar_clock'),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.text.withValues(alpha: 0.92)),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
                         '${upcoming.day} ${session.clock.monthLabel(upcoming)}',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.text.withValues(alpha: 0.85)),
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.text.withValues(alpha: 0.72)),
                       ),
                       const Spacer(),
                       Icon(Icons.signal_cellular_alt_rounded, size: 13, color: AppColors.text.withValues(alpha: 0.8)),

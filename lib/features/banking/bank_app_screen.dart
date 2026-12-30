@@ -9,6 +9,7 @@ import '../../domain/entities/finance.dart';
 import '../../domain/finance/bank_math.dart';
 import '../../domain/finance/iban_math.dart';
 import '../../domain/finance/ledger.dart';
+import '../../domain/finance/mail_payment.dart';
 import '../finance/bank_sheets.dart';
 import '../finance/banking_sheets.dart';
 import '../finance/banking_tab.dart';
@@ -24,10 +25,11 @@ Color _hexColor(String hex) {
 /// Üç bankadan birinin kendi temalı mobil bankacılık uygulaması.
 /// Hesap, IBAN ile para gönderme, kredi, mevduat, POS ve hesap hareketleri.
 class BankAppScreen extends ConsumerStatefulWidget {
-  const BankAppScreen({super.key, required this.session, required this.bankId});
+  const BankAppScreen({super.key, required this.session, required this.bankId, this.initialTransfer});
 
   final GameSession session;
   final String bankId;
+  final PendingBankTransfer? initialTransfer;
 
   @override
   ConsumerState<BankAppScreen> createState() => _BankAppScreenState();
@@ -35,6 +37,18 @@ class BankAppScreen extends ConsumerStatefulWidget {
 
 class _BankAppScreenState extends ConsumerState<BankAppScreen> {
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final transfer = widget.initialTransfer;
+    if (transfer != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showIbanTransferSheet(context, bankId: widget.bankId, prefill: transfer);
+      });
+    }
+  }
 
   Future<void> _repay(Loan loan) async {
     final ok = await showConfirmDialog(
@@ -416,7 +430,6 @@ class _BankAppScreenState extends ConsumerState<BankAppScreen> {
     final bank = content.banksById[bankId]!;
     final limit = BankMath.bankLoanLimit(state, content, bank);
     final ownLoans = state.finance.loans.where((l) => l.bankId == bankId).toList();
-    final otherLoans = state.finance.loans.where((l) => l.bankId != bankId).toList();
     return [
       Container(
         padding: const EdgeInsets.all(16),
@@ -468,16 +481,6 @@ class _BankAppScreenState extends ConsumerState<BankAppScreen> {
           LoanPositionCard(loan: loan, session: session, onRepay: () => _repay(loan)),
           const SizedBox(height: 10),
         ],
-      if (otherLoans.isNotEmpty) ...[
-        const Padding(
-          padding: EdgeInsets.only(left: 4, top: 4, bottom: 8),
-          child: Text('Diğer bankalardaki kredilerim', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.textSecondary)),
-        ),
-        for (final loan in otherLoans) ...[
-          LoanPositionCard(loan: loan, session: session, onRepay: () => _repay(loan)),
-          const SizedBox(height: 10),
-        ],
-      ],
     ];
   }
 

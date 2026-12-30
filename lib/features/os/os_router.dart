@@ -1,9 +1,12 @@
 import 'package:flutter/widgets.dart';
 
+import '../../domain/finance/mail_payment.dart';
+
 /// Uygulamalar arası geçiş için HomeShell tarafından kaydedilen yönlendirici.
 /// Örneğin Sahibi.com'dan "Mesaj at" denince WhattApp uygulaması ilgili sohbetle açılır.
 class OsRouter {
   static void Function(String appId, {String? chatNpcId})? _openApp;
+  static PendingBankTransfer? _pendingTransfer;
 
   static bool get isReady => _openApp != null;
 
@@ -20,6 +23,20 @@ class OsRouter {
 
   /// Belirtilen uygulamayı ana ekrandan açar.
   static void openApp(String appId) => _openApp?.call(appId);
+
+  /// Banka uygulamasını önceden doldurulmuş transfer alt kartıyla açar.
+  static void openBankTransfer(PendingBankTransfer transfer) {
+    _pendingTransfer = transfer;
+    _openApp?.call(transfer.bankId);
+  }
+
+  /// Açılan banka uygulamasına bekleyen transferi verir (bir kez tüketir).
+  static PendingBankTransfer? takePendingTransfer(String bankId) {
+    final transfer = _pendingTransfer;
+    _pendingTransfer = null;
+    if (transfer == null || transfer.bankId != bankId) return null;
+    return transfer;
+  }
 }
 
 /// Açık uygulamanın kimliğini alt widget'lara bildirir. WhattApp içindeki

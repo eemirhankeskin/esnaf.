@@ -56,7 +56,7 @@ class PhoneNotification {
   final String id;
   final String appId;
   final String title;
-  final String body;
+  String body;
   final int day;
   bool read;
 
@@ -114,9 +114,9 @@ class PhoneCall {
   final String id;
   final String npcId;
   final int day;
-  final int durationSeconds;
+  int durationSeconds;
   final bool outgoing;
-  final bool missed;
+  bool missed;
 
   Map<String, dynamic> toJson() => {
         'id': id,

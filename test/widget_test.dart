@@ -491,6 +491,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tamam'));
       await tester.pumpAndSettle();
+      // 3. günde gelen arama ekranı açılır; bu senaryoda reddedilir.
+      final reject = find.byKey(const Key('incoming_call_reject'));
+      if (reject.evaluate().isNotEmpty) {
+        await tester.tap(reject);
+        await tester.pumpAndSettle();
+      }
     }
     final state = repo.slots[1]!.state;
     final incoming = state.social.messages.where((m) => m.npcId == 'npc_anne' && m.proactive && !m.read).toList();

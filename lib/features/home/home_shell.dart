@@ -15,8 +15,13 @@ import '../modules/buildings_screen.dart';
 import '../modules/companies_screen.dart';
 import '../modules/employees_screen.dart';
 import '../modules/management_screen.dart';
+import '../../domain/entities/game_state.dart';
+import '../../domain/entities/phone.dart';
+import '../../domain/finance/mail_payment.dart';
 import '../os/borsa_app_screen.dart';
 import '../os/calendar_app_screen.dart';
+import '../os/call_screen.dart';
+import '../os/incoming_call_screen.dart';
 import '../os/kamera_app_screen.dart';
 import '../os/mail_app_screen.dart';
 import '../os/notes_app_screen.dart';
@@ -83,7 +88,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     }
     final routedId = id;
     final initialNpc = chatNpcId;
-    navigator.push(_OsAppRoute(builder: (_) => _LiveApp(builder: (s) => _buildApp(s, routedId, chatNpcId: initialNpc))));
+    final transfer = OsRouter.takePendingTransfer(routedId);
+    navigator.push(_OsAppRoute(
+      builder: (_) => _LiveApp(builder: (s) => _buildApp(s, routedId, chatNpcId: initialNpc, transfer: transfer)),
+    ));
   }
 
   void _openMail({int mode = 0}) {
@@ -155,6 +163,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       showAppSnack(context, 'İşletme iflas etti. Ayarlar’dan yeni bir oyun başlatabilirsin.', error: true);
       return;
     }
+    final before = widget.session.state;
     final result = await ref.read(gameSessionProvider.notifier).advanceDay();
     if (!mounted) return;
     if (!result.ok) {
@@ -165,9 +174,43 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final report = updated?.state.lastReport;
     if (updated == null || report == null) return;
     final goInbox = await showDailyReportSheet(context, session: updated, report: report);
+    if (!mounted) return;
+    final incoming = _newIncomingCall(before, updated.state);
+    if (incoming != null) await _showIncomingCall(updated, incoming);
     if (goInbox == true && mounted) {
       _openMail(mode: 0);
     }
+  }
+
+  PhoneCall? _newIncomingCall(GameState before, GameState after) {
+    for (final call in after.phone.calls) {
+      if (call.outgoing || call.day != after.day) continue;
+      if (before.phone.calls.any((c) => c.id == call.id)) continue;
+      return call;
+    }
+    return null;
+  }
+
+  Future<void> _showIncomingCall(GameSession session, PhoneCall call) async {
+    final npc = session.content.npcsById[call.npcId];
+    if (npc == null) return;
+    final accepted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => IncomingCallScreen(npcId: call.npcId)),
+    );
+    if (!mounted || accepted != true) return;
+    // Cevapsız arama balonu planlandıysa artık gösterme.
+    _delivery.dropWhere((n) => n.appId == 'phone' && n.title == npc.name && n.body.contains('Cevapsız arama'));
+    final result = await ref.read(gameSessionProvider.notifier).answerIncomingCall(call.id);
+    if (!mounted) return;
+    if (!result.ok) {
+      showAppSnack(context, result.message, error: true);
+      return;
+    }
+    final summary = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(builder: (_) => CallScreen(npcId: call.npcId, incomingCallId: call.id)),
+    );
+    if (!mounted) return;
+    if (summary != null) showAppSnack(context, summary, error: !summary.contains('görüşüldü'));
   }
 
   void _showBannerFor(String appId, String title, String body) {
@@ -258,7 +301,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         body: MailAppScreen(session: s, onOpenTarget: _openTarget),
       );
 
-  Widget _buildApp(GameSession s, String id, {String? chatNpcId}) {
+  Widget _buildApp(GameSession s, String id, {String? chatNpcId, PendingBankTransfer? transfer}) {
     switch (id) {
       case 'phone':
         return PhoneAppFrame(
@@ -317,7 +360,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           title: s.content.bankName(id),
           headerColor: color,
           onOpenNotifications: _openNotifications,
-          body: id == 'bank_tarim' ? TarimBankAppScreen(session: s) : BankAppScreen(session: s, bankId: id),
+          body: id == 'bank_tarim'
+              ? TarimBankAppScreen(session: s, initialTransfer: transfer)
+              : BankAppScreen(session: s, bankId: id, initialTransfer: transfer),
         );
       case 'borsa':
         return PhoneAppFrame(

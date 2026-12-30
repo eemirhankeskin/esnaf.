@@ -305,6 +305,7 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
     required String recipientName,
     required int amountKurus,
     String? recipientNpcId,
+    String? paymentKind,
   }) =>
       _mutate(
         (s, c, _) => IbanCommands.sendTransfer(
@@ -315,6 +316,7 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
           recipientName: recipientName,
           amountKurus: amountKurus,
           recipientNpcId: recipientNpcId,
+          paymentKind: paymentKind,
         ),
       );
 
@@ -336,6 +338,19 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
 
   Future<CommandResult> recordCall(String npcId, int durationSeconds) => _mutate(
         (s, c, _) => PhoneCommands.recordCall(base: s, content: c, npcId: npcId, durationSeconds: durationSeconds),
+      );
+
+  Future<CommandResult> answerIncomingCall(String callId) => _mutate(
+        (s, c, _) => PhoneCommands.answerIncomingCall(base: s, content: c, callId: callId),
+      );
+
+  Future<CommandResult> finishIncomingCall(String callId, int durationSeconds) => _mutate(
+        (s, c, _) => PhoneCommands.finishIncomingCall(
+          base: s,
+          content: c,
+          callId: callId,
+          durationSeconds: durationSeconds,
+        ),
       );
 
   Future<CommandResult> markNotificationRead(String notificationId) {

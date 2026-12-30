@@ -73,6 +73,9 @@ class GameState {
 
   GameClock get clock => GameClock(startYear: startYear, startMonth: startMonth, startDay: startDay);
 
+  /// Telefon durum çubuğunda gösterilen deterministik oyun saati (ör. "09:00").
+  String get timeLabel => clock.timeLabelForSlots(social.player.timeSlotsLeft);
+
   DailyReport? get lastReport => reports.isEmpty ? null : reports.last;
 
   int get totalStockUnits => products.values.fold<int>(0, (a, p) => a + p.stockUnits);

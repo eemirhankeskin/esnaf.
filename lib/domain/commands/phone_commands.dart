@@ -123,6 +123,49 @@ abstract final class PhoneCommands {
     return CommandOutcome(state: state, journal: const [], message: 'Arama kaydedildi.');
   }
 
+  /// Gelen aramayı yanıtlandı olarak işaretler; cevapsız bildirimi günceller.
+  static CommandOutcome answerIncomingCall({
+    required GameState base,
+    required GameContent content,
+    required String callId,
+  }) {
+    final idx = base.phone.calls.indexWhere((c) => c.id == callId);
+    if (idx < 0) throw const GameException('Arama kaydı bulunamadı.');
+    final call = base.phone.calls[idx];
+    final npc = content.npcsById[call.npcId];
+    final state = nextRevisionState(base);
+    final updated = state.phone.calls.firstWhere((c) => c.id == callId);
+    updated.missed = false;
+    updated.durationSeconds = 0;
+    if (npc != null) {
+      for (final n in state.phone.notifications) {
+        if (n.appId == 'phone' && n.title == npc.name && n.day == call.day && n.body.contains('Cevapsız arama')) {
+          n.read = true;
+          n.body = 'Gelen arama · cevaplandı.';
+        }
+      }
+    }
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(state: state, journal: const [], message: 'Arama açıldı.');
+  }
+
+  /// Yanıtlanan gelen aramanın süresini kaydeder.
+  static CommandOutcome finishIncomingCall({
+    required GameState base,
+    required GameContent content,
+    required String callId,
+    required int durationSeconds,
+  }) {
+    final idx = base.phone.calls.indexWhere((c) => c.id == callId);
+    if (idx < 0) throw const GameException('Arama kaydı bulunamadı.');
+    final state = nextRevisionState(base);
+    final call = state.phone.calls[idx];
+    call.missed = false;
+    call.durationSeconds = durationSeconds < 1 ? 1 : durationSeconds;
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(state: state, journal: const [], message: 'Görüşme kaydedildi.');
+  }
+
   static CommandOutcome addPhoto({
     required GameState base,
     required GameContent content,

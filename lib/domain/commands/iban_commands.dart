@@ -28,6 +28,7 @@ abstract final class IbanCommands {
     required String recipientName,
     required int amountKurus,
     String? recipientNpcId,
+    String? paymentKind,
   }) {
     final fromBank = content.banksById[fromBankId];
     if (fromBank == null) throw const GameException('Banka bulunamadı.');
@@ -80,7 +81,30 @@ abstract final class IbanCommands {
     );
 
     final category = npc?.category;
-    if (category == 'sirket') {
+    if (paymentKind != null) {
+      final (liability, expense, typeLabel) = switch (paymentKind) {
+        'rent' => (Accounts.rentPayable, Accounts.rent, 'kira'),
+        'utilities' => (Accounts.utilitiesPayable, Accounts.utilities, 'fatura'),
+        'wages' => (Accounts.wagesPayable, Accounts.salary, 'maaş'),
+        'bakery' => (Accounts.bakeryPayable, Accounts.other, 'fırın'),
+        'other' => (Accounts.otherPayable, Accounts.other, 'diğer gider'),
+        _ => (null, Accounts.other, 'ödeme'),
+      };
+      final outstanding = liability == null ? 0 : math.max(0, -state.finance.balance(liability));
+      final payablePart = math.min(amountKurus, outstanding);
+      final extra = amountKurus - payablePart;
+      ledger.post(
+        'bank_iban_payment',
+        '$name ödemesi ($typeLabel)',
+        (tx) {
+          if (liability != null) tx.debit(liability, payablePart);
+          tx.debit(expense, extra);
+          tx.credit(Accounts.cash, amountKurus);
+        },
+        cashFromBankId: fromBankId,
+        relatedId: fromBankId,
+      );
+    } else if (category == 'sirket') {
       final outstanding = math.max(0, -state.finance.balance(Accounts.wagesPayable));
       final payablePart = math.min(amountKurus, outstanding);
       final extra = amountKurus - payablePart;
@@ -167,7 +191,9 @@ abstract final class IbanCommands {
       state,
       appId: fromBankId,
       title: fromBank.name,
-      body: '${formatMoney(amountKurus, whole: true)}, $name adlı kişiye gönderildi.',
+      body: npc != null
+          ? '${formatMoney(amountKurus, whole: true)}, $name adlı kişiye gönderildi.'
+          : '${formatMoney(amountKurus, whole: true)}, $name hesabına gönderildi.',
     );
 
     LedgerMath.assertBalanced(state);

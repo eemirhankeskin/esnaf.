@@ -22,9 +22,12 @@ String formatCallDuration(int seconds) {
 /// Kapatınca 1 zaman bloğu harcanır, ilişki/güven güncellenir ve arama süresi
 /// Telefon uygulamasındaki arama geçmişine kaydedilir.
 class CallScreen extends ConsumerStatefulWidget {
-  const CallScreen({super.key, required this.npcId});
+  const CallScreen({super.key, required this.npcId, this.incomingCallId});
 
   final String npcId;
+
+  /// Gelen arama yanıtlandıysa mevcut arama kaydının kimliği.
+  final String? incomingCallId;
 
   @override
   ConsumerState<CallScreen> createState() => _CallScreenState();
@@ -60,13 +63,16 @@ class _CallScreenState extends ConsumerState<CallScreen> {
     final controller = ref.read(gameSessionProvider.notifier);
     final timeResult = await controller.spendTimeWithNpc(widget.npcId);
     if (!mounted) return;
+    final incomingId = widget.incomingCallId;
+    final callResult = incomingId != null
+        ? await controller.finishIncomingCall(incomingId, seconds)
+        : await controller.recordCall(widget.npcId, seconds);
+    if (!mounted) return;
+    final name = ref.read(gameSessionProvider).valueOrNull?.content.npcsById[widget.npcId]?.name ?? 'Kişi';
     if (!timeResult.ok) {
       Navigator.of(context).pop<String>(timeResult.message);
       return;
     }
-    final callResult = await controller.recordCall(widget.npcId, seconds);
-    if (!mounted) return;
-    final name = ref.read(gameSessionProvider).valueOrNull?.content.npcsById[widget.npcId]?.name ?? 'Kişi';
     Navigator.of(context).pop<String>(
       callResult.ok ? '$name ile ${formatCallDuration(seconds)} görüşüldü.' : callResult.message,
     );
@@ -87,7 +93,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
       return const Scaffold(backgroundColor: Color(0xFF0B2A20), body: Center(child: Text('Kişi bulunamadı.', style: TextStyle(color: Colors.white))));
     }
     final palette = avatarPalette(def.id);
-    final connected = _elapsed >= 1;
+    final connected = widget.incomingCallId != null || _elapsed >= 1;
 
     return Scaffold(
       body: Container(

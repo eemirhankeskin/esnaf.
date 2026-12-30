@@ -54,4 +54,13 @@ class GameClock {
     final first = (weekNumber - 1) * 7 + 1;
     return 'Gün $first–${first + 6}';
   }
+
+  /// Gün içi zaman bloklarına (4 blok = 09:00 → 21:00) karşılık gelen
+  /// deterministik oyun saati. Harcanan her blok 3 saat ilerletir.
+  static const List<String> _slotTimes = ['09:00', '12:00', '15:00', '18:00', '21:00'];
+
+  String timeLabelForSlots(int timeSlotsLeft) {
+    final used = (4 - timeSlotsLeft).clamp(0, 4);
+    return _slotTimes[used];
+  }
 }

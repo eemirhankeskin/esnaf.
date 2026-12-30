@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../application/session/providers.dart';
 import '../../core/theme/app_theme.dart';
 
 /// iOS benzeri uygulama çerçevesi: renkli durum çubuğu + uygulama başlığı, içerik ve
 /// altta ana ekrana dönüş için tutamaç (home indicator).
-class PhoneAppFrame extends StatelessWidget {
+class PhoneAppFrame extends ConsumerWidget {
   const PhoneAppFrame({
     super.key,
     required this.title,
@@ -27,8 +29,9 @@ class PhoneAppFrame extends StatelessWidget {
   final VoidCallback? onOpenNotifications;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final navigator = Navigator.of(context);
+    final timeLabel = ref.watch(gameSessionProvider).valueOrNull?.state.timeLabel ?? '09:00';
     void goBack() {
       if (onBack != null) {
         onBack!();
@@ -45,6 +48,11 @@ class PhoneAppFrame extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Row(
           children: [
+            Text(
+              timeLabel,
+              key: const Key('status_bar_clock'),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: headerForeground.withValues(alpha: 0.95)),
+            ),
             const Spacer(),
             Icon(Icons.wifi_rounded, size: 14, color: headerForeground.withValues(alpha: 0.9)),
             const SizedBox(width: 5),

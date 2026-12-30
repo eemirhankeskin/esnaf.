@@ -7,11 +7,22 @@ import '../../core/theme/app_theme.dart';
 import '../../domain/content/content_models.dart';
 import '../../domain/finance/bank_math.dart';
 import '../../domain/finance/ledger.dart';
+import '../banking/emek_loan_sheet.dart';
+import '../banking/netpara_loan_sheet.dart';
+import '../banking/tarim_loan_sheet.dart';
 import '../shared/soft_widgets.dart';
 import 'bank_style.dart';
 
 Future<void> showLoanSheet(BuildContext context, {String? bankId}) {
-  return showSoftSheet<void>(context: context, builder: (_) => _LoanSheet(bankId: bankId));
+  return showSoftSheet<void>(
+    context: context,
+    builder: (_) => switch (bankId) {
+      'bank_tarim' => const TarimLoanSheet(bankId: 'bank_tarim'),
+      'bank_netpara' => const NetParaLoanSheet(bankId: 'bank_netpara'),
+      'bank_emek' => const EmekLoanSheet(bankId: 'bank_emek'),
+      _ => const _LoanSheet(),
+    },
+  );
 }
 
 Future<void> showDepositSheet(BuildContext context, {String? bankId}) {
@@ -19,8 +30,7 @@ Future<void> showDepositSheet(BuildContext context, {String? bankId}) {
 }
 
 class _LoanSheet extends ConsumerStatefulWidget {
-  const _LoanSheet({this.bankId});
-  final String? bankId;
+  const _LoanSheet();
 
   @override
   ConsumerState<_LoanSheet> createState() => _LoanSheetState();
@@ -35,7 +45,7 @@ class _LoanSheetState extends ConsumerState<_LoanSheet> {
   @override
   void initState() {
     super.initState();
-    _bankId = widget.bankId ?? ref.read(gameContentProvider).valueOrNull?.banks.first.id;
+    _bankId = ref.read(gameContentProvider).valueOrNull?.banks.first.id;
   }
 
   @override

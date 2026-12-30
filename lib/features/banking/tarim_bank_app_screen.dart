@@ -12,6 +12,7 @@ import '../../domain/engine/market_math.dart';
 import '../../domain/finance/bank_math.dart';
 import '../../domain/finance/iban_math.dart';
 import '../../domain/finance/ledger.dart';
+import '../../domain/finance/mail_payment.dart';
 import '../finance/bank_sheets.dart';
 import '../finance/banking_sheets.dart';
 import '../shared/soft_widgets.dart';
@@ -33,9 +34,10 @@ String _tl(int kurus) => '${formatMoney(kurus, whole: true).replaceAll('₺', ''
 /// üzerinde net varlık grafiği, Kasa/Stok/Borç kartları ve yaklaşan ödemeler.
 /// Sekmeler: Özet, Kredi, Tablolar, İşlemler, Banka/POS.
 class TarimBankAppScreen extends ConsumerStatefulWidget {
-  const TarimBankAppScreen({super.key, required this.session});
+  const TarimBankAppScreen({super.key, required this.session, this.initialTransfer});
 
   final GameSession session;
+  final PendingBankTransfer? initialTransfer;
 
   @override
   ConsumerState<TarimBankAppScreen> createState() => _TarimBankAppScreenState();
@@ -44,6 +46,18 @@ class TarimBankAppScreen extends ConsumerStatefulWidget {
 class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
   static const bankId = 'bank_tarim';
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final transfer = widget.initialTransfer;
+    if (transfer != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showIbanTransferSheet(context, bankId: bankId, prefill: transfer);
+      });
+    }
+  }
 
   Future<void> _repay(Loan loan) async {
     final ok = await showConfirmDialog(
@@ -321,7 +335,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
     final content = session.content;
     final bank = content.banksById[bankId]!;
     final limit = BankMath.bankLoanLimit(state, content, bank);
-    final loans = state.finance.loans;
+    final loans = state.finance.loans.where((l) => l.bankId == bankId).toList();
     final score = state.finance.creditScore;
 
     return [
