@@ -22,6 +22,7 @@ import '../os/mail_app_screen.dart';
 import '../os/notes_app_screen.dart';
 import '../modules/reports_screen.dart';
 import '../os/notification_center.dart';
+import '../os/notification_delivery.dart';
 import '../os/os_app_registry.dart';
 import '../os/os_banner.dart';
 import '../os/os_home_screen.dart';
@@ -47,6 +48,9 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell> {
   final ValueNotifier<int> _companyView = ValueNotifier(0);
+  late final NotificationDelivery _delivery = NotificationDelivery(
+    onNotice: (notice) => _showBannerFor(notice.appId, notice.title, notice.body),
+  );
 
   @override
   void initState() {
@@ -56,6 +60,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   void dispose() {
+    _delivery.cancel();
     OsRouter.unregister(_openAppFromAnywhere);
     _companyView.dispose();
     super.dispose();
@@ -181,8 +186,22 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   /// Yeni banka bildirimi, inisiyatif mesajı veya mail geldiğinde, ana ekranda
   /// veya bir uygulama açıkken üstten kısa süreli bildirim balonu gösterir.
+  /// Yeni güne geçildiğinde o gün oluşan tüm bildirimler hemen değil, 2 dakika
+  /// içinde rastgele zamanlarda sırayla gelir.
   void _onSessionChanged(GameSession? previous, GameSession? next) {
     if (!mounted || previous == null || next == null) return;
+    final sameRun = next.slotId == previous.slotId && next.state.seed == previous.state.seed;
+    if (!sameRun) {
+      _delivery.cancel();
+      return;
+    }
+    final advancedOneDay = next.state.day == previous.state.day + 1 &&
+        next.state.revision == previous.state.revision + 1;
+    if (advancedOneDay) {
+      final notices = collectNewDayNotices(before: previous.state, after: next.state, content: next.content);
+      _delivery.scheduleAll(notices);
+      return;
+    }
     final prevNotifs = previous.state.phone.notifications;
     final nextNotifs = next.state.phone.notifications;
     if (nextNotifs.isNotEmpty && (prevNotifs.isEmpty || nextNotifs.first.id != prevNotifs.first.id)) {

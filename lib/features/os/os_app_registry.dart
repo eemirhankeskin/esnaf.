@@ -39,9 +39,9 @@ const osPageApps = <OsAppDef>[
   OsAppDef(id: 'bank_emek', title: 'Emek Bankası', icon: Icons.savings_rounded, foreground: Color(0xFF7A1F2B), background: Color(0xFFF7E3E6), badge: OsBadgeKind.bank),
   OsAppDef(id: 'borsa', title: 'Borsa', icon: Icons.show_chart_rounded, foreground: Color(0xFF1C1C1E), background: Color(0xFFEDEFF3)),
   OsAppDef(id: 'kamera', title: 'Kamera', icon: Icons.camera_alt_rounded, foreground: Color(0xFF3A3A3C), background: Color(0xFFEFEEF1)),
-  OsAppDef(id: 'takvim', title: 'Takvim', icon: Icons.calendar_today_rounded, foreground: Color(0xFFD93025), background: Color(0xFFFFE7E5)),
   OsAppDef(id: 'notlar', title: 'Notlar', icon: Icons.sticky_note_2_rounded, foreground: Color(0xFF9A7400), background: Color(0xFFFFF4CC)),
   // 2. sayfa
+  OsAppDef(id: 'takvim', title: 'Takvim', icon: Icons.calendar_today_rounded, foreground: Color(0xFFD93025), background: Color(0xFFFFE7E5)),
   OsAppDef(id: 'company', title: 'Şirketim', icon: Icons.apartment_rounded, foreground: Color(0xFF5B5BD6), background: Color(0xFFE7E7FB)),
   OsAppDef(id: 'market', title: 'Pazar', icon: Icons.storefront_rounded, foreground: Color(0xFFD97A0B), background: Color(0xFFFDF0DC)),
   OsAppDef(id: 'employees', title: 'Çalışanlar', icon: Icons.badge_rounded, foreground: Color(0xFF8E44AD), background: Color(0xFFF3E6FA)),
@@ -59,7 +59,8 @@ OsAppDef? osAppById(String id) {
   return null;
 }
 
-/// Ana ekran sayfaları: her sayfada 12 uygulamaya kadar (4 sütun x 3 satır) yerleşir.
+/// Ana ekran sayfaları: her sayfada 4 sütun x 3 satır uygulama alanı vardır.
+/// 1. sayfada "Devam Et" 2x2, 2. sayfada hava durumu 2x2 widget'ı yer alır.
 const osHomePages = <List<OsAppDef>>[
   [
     OsAppDef(id: 'whatsapp', title: 'WhattApp', icon: Icons.chat_bubble_rounded, foreground: Color(0xFF159A57), background: Color(0xFFDDF6E8), badge: OsBadgeKind.whatsapp),
@@ -69,10 +70,10 @@ const osHomePages = <List<OsAppDef>>[
     OsAppDef(id: 'bank_emek', title: 'Emek Bankası', icon: Icons.savings_rounded, foreground: Color(0xFF7A1F2B), background: Color(0xFFF7E3E6), badge: OsBadgeKind.bank),
     OsAppDef(id: 'borsa', title: 'Borsa', icon: Icons.show_chart_rounded, foreground: Color(0xFF1C1C1E), background: Color(0xFFEDEFF3)),
     OsAppDef(id: 'kamera', title: 'Kamera', icon: Icons.camera_alt_rounded, foreground: Color(0xFF3A3A3C), background: Color(0xFFEFEEF1)),
-    OsAppDef(id: 'takvim', title: 'Takvim', icon: Icons.calendar_today_rounded, foreground: Color(0xFFD93025), background: Color(0xFFFFE7E5)),
     OsAppDef(id: 'notlar', title: 'Notlar', icon: Icons.sticky_note_2_rounded, foreground: Color(0xFF9A7400), background: Color(0xFFFFF4CC)),
   ],
   [
+    OsAppDef(id: 'takvim', title: 'Takvim', icon: Icons.calendar_today_rounded, foreground: Color(0xFFD93025), background: Color(0xFFFFE7E5)),
     OsAppDef(id: 'company', title: 'Şirketim', icon: Icons.apartment_rounded, foreground: Color(0xFF5B5BD6), background: Color(0xFFE7E7FB)),
     OsAppDef(id: 'market', title: 'Pazar', icon: Icons.storefront_rounded, foreground: Color(0xFFD97A0B), background: Color(0xFFFDF0DC)),
     OsAppDef(id: 'employees', title: 'Çalışanlar', icon: Icons.badge_rounded, foreground: Color(0xFF8E44AD), background: Color(0xFFF3E6FA)),

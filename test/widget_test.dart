@@ -46,6 +46,16 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // Yeni gün bildirimleri 2 dakikalık pencerede damla damla gelir; testte
+  // bekleyen balonları ve zamanlayıcıları tüketmek için sanal saati ilerlet.
+  Future<void> drainDayDelivery(WidgetTester tester) async {
+    for (var second = 0; second < 125; second++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  }
+
   Future<void> pumpApp(WidgetTester tester, MemoryGameRepository repo) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -146,13 +156,18 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
-    // Günü ilerlet -> günlük rapor kartı
+    // Günü ilerlet -> günlük rapor kartı (Devam Et widget'ı 1. sayfadadır)
     await goHome(tester);
+    if (find.byKey(const Key('advance_day_button')).evaluate().isEmpty) {
+      await tester.tap(find.byKey(const Key('home_page_dot_0')));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.byKey(const Key('advance_day_button')));
     await tester.pumpAndSettle();
     expect(find.text('1 Ocak 2026 tamamlandı'), findsOneWidget);
     await tester.tap(find.text('Tamam'));
     await tester.pumpAndSettle();
+    await drainDayDelivery(tester);
     expect(repo.slots[1]!.state.day, 1);
     expect(repo.slots[1]!.state.social.player.timeSlotsLeft, 4, reason: 'Yeni günde zaman blokları yenilenir');
 
@@ -482,9 +497,8 @@ void main() {
     expect(incoming, isNotEmpty, reason: 'Nermin Hanım 3. günde kendiliğinden yazmalı');
     expect(state.social.unreadFor('npc_anne'), greaterThan(0));
 
-    // Ana ekranda düşen bildirim balonunun kendiliğinden kapanmasını bekle.
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pumpAndSettle();
+    // Yeni gün bildirimlerinin tamamının gelip kapanmasını bekle.
+    await drainDayDelivery(tester);
     await openApp(tester, 'whatsapp');
     expect(find.textContaining('yeni'), findsWidgets);
     await tester.tap(find.text('Aile').first);

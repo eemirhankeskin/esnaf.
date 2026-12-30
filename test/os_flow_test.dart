@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:is_simulasyonu/app/app.dart';
 import 'package:is_simulasyonu/application/session/providers.dart';
 import 'package:is_simulasyonu/features/chat/chat_thread_screen.dart';
+import 'package:is_simulasyonu/features/os/notification_delivery.dart';
 
 import 'support/fakes.dart';
 import 'test_helpers.dart';
@@ -98,12 +99,49 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('ana ekranda gün ilerlerken gelen bildirim balonu gösterilir', (tester) async {
+  testWidgets('yeni gün bildirimleri hemen değil, 2 dakika içinde karışık sırayla balon olarak gelir', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await newGame(tester);
+    final before = repo.slots[1]!.state.deepCopy();
+
+    await tester.tap(find.byKey(const Key('advance_day_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tamam'));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.day, 1);
+    expect(find.byKey(const Key('advance_day_button')), findsOneWidget);
+    expect(find.byKey(const Key('os_banner')), findsNothing, reason: 'Gün ilerleyince bildirimler hemen düşmez');
+
+    final after = repo.slots[1]!.state;
+    final expected = collectNewDayNotices(before: before, after: after, content: loadTestContent());
+    expect(expected, isNotEmpty);
+    final seen = <String>{};
+    for (var second = 0; second < 120; second++) {
+      await tester.pump(const Duration(seconds: 1));
+      final banner = find.byKey(const Key('os_banner'));
+      if (banner.evaluate().isEmpty) continue;
+      for (final n in expected) {
+        final key = '${n.appId}:${n.title}:${n.body}';
+        if (seen.contains(key)) continue;
+        final hasTitle = find.descendant(of: banner, matching: find.text(n.title)).evaluate().isNotEmpty;
+        final hasBody = find.descendant(of: banner, matching: find.text(n.body)).evaluate().isNotEmpty;
+        if (hasTitle && hasBody) seen.add(key);
+      }
+    }
+    expect(seen, containsAll(expected.map((n) => '${n.appId}:${n.title}:${n.body}')));
+    // Son balonun kendiliğinden kapanmasını bekle.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('os_banner')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('3. günde cevapsız arama bildirimi de 2 dakika içinde balon olarak düşer', (tester) async {
     final repo = MemoryGameRepository();
     await pumpApp(tester, repo);
     await newGame(tester);
 
-    // Üçüncü günde yakın çevreden cevapsız arama bildirimi üretilir.
     for (var i = 0; i < 3; i++) {
       await tester.tap(find.byKey(const Key('advance_day_button')));
       await tester.pumpAndSettle();
@@ -111,14 +149,48 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(repo.slots[1]!.state.day, 3);
-    expect(repo.slots[1]!.state.phone.notifications, isNotEmpty);
-    expect(find.byKey(const Key('advance_day_button')), findsOneWidget);
-    expect(find.byKey(const Key('os_banner')), findsOneWidget);
-    expect(find.text('Cevapsız arama · seni aradı.'), findsOneWidget);
-
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pumpAndSettle();
     expect(find.byKey(const Key('os_banner')), findsNothing);
+    final notification = repo.slots[1]!.state.phone.notifications.firstWhere((n) => n.body == 'Cevapsız arama · seni aradı.');
+    expect(notification.appId, 'phone');
+
+    var seen = false;
+    for (var second = 0; second < 120 && !seen; second++) {
+      await tester.pump(const Duration(seconds: 1));
+      seen = find.text('Cevapsız arama · seni aradı.').evaluate().isNotEmpty;
+    }
+    expect(seen, isTrue, reason: 'Cevapsız arama balonu 2 dakika içinde gelmeli');
+    expect(find.byKey(const Key('os_banner')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Devam Et 4 uygulamalık kare widget olarak 1. sayfada kalır; 2. sayfada hava durumu widget’ı vardır', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await newGame(tester);
+
+    final advance = find.byKey(const Key('advance_day_button'));
+    expect(advance, findsOneWidget);
+    expect(find.byKey(const Key('weather_widget')), findsNothing);
+    final advanceSize = tester.getSize(advance);
+    expect(advanceSize.width, greaterThan(160));
+    expect(advanceSize.height, greaterThan(170));
+    expect(advanceSize.width, lessThan(advanceSize.height + 1), reason: 'Kare (2x2) widget');
+
+    await tester.drag(find.byType(PageView), const Offset(-280, 0));
+    await tester.pumpAndSettle();
+    expect(advance, findsNothing, reason: 'Devam Et sayfayla birlikte kayar, sabit kalmaz');
+    final weather = find.byKey(const Key('weather_widget'));
+    expect(weather, findsOneWidget);
+    expect(find.text('Hava Durumu'), findsOneWidget);
+    expect(find.text('Soğuk ve yağışlı'), findsOneWidget);
+    final weatherSize = tester.getSize(weather);
+    expect(weatherSize.width, greaterThan(160));
+    expect(weatherSize.height, greaterThan(170));
+
+    await tester.drag(find.byType(PageView), const Offset(280, 0));
+    await tester.pumpAndSettle();
+    expect(advance, findsOneWidget);
+    expect(weather, findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -408,6 +480,7 @@ void main() {
     expect(find.byKey(const Key('dock_app_market')), findsNothing);
     expect(find.byKey(const Key('home_page_dot_0')), findsOneWidget);
     expect(find.byKey(const Key('home_page_dot_1')), findsOneWidget);
+    expect(find.byKey(const Key('advance_day_button')), findsOneWidget);
 
     // iOS gibi yarım kalan kaydırma ortada kalmaz, en yakın sayfaya oturur.
     await tester.drag(find.byType(PageView), const Offset(-150, 0));
@@ -417,6 +490,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('app_icon_whatsapp')), findsNothing);
     expect(find.byKey(const Key('app_icon_company')), findsOneWidget);
+    expect(find.byKey(const Key('weather_widget')), findsOneWidget);
+    expect(find.byKey(const Key('advance_day_button')), findsNothing);
 
     final icon = find.byKey(const Key('app_icon_company'));
     await tester.tap(icon);

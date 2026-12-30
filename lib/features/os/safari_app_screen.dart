@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../application/session/game_session.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/engine/market_math.dart';
+import '../../domain/weather.dart';
 
 /// iOS Safari benzeri oyun içi tarayıcı. Açılışta "booge" arama motoru (booge.com)
 /// gelir; tüm sayfalar booge.com üzerinden yerel/çevrimdışı çalışır.
@@ -401,21 +402,7 @@ class _SafariAppScreenState extends State<SafariAppScreen> {
         ];
       case 'hava':
         final date = session.clock.dateForUpcoming(state.day);
-        final String desc;
-        final String temp;
-        if (date.month == 12 || date.month <= 2) {
-          desc = 'Soğuk ve yağışlı';
-          temp = '4° / 9°';
-        } else if (date.month <= 5) {
-          desc = 'Ilık ve parçalı bulutlu';
-          temp = '11° / 19°';
-        } else if (date.month <= 8) {
-          desc = 'Sıcak ve güneşli';
-          temp = '22° / 31°';
-        } else {
-          desc = 'Serin ve rüzgârlı';
-          temp = '12° / 20°';
-        }
+        final weather = weatherFor(date);
         return [
           const Text('Hava Durumu', style: AppText.title),
           const SizedBox(height: 12),
@@ -428,9 +415,9 @@ class _SafariAppScreenState extends State<SafariAppScreen> {
                 const SizedBox(height: 8),
                 Text(session.clock.dayWithWeekday(date), style: AppText.bodyStrong),
                 const SizedBox(height: 4),
-                Text(desc, style: AppText.meta),
+                Text(weather.description, style: AppText.meta),
                 const SizedBox(height: 4),
-                Text(temp, style: AppText.numberCard),
+                Text(weather.temperatureLabel, style: AppText.numberCard),
               ],
             ),
           ),
