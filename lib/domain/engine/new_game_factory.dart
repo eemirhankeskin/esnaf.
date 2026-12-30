@@ -13,6 +13,7 @@ import '../entities/os_layout.dart';
 import '../entities/phone.dart';
 import '../entities/tube.dart';
 import '../entities/vehicles.dart';
+import '../entities/world_map.dart';
 
 abstract final class NewGameFactory {
   static GameState create({
@@ -121,6 +122,7 @@ abstract final class NewGameFactory {
       vehicles: VehiclesState.empty(),
       career: CareerState.initial(),
       businessStarted: !individualStart,
+      worldMap: WorldMapState.initial(),
       inbox: [],
       reports: [],
       lastShockDay: -1000,

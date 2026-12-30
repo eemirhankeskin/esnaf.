@@ -10,6 +10,7 @@ import 'phone.dart';
 import 'social.dart';
 import 'tube.dart';
 import 'vehicles.dart';
+import 'world_map.dart';
 
 class GameState {
   GameState({
@@ -38,13 +39,14 @@ class GameState {
     required this.vehicles,
     required this.career,
     required this.businessStarted,
+    required this.worldMap,
     required this.inbox,
     required this.reports,
     required this.lastShockDay,
     required this.eventCooldowns,
   });
 
-  static const int stateVersion = 16;
+  static const int stateVersion = 17;
   static const int contentVersion = 1;
 
   int revision;
@@ -77,6 +79,7 @@ class GameState {
 
   /// Oyuncu henüz şirket kurmadıysa false; market/şirket motorları çalışmaz.
   bool businessStarted;
+  WorldMapState worldMap;
   List<InboxMessage> inbox;
   List<DailyReport> reports;
   int lastShockDay;
@@ -131,6 +134,7 @@ class GameState {
         'vehicles': vehicles.toJson(),
         'career': career.toJson(),
         'businessStarted': businessStarted,
+        'worldMap': worldMap.toJson(),
         'inbox': inbox.map((e) => e.toJson()).toList(),
         'reports': reports.map((e) => e.toJson()).toList(),
         'lastShockDay': lastShockDay,
@@ -173,6 +177,7 @@ class GameState {
       vehicles: VehiclesState.fromJson(j['vehicles'] is Map ? Map<String, dynamic>.from(j['vehicles'] as Map) : null),
       career: CareerState.fromJson(j['career'] is Map ? Map<String, dynamic>.from(j['career'] as Map) : null),
       businessStarted: j['businessStarted'] as bool? ?? true,
+      worldMap: WorldMapState.fromJson(j['worldMap'] is Map ? Map<String, dynamic>.from(j['worldMap'] as Map) : null),
       inbox: (j['inbox'] as List)
           .map((e) => InboxMessage.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),

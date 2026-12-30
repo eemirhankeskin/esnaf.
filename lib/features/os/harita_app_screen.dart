@@ -3,38 +3,20 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/session/game_session.dart';
+import '../../application/session/providers.dart';
 import '../../core/money.dart';
+import '../../domain/content/content_models.dart';
+import '../../domain/map/map_travel.dart';
+import '../shared/soft_widgets.dart';
 
 const _mapSea = Color(0xFFA9D6F5);
 const _mapRoadMajor = Color(0xFFF29E4C);
 const _mapRoadPrimary = Color(0xFFF6C56F);
 const _mapRoadMinor = Color(0xFFFFFFFF);
 const _mapBuilding = Color(0xFFD8CDBB);
-
-class _GameBuilding {
-  const _GameBuilding({
-    required this.id,
-    required this.name,
-    required this.districtName,
-    required this.kind,
-    required this.lat,
-    required this.lon,
-    required this.areaM2,
-    required this.priceKurus,
-    required this.monthlyRentKurus,
-  });
-  final String id;
-  final String name;
-  final String districtName;
-  final String kind;
-  final double lat;
-  final double lon;
-  final int areaM2;
-  final int priceKurus;
-  final int monthlyRentKurus;
-}
 
 class _MapProjection {
   _MapProjection(this.bounds, this.size) {
@@ -65,21 +47,21 @@ class _MapProjection {
   }
 }
 
-class HaritaAppScreen extends StatefulWidget {
+class HaritaAppScreen extends ConsumerStatefulWidget {
   const HaritaAppScreen({super.key, required this.session});
 
   final GameSession session;
 
   @override
-  State<HaritaAppScreen> createState() => _HaritaAppScreenState();
+  ConsumerState<HaritaAppScreen> createState() => _HaritaAppScreenState();
 }
 
-class _HaritaAppScreenState extends State<HaritaAppScreen> {
+class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
   final TransformationController _transform = TransformationController();
   Map<String, dynamic>? _map;
-  List<_GameBuilding> _buildings = const [];
-  _GameBuilding? _selected;
-  _GameBuilding? _routeTarget;
+  BuildingDef? _selected;
+  BuildingDef? _routeTarget;
+  String _travelMode = 'walk';
   String? _error;
   Size _mapSize = Size.zero;
   double _zoom = 1;
@@ -102,28 +84,9 @@ class _HaritaAppScreenState extends State<HaritaAppScreen> {
   Future<void> _load() async {
     try {
       final rawMap = await rootBundle.loadString('assets/map/istanbul_map.json');
-      final rawBuildings = await rootBundle.loadString('assets/data/buildings.json');
       final map = Map<String, dynamic>.from(jsonDecode(rawMap) as Map);
-      final bList = ((jsonDecode(rawBuildings) as Map)['buildings'] as List).cast<Map>();
-      final buildings = bList.map((b) {
-        final m = Map<String, dynamic>.from(b);
-        return _GameBuilding(
-          id: m['id'] as String,
-          name: m['name'] as String,
-          districtName: m['districtName'] as String? ?? '',
-          kind: m['kind'] as String? ?? 'ev',
-          lat: (m['lat'] as num).toDouble(),
-          lon: (m['lon'] as num).toDouble(),
-          areaM2: (m['areaM2'] as num?)?.round() ?? 0,
-          priceKurus: (m['priceKurus'] as num?)?.round() ?? 0,
-          monthlyRentKurus: (m['monthlyRentKurus'] as num?)?.round() ?? 0,
-        );
-      }).toList();
       if (!mounted) return;
-      setState(() {
-        _map = map;
-        _buildings = buildings;
-      });
+      setState(() => _map = map);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = 'Harita verisi yüklenemedi: $e');
@@ -133,11 +96,12 @@ class _HaritaAppScreenState extends State<HaritaAppScreen> {
   void _onTapUp(TapUpDetails details) {
     final map = _map;
     if (map == null) return;
+    final session = ref.read(gameSessionProvider).valueOrNull ?? widget.session;
     final scene = _transform.toScene(details.localPosition);
     final proj = _MapProjection((map['bounds'] as List), _mapSize);
-    _GameBuilding? best;
+    BuildingDef? best;
     var bestDist = 26.0;
-    for (final b in _buildings) {
+    for (final b in session.content.buildings) {
       final p = proj.project(b.lon, b.lat);
       final d = (p - scene).distance;
       if (d < bestDist) {
@@ -151,62 +115,91 @@ class _HaritaAppScreenState extends State<HaritaAppScreen> {
     }
   }
 
-  Future<void> _showBuildingSheet(_GameBuilding b, {GameSession? liveSession}) async {
-    final session = liveSession ?? widget.session;
-    final isStore = b.name.contains('Market');
+  Future<void> _showBuildingSheet(BuildingDef b) async {
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        key: const Key('map_building_sheet'),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 26),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(b.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1F2A21))),
-            const SizedBox(height: 4),
-            Text('${b.districtName} · ${_kindLabel(b.kind)} · ${b.areaM2} m²', style: const TextStyle(fontSize: 12, color: Color(0xFF6E7B6E))),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: const Color(0xFFF3F5EA), borderRadius: BorderRadius.circular(14)),
-              child: Column(
-                children: [
-                  _InfoRow(label: 'Satış fiyatı', value: formatMoney(b.priceKurus, whole: true)),
-                  if (b.monthlyRentKurus > 0) _InfoRow(label: 'Aylık kira', value: formatMoney(b.monthlyRentKurus, whole: true)),
-                  _InfoRow(label: 'Konum', value: '${b.lat.toStringAsFixed(4)}, ${b.lon.toStringAsFixed(4)}'),
-                ],
+      builder: (ctx) {
+        final session = ref.watch(gameSessionProvider).valueOrNull ?? widget.session;
+        final owned = session.state.worldMap.owns(b.id);
+        return Container(
+          key: const Key('map_building_sheet'),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 26),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(b.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1F2A21))),
+              const SizedBox(height: 4),
+              Text('${b.districtName} · ${_kindLabel(b.kind)} · ${b.areaM2} m²', style: const TextStyle(fontSize: 12, color: Color(0xFF6E7B6E))),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: const Color(0xFFF3F5EA), borderRadius: BorderRadius.circular(14)),
+                child: Column(
+                  children: [
+                    _InfoRow(label: 'Satış fiyatı', value: formatMoney(b.priceKurus, whole: true)),
+                    if (b.monthlyRentKurus > 0) _InfoRow(label: 'Aylık kira', value: formatMoney(b.monthlyRentKurus, whole: true)),
+                    _InfoRow(label: 'Konum', value: '${b.lat.toStringAsFixed(4)}, ${b.lon.toStringAsFixed(4)}'),
+                  ],
+                ),
               ),
-            ),
-            if (isStore) ...[
+              if (owned) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(color: const Color(0xFFE3F4E8), borderRadius: BorderRadius.circular(12)),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.verified_rounded, size: 17, color: Color(0xFF1C8F62)),
+                      SizedBox(width: 6),
+                      Text('Bu bina senin', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF1C8F62))),
+                    ],
+                  ),
+                ),
+              ] else ...[
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  key: const Key('map_buy_button'),
+                  onPressed: () async {
+                    final result = await ref.read(gameSessionProvider.notifier).buyBuilding(b.id);
+                    if (ctx.mounted) Navigator.of(ctx).pop();
+                    if (!mounted) return;
+                    showAppSnack(context, result.message, error: !result.ok);
+                  },
+                  icon: const Icon(Icons.shopping_cart_checkout_rounded, size: 18),
+                  label: Text('Satın Al · ${formatMoney(b.priceKurus, whole: true)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB85A16), foregroundColor: Colors.white, minimumSize: const Size(0, 44)),
+                ),
+              ],
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                key: const Key('map_go_button'),
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  setState(() {
+                    _routeTarget = b;
+                    _travelMode = 'walk';
+                  });
+                },
+                icon: const Icon(Icons.directions_walk_rounded, size: 18),
+                label: const Text('Buraya Git', style: TextStyle(fontWeight: FontWeight.w800)),
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1C8F7A), foregroundColor: Colors.white, minimumSize: const Size(0, 44)),
+              ),
               const SizedBox(height: 8),
-              Text('Bu senin işletmen: ${session.state.store.name}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF2E7D4F))),
+              OutlinedButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+                child: const Text('Kapat'),
+              ),
             ],
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              key: const Key('map_go_button'),
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                setState(() => _routeTarget = b);
-              },
-              icon: const Icon(Icons.directions_walk_rounded, size: 18),
-              label: const Text('Buraya Git', style: TextStyle(fontWeight: FontWeight.w800)),
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1C8F7A), foregroundColor: Colors.white, minimumSize: const Size(0, 44)),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
-              child: const Text('Kapat'),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -236,7 +229,7 @@ class _HaritaAppScreenState extends State<HaritaAppScreen> {
     if (map == null) {
       return const ColoredBox(color: _mapSea, child: Center(child: CircularProgressIndicator(color: Colors.white)));
     }
-    final projection = _MapProjection((map['bounds'] as List), _mapSize);
+    final session = ref.watch(gameSessionProvider).valueOrNull ?? widget.session;
     return ColoredBox(
       color: _mapSea,
       child: Stack(
@@ -261,11 +254,14 @@ class _HaritaAppScreenState extends State<HaritaAppScreen> {
                         painter: _MapPainter(
                           map: map,
                           projection: proj,
-                          buildings: _buildings,
+                          buildings: session.content.buildings,
                           selected: _selected,
                           routeTarget: _routeTarget,
                           storeLat: _storeLat,
                           storeLon: _storeLon,
+                          playerLat: session.state.worldMap.lat,
+                          playerLon: session.state.worldMap.lon,
+                          ownedIds: session.state.worldMap.ownedBuildingIds.toSet(),
                           zoom: _zoom,
                         ),
                       ),
@@ -324,28 +320,79 @@ class _HaritaAppScreenState extends State<HaritaAppScreen> {
               bottom: 12,
               child: Builder(builder: (context) {
                 final b = _routeTarget!;
-                final meters = projection.metersBetween(_storeLon, _storeLat, b.lon, b.lat);
-                final minutes = math.max(1, (meters / 80).round());
+                final wm = session.state.worldMap;
+                final quote = MapTravelMath.quote(_travelMode, wm.lat, wm.lon, b.lat, b.lon);
                 return Container(
                   key: const Key('map_route_card'),
-                  padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 14, offset: Offset(0, 6))]),
-                  child: Row(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Icon(Icons.directions_walk_rounded, color: Color(0xFF1C8F7A), size: 22),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('${b.name} yolunda', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF1F2A21)), maxLines: 1, overflow: TextOverflow.ellipsis),
-                            Text('Yürüyerek ~${(meters / 1000).toStringAsFixed(1)} km · $minutes dk', style: const TextStyle(fontSize: 11, color: Color(0xFF6E7B6E))),
-                          ],
-                        ),
+                      Row(
+                        children: [
+                          const Icon(Icons.navigation_rounded, color: Color(0xFF1C8F7A), size: 20),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text('${b.name} yolunda', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF1F2A21)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          ),
+                          IconButton(
+                            onPressed: () => setState(() => _routeTarget = null),
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                          ),
+                        ],
                       ),
-                      IconButton(
-                        onPressed: () => setState(() => _routeTarget = null),
-                        icon: const Icon(Icons.close_rounded, size: 18),
+                      Row(
+                        children: [
+                          for (final m in const [('walk', 'Yürü'), ('transit', 'Toplu Taşıma'), ('taxi', 'Taksi')])
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 4),
+                                child: GestureDetector(
+                                  key: Key('map_mode_${m.$1}'),
+                                  onTap: () => setState(() => _travelMode = m.$1),
+                                  child: Container(
+                                    height: 30,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: _travelMode == m.$1 ? const Color(0xFF1C8F7A) : const Color(0xFFF1F5F2),
+                                      borderRadius: BorderRadius.circular(9),
+                                    ),
+                                    child: Text(m.$2, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: _travelMode == m.$1 ? Colors.white : const Color(0xFF4B5B4E)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${quote.distanceKm.toStringAsFixed(1)} km · ~${quote.minutes} dk'
+                              '${quote.costKurus > 0 ? ' · ${formatMoney(quote.costKurus, whole: true)}' : ' · ücretsiz'}',
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF6E7B6E)),
+                            ),
+                          ),
+                          FilledButton(
+                            key: const Key('map_travel_button'),
+                            onPressed: () async {
+                              final result = await ref.read(gameSessionProvider.notifier).travelTo(targetId: b.id, mode: _travelMode);
+                              if (!mounted || !context.mounted) return;
+                              if (result.ok) {
+                                setState(() {
+                                  _routeTarget = null;
+                                  _selected = null;
+                                });
+                              }
+                              showAppSnack(context, result.message, error: !result.ok);
+                            },
+                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1C8F7A), foregroundColor: Colors.white, minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 14)),
+                            child: const Text('Yola Çık', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -390,16 +437,22 @@ class _MapPainter extends CustomPainter {
     required this.routeTarget,
     required this.storeLat,
     required this.storeLon,
+    required this.playerLat,
+    required this.playerLon,
+    required this.ownedIds,
     required this.zoom,
   });
 
   final Map<String, dynamic> map;
   final _MapProjection projection;
-  final List<_GameBuilding> buildings;
-  final _GameBuilding? selected;
-  final _GameBuilding? routeTarget;
+  final List<BuildingDef> buildings;
+  final BuildingDef? selected;
+  final BuildingDef? routeTarget;
   final double storeLat;
   final double storeLon;
+  final double playerLat;
+  final double playerLon;
+  final Set<String> ownedIds;
   final double zoom;
 
   @override
@@ -488,15 +541,17 @@ class _MapPainter extends CustomPainter {
     canvas.drawCircle(storePos, 7, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = Colors.white);
     _label(canvas, 'Marketin', storePos + const Offset(9, -6), const Color(0xFF2F6FED));
 
-    // Route line
+    // Player marker
+    final playerPos = proj.project(playerLon, playerLat);
+
+    // Route line from player
     if (routeTarget != null) {
       final target = proj.project(routeTarget!.lon, routeTarget!.lat);
       final routePaint = Paint()
         ..color = const Color(0xFF1C8F7A)
         ..strokeWidth = 3
         ..strokeCap = StrokeCap.round;
-      canvas.drawLine(storePos, target, routePaint);
-      canvas.drawCircle(storePos, 5, Paint()..color = const Color(0xFF1C8F7A));
+      canvas.drawLine(playerPos, target, routePaint);
       canvas.drawCircle(target, 6, Paint()..color = const Color(0xFF1C8F7A));
     }
 
@@ -504,6 +559,7 @@ class _MapPainter extends CustomPainter {
     for (final b in buildings) {
       final p = proj.project(b.lon, b.lat);
       final isSelected = selected?.id == b.id;
+      final isOwned = ownedIds.contains(b.id);
       final color = switch (b.kind) {
         'ev' || 'daire' => const Color(0xFFE07A3F),
         'dukkan' => const Color(0xFF7A4FD0),
@@ -512,9 +568,14 @@ class _MapPainter extends CustomPainter {
         _ => const Color(0xFFE07A3F),
       };
       final r = isSelected ? 7.0 : 5.0;
-      canvas.drawCircle(p, r + 2.5, Paint()..color = Colors.white);
+      canvas.drawCircle(p, r + 2.5, Paint()..color = isOwned ? const Color(0xFFF1C232) : Colors.white);
       canvas.drawCircle(p, r, Paint()..color = color);
     }
+
+    // Player dot on top
+    canvas.drawCircle(playerPos, 8, Paint()..color = Colors.white);
+    canvas.drawCircle(playerPos, 5.5, Paint()..color = const Color(0xFF1F2A21));
+    _label(canvas, 'Sen', playerPos + const Offset(9, -6), const Color(0xFF1F2A21));
   }
 
   void _label(Canvas canvas, String text, Offset pos, Color color) {
@@ -529,5 +590,12 @@ class _MapPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _MapPainter old) =>
-      old.selected != selected || old.routeTarget != routeTarget || old.zoom != zoom || old.map != map || old.projection.size != projection.size;
+      old.selected != selected ||
+      old.routeTarget != routeTarget ||
+      old.zoom != zoom ||
+      old.map != map ||
+      old.projection.size != projection.size ||
+      old.playerLat != playerLat ||
+      old.playerLon != playerLon ||
+      old.ownedIds.length != ownedIds.length;
 }

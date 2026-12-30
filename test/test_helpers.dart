@@ -37,6 +37,7 @@ GameContent loadTestContent() {
     stocks: read('stocks'),
     cars: read('cars'),
     jobs: read('jobs'),
+    buildings: read('buildings'),
   );
 }
 

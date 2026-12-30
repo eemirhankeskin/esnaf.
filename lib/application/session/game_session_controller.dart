@@ -10,6 +10,7 @@ import '../../domain/commands/command_outcome.dart';
 import '../../domain/commands/contract_commands.dart';
 import '../../domain/commands/inbox_commands.dart';
 import '../../domain/commands/iban_commands.dart';
+import '../../domain/commands/map_commands.dart';
 import '../../domain/commands/market_commands.dart';
 import '../../domain/commands/message_action_commands.dart';
 import '../../domain/commands/os_commands.dart';
@@ -311,6 +312,14 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
 
   Future<CommandResult> startBusiness(String companyName) => _mutate(
         (s, c, _) => BusinessCommands.startBusiness(base: s, content: c, companyName: companyName),
+      );
+
+  Future<CommandResult> buyBuilding(String buildingId) => _mutate(
+        (s, c, _) => MapCommands.buyBuilding(base: s, content: c, buildingId: buildingId),
+      );
+
+  Future<CommandResult> travelTo({required String targetId, required String mode}) => _mutate(
+        (s, c, _) => MapCommands.travelTo(base: s, content: c, targetId: targetId, mode: mode),
       );
 
   Future<CommandResult> updateCareerProfile({

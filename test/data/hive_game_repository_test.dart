@@ -138,7 +138,7 @@ void main() {
     expect(() => SaveCodec.decodeHead(box.get('head')!), throwsA(isA<SaveException>()));
   });
 
-  test('ileri sürüm kaydı açılmaz; eski v1 kaydı v15e migrate edilir', () {
+  test('ileri sürüm kaydı açılmaz; eski v1 kaydı v17ye migrate edilir', () {
     final futureHead = jsonEncode({'formatVersion': 999, 'revision': 0, 'state': <String, dynamic>{}});
     expect(() => SaveCodec.decodeHead(futureHead), throwsA(isA<SaveException>()));
 
@@ -211,7 +211,9 @@ void main() {
     });
 
     final migrated = SaveCodec.decodeHead(v1Head);
-    expect(migrated.toJson()['stateVersion'], 16);
+    expect(migrated.toJson()['stateVersion'], 17);
+    expect(migrated.worldMap.currentBuildingId, 'store');
+    expect(migrated.worldMap.ownedBuildingIds, isEmpty);
     expect(migrated.phone.photos, isEmpty);
     expect(migrated.finance.accounts['income.dividend'], 0);
     expect(migrated.finance.accounts['income.rent'], 0);
@@ -259,7 +261,7 @@ void main() {
     expect(() => LedgerMath.assertBalanced(migrated), returnsNormally);
   });
 
-  test('v13 kaydı v16ya migrate edilir: kira/reklam/maaş geliri, ilan teklifleri, Tube ve araçlar eklenir', () {
+  test('v13 kaydı v17ye migrate edilir: kira/reklam/maaş geliri, ilan teklifleri, Tube ve araçlar eklenir', () {
     final v13 = fundedTestGame(content).toJson();
     v13['stateVersion'] = 13;
     final fin = Map<String, dynamic>.from(v13['finance'] as Map);
@@ -290,7 +292,9 @@ void main() {
       'state': v13,
     });
     final migrated = SaveCodec.decodeHead(head);
-    expect(migrated.toJson()['stateVersion'], 16);
+    expect(migrated.toJson()['stateVersion'], 17);
+    expect(migrated.worldMap.currentBuildingId, 'store');
+    expect(migrated.worldMap.ownedBuildingIds, isEmpty);
     expect(migrated.finance.accounts['income.rent'], 0);
     expect(migrated.finance.accounts['income.salary'], 0);
     expect(migrated.businessStarted, isTrue);
@@ -307,7 +311,7 @@ void main() {
     expect(() => LedgerMath.assertBalanced(migrated), returnsNormally);
   });
 
-  test('v14 kaydı v16ya migrate edilir: reklam/maaş geliri, Tube, araçlar ve NetWork eklenir', () {
+  test('v14 kaydı v17ye migrate edilir: reklam/maaş geliri, Tube, araçlar ve NetWork eklenir', () {
     final v14 = fundedTestGame(content).toJson();
     v14['stateVersion'] = 14;
     final fin = Map<String, dynamic>.from(v14['finance'] as Map);
@@ -330,7 +334,9 @@ void main() {
       'state': v14,
     });
     final migrated = SaveCodec.decodeHead(head);
-    expect(migrated.toJson()['stateVersion'], 16);
+    expect(migrated.toJson()['stateVersion'], 17);
+    expect(migrated.worldMap.currentBuildingId, 'store');
+    expect(migrated.worldMap.ownedBuildingIds, isEmpty);
     expect(migrated.finance.accounts['income.salary'], 0);
     expect(migrated.finance.accounts['liability.creditCard'], 0);
     expect(migrated.banking.cards, isEmpty);
