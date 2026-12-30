@@ -192,6 +192,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Safari açılınca booge.com arama motoru gelir; arama sonuçları yerel sayfalara gider', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await newGame(tester);
+
+    await tester.tap(find.byKey(const Key('dock_app_safari')));
+    await tester.pumpAndSettle();
+    final address = find.byKey(const Key('safari_address'));
+    expect(tester.widget<Text>(address).data, 'booge.com');
+    expect(find.byKey(const Key('booge_logo_home')), findsOneWidget);
+    expect(find.textContaining('esnaf.web'), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('booge_search_field')), 'enflasyon');
+    await tester.tap(find.byKey(const Key('booge_search_button')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(address).data, contains('booge.com/ara?q=enflasyon'));
+    expect(find.byKey(const Key('booge_result_piyasa')), findsWidgets);
+    await tester.tap(find.byKey(const Key('booge_result_piyasa')).first);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(address).data, 'booge.com/piyasa');
+    expect(find.text('Politika faizi'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('safari_back_page')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(address).data, 'booge.com');
+    await tester.tap(find.byKey(const Key('safari_tile_rakipler')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Bizim fiyat endeksimiz'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('ana ekran sayfaları ve dock: 4 sabit uygulama, Şirketim ikinci sayfada', (tester) async {
     final repo = MemoryGameRepository();
     await pumpApp(tester, repo);
