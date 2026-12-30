@@ -230,6 +230,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
       return const ColoredBox(color: _mapSea, child: Center(child: CircularProgressIndicator(color: Colors.white)));
     }
     final session = ref.watch(gameSessionProvider).valueOrNull ?? widget.session;
+    final flow = ref.watch(timeFlowProvider);
     return ColoredBox(
       color: _mapSea,
       child: Stack(
@@ -378,19 +379,21 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                           ),
                           FilledButton(
                             key: const Key('map_travel_button'),
-                            onPressed: () async {
-                              final result = await ref.read(gameSessionProvider.notifier).travelTo(targetId: b.id, mode: _travelMode);
-                              if (!mounted || !context.mounted) return;
-                              if (result.ok) {
-                                setState(() {
-                                  _routeTarget = null;
-                                  _selected = null;
-                                });
-                              }
-                              showAppSnack(context, result.message, error: !result.ok);
-                            },
-                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1C8F7A), foregroundColor: Colors.white, minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 14)),
-                            child: const Text('Yola Çık', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                            onPressed: flow.isAction
+                                ? null
+                                : () async {
+                                    final result = await ref.read(gameSessionProvider.notifier).startTravel(targetId: b.id, mode: _travelMode);
+                                    if (!mounted || !context.mounted) return;
+                                    if (result.ok) {
+                                      setState(() {
+                                        _routeTarget = null;
+                                        _selected = null;
+                                      });
+                                    }
+                                    showAppSnack(context, result.message, error: !result.ok);
+                                  },
+                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1C8F7A), foregroundColor: Colors.white, disabledBackgroundColor: const Color(0xFFB7C7C0), minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 14)),
+                            child: Text(flow.isAction ? '${flow.speed}× yolda' : 'Yola Çık', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
                           ),
                         ],
                       ),

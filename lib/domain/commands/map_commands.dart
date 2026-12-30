@@ -44,25 +44,33 @@ abstract final class MapCommands {
     );
   }
 
-  static CommandOutcome travelTo({
+  static (double, double) _target(GameContent content, String targetId) {
+    if (targetId == 'store') return (storeLat, storeLon);
+    final def = content.buildingsById[targetId];
+    if (def == null) throw const GameException('Hedef bulunamadı.');
+    return (def.lat, def.lon);
+  }
+
+  /// Hedefe seçilen ulaşım türüyle yolculuk teklifi (mesafe, süre, ücret).
+  static TravelQuote quoteFor({
     required GameState base,
     required GameContent content,
     required String targetId,
     required String mode,
   }) {
     if (!const ['walk', 'transit', 'taxi'].contains(mode)) throw const GameException('Geçersiz ulaşım türü.');
-    double? tLat;
-    double? tLon;
-    if (targetId == 'store') {
-      tLat = storeLat;
-      tLon = storeLon;
-    } else {
-      final def = content.buildingsById[targetId];
-      if (def == null) throw const GameException('Hedef bulunamadı.');
-      tLat = def.lat;
-      tLon = def.lon;
-    }
-    final q = MapTravelMath.quote(mode, base.worldMap.lat, base.worldMap.lon, tLat, tLon);
+    final (tLat, tLon) = _target(content, targetId);
+    return MapTravelMath.quote(mode, base.worldMap.lat, base.worldMap.lon, tLat, tLon);
+  }
+
+  static CommandOutcome travelTo({
+    required GameState base,
+    required GameContent content,
+    required String targetId,
+    required String mode,
+  }) {
+    final q = quoteFor(base: base, content: content, targetId: targetId, mode: mode);
+    final (tLat, tLon) = _target(content, targetId);
     final state = nextRevisionState(base);
     if (q.costKurus > 0) {
       final ledger = LedgerWriter(

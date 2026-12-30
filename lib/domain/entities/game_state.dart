@@ -18,6 +18,7 @@ class GameState {
     required this.seed,
     required this.nextId,
     required this.day,
+    required this.secondOfDay,
     required this.startYear,
     required this.startMonth,
     required this.startDay,
@@ -46,7 +47,7 @@ class GameState {
     required this.eventCooldowns,
   });
 
-  static const int stateVersion = 17;
+  static const int stateVersion = 18;
   static const int contentVersion = 1;
 
   int revision;
@@ -55,6 +56,9 @@ class GameState {
 
   /// Tamamlanmış oyun günü sayısı. 0 ise henüz gün işlenmedi; sıradaki gün 1'dir.
   int day;
+
+  /// Gün içi sürekli saat (gece yarısından itibaren saniye). Yeni gün 09:00 başlar.
+  int secondOfDay;
   int startYear;
   int startMonth;
   int startDay;
@@ -90,7 +94,14 @@ class GameState {
   GameClock get clock => GameClock(startYear: startYear, startMonth: startMonth, startDay: startDay);
 
   /// Telefon durum çubuğunda gösterilen deterministik oyun saati (ör. "09:00").
-  String get timeLabel => clock.timeLabelForSlots(social.player.timeSlotsLeft);
+  String get timeLabel => GameClock.formatSecondOfDay(secondOfDay);
+
+  /// Zaman bloğu harcandığında saati en az yeni bloğun sınırına taşır.
+  /// Örn. 09:00'da bir blok harcanınca saat 12:00 olur; saat zaten ilerideyse korunur.
+  void syncClockWithSlots() {
+    final target = GameClock.secondsForSlots(social.player.timeSlotsLeft);
+    if (secondOfDay < target) secondOfDay = target;
+  }
 
   DailyReport? get lastReport => reports.isEmpty ? null : reports.last;
 
@@ -115,6 +126,7 @@ class GameState {
         'seed': seed,
         'nextId': nextId,
         'day': day,
+        'secondOfDay': secondOfDay,
         'start': {'year': startYear, 'month': startMonth, 'day': startDay},
         'company': company.toJson(),
         'store': store.toJson(),
@@ -152,6 +164,8 @@ class GameState {
       seed: i('seed'),
       nextId: i('nextId'),
       day: i('day'),
+      secondOfDay: ((j['secondOfDay'] as num?)?.round() ?? GameClock.dayStartSeconds)
+          .clamp(0, GameClock.dayEndSeconds),
       startYear: (start['year'] as num).round(),
       startMonth: (start['month'] as num).round(),
       startDay: (start['day'] as num).round(),

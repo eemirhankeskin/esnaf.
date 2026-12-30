@@ -87,6 +87,7 @@ class _OsHomeScreenState extends ConsumerState<OsHomeScreen> {
     final s = session.state;
     final clock = session.clock;
     final upcoming = clock.dateForUpcoming(s.day);
+    final flow = ref.watch(timeFlowProvider);
     final layout = s.phone.layout;
     final pages = layout.pageCount;
 
@@ -118,6 +119,25 @@ class _OsHomeScreenState extends ConsumerState<OsHomeScreen> {
                         '${upcoming.day} ${session.clock.monthLabel(upcoming)}',
                         style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.text.withValues(alpha: 0.72)),
                       ),
+                      if (flow.isAction) ...[
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Container(
+                            key: const Key('time_action_chip'),
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                            decoration: BoxDecoration(
+                              color: AppColors.text.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              '${flow.speed}× · ${flow.actionLabel}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppColors.text.withValues(alpha: 0.82)),
+                            ),
+                          ),
+                        ),
+                      ],
                       const Spacer(),
                       Icon(Icons.signal_cellular_alt_rounded, size: 13, color: AppColors.text.withValues(alpha: 0.8)),
                       const SizedBox(width: 4),

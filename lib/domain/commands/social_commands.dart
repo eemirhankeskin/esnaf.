@@ -88,6 +88,7 @@ abstract final class SocialCommands {
     final state = nextRevisionState(base);
     final player = state.social.player;
     player.timeSlotsLeft -= 1;
+    state.syncClockWithSlots();
     final npc = SocialOps.ensureNpc(state, def);
     if (topic.relationshipDelta != 0) npc.relationship = (npc.relationship + topic.relationshipDelta).clamp(0, 100);
     if (topic.trustDelta != 0) npc.trust = (npc.trust + topic.trustDelta).clamp(0, 100);
@@ -171,6 +172,7 @@ abstract final class SocialCommands {
     final state = nextRevisionState(base);
     final player = state.social.player;
     player.timeSlotsLeft -= 1;
+    state.syncClockWithSlots();
     final npc = SocialOps.ensureNpc(state, def);
     final day = state.currentDayNumber;
     for (final m in state.social.messages) {
@@ -216,6 +218,7 @@ abstract final class SocialCommands {
     final state = nextRevisionState(base);
     final player = state.social.player;
     player.timeSlotsLeft -= 1;
+    state.syncClockWithSlots();
     player.energy = (player.energy + 16).clamp(0, 100);
     player.morale = (player.morale + 3).clamp(0, 100);
     player.socialNeed = (player.socialNeed - 1).clamp(0, 100);

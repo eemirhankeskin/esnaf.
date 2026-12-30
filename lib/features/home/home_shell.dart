@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -57,8 +59,9 @@ class HomeShell extends ConsumerStatefulWidget {
   ConsumerState<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends ConsumerState<HomeShell> {
+class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserver {
   final ValueNotifier<int> _companyView = ValueNotifier(0);
+  Timer? _clockTimer;
   late final NotificationDelivery _delivery = NotificationDelivery(
     onNotice: (notice) => _showBannerFor(notice.appId, notice.title, notice.body),
   );
@@ -66,11 +69,28 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     OsRouter.register(_openAppFromAnywhere);
+    // Sürekli oyun saati: saniyede bir ilerler (boşta 1:1, eylemde 60×).
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      ref.read(gameSessionProvider.notifier).tickTime(const Duration(seconds: 1));
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      unawaited(ref.read(gameSessionProvider.notifier).flushClock());
+    }
   }
 
   @override
   void dispose() {
+    _clockTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _delivery.cancel();
     OsRouter.unregister(_openAppFromAnywhere);
     _companyView.dispose();

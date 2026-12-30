@@ -621,6 +621,18 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('boşta oyun saati 1:1 akar ve durum çubuğunda dakika olarak görünür', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await newGame(tester);
+    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '09:00');
+
+    await tester.pump(const Duration(seconds: 61));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '09:01');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('gelen arama Reddet ve Aç düğmeleriyle gelir; reddedilen arama cevapsız kalır', (tester) async {
     final repo = MemoryGameRepository();
     await pumpApp(tester, repo);

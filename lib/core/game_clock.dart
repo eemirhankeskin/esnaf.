@@ -59,6 +59,41 @@ class GameClock {
   /// deterministik oyun saati. Harcanan her blok 3 saat ilerletir.
   static const List<String> _slotTimes = ['09:00', '12:00', '15:00', '18:00', '21:00'];
 
+  /// Yeni günün Başlangıç saati (09:00) saniye cinsinden.
+  static const int dayStartSeconds = 9 * 3600;
+
+  /// Gün içi saat, gece 23:59'a kadar ilerleyebilir; sonra "Devam Et" gerekir.
+  static const int dayEndSeconds = 23 * 3600 + 59 * 60 + 59;
+
+  static const int secondsPerMinute = 60;
+  static const int secondsPerHour = 3600;
+
+  /// Saniye cinsinden gün içi saati "SS:DD" biçimine çevirir.
+  static String formatSecondOfDay(int secondOfDay) {
+    final safe = secondOfDay.clamp(0, 24 * 3600 - 1);
+    final hour = safe ~/ secondsPerHour;
+    final minute = (safe % secondsPerHour) ~/ secondsPerMinute;
+    return '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+  }
+
+  /// Kalan zaman bloğu sayısına karşılık gelen saat (saniye).
+  static int secondsForSlots(int timeSlotsLeft) {
+    final used = (4 - timeSlotsLeft).clamp(0, 4);
+    return dayStartSeconds + used * 3 * secondsPerHour;
+  }
+
+  /// Verilen saate göre gün içinde kalan zaman bloğu sayısı.
+  /// 09:00–12:00 arası 4, 12:00–15:00 arası 3 ... 21:00 sonrası 0.
+  static int slotsForSeconds(int secondOfDay) {
+    var slots = 4;
+    for (var used = 1; used <= 4; used++) {
+      if (secondOfDay >= dayStartSeconds + used * 3 * secondsPerHour) slots = 4 - used;
+    }
+    return slots;
+  }
+
+  String timeLabelForSeconds(int secondOfDay) => formatSecondOfDay(secondOfDay);
+
   String timeLabelForSlots(int timeSlotsLeft) {
     final used = (4 - timeSlotsLeft).clamp(0, 4);
     return _slotTimes[used];

@@ -1,3 +1,4 @@
+import '../../core/game_clock.dart';
 import '../../core/game_exception.dart';
 import '../../core/game_random.dart';
 import '../content/content_models.dart';
@@ -158,6 +159,8 @@ abstract final class DailySimulation {
     SocialEngine.run(state: state, content: content, targetDay: targetDay);
 
     state.day = targetDay;
+    // Yeni gün 09:00'da başlar (sürekli saat sıfırlanır).
+    state.secondOfDay = GameClock.dayStartSeconds;
 
     // 7) Olaylar / gelen kutusu
     if (business) {

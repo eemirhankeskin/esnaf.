@@ -208,6 +208,7 @@ abstract final class CareerCommands {
     state.career.totalEarnedKurus += wage;
     final p = state.social.player;
     p.timeSlotsLeft -= job.dailyBlocks;
+    state.syncClockWithSlots();
     p.energy = (p.energy - job.energyCost).clamp(0, 100);
     p.morale = (p.morale + 1).clamp(0, 100);
     LedgerMath.assertBalanced(state);
