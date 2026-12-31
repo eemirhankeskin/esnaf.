@@ -110,12 +110,20 @@ Color _poiColor(String category) {
       return const Color(0xFFF1C232);
     case 'industry':
       return const Color(0xFF8A6A4F);
+    case 'avm':
+      return const Color(0xFFB85A16);
     default:
       return const Color(0xFF6E7B6E);
   }
 }
 
 const List<_MapPoi> _syntheticPois = [
+  _MapPoi(id: 'avm_akasya', name: 'Akasya AVM', category: 'avm', lon: 29.0355, lat: 41.0030),
+  _MapPoi(id: 'avm_palladium', name: 'Palladium AVM', category: 'avm', lon: 29.1180, lat: 40.9960),
+  _MapPoi(id: 'avm_cevahir', name: 'Cevahir AVM', category: 'avm', lon: 28.9925, lat: 41.0625),
+  _MapPoi(id: 'avm_kanyon', name: 'Kanyon AVM', category: 'avm', lon: 29.0090, lat: 41.0780),
+  _MapPoi(id: 'avm_historia', name: 'Historia AVM', category: 'avm', lon: 28.9270, lat: 41.0160),
+  _MapPoi(id: 'avm_nautilus', name: 'Tepe Nautilus AVM', category: 'avm', lon: 29.0380, lat: 40.9950),
   _MapPoi(id: 'taxi_kadikoy', name: 'Kadıköy Taksi Durağı', category: 'taxi', lon: 29.0265, lat: 40.9905),
   _MapPoi(id: 'taxi_uskudar', name: 'Üsküdar Taksi Durağı', category: 'taxi', lon: 29.0152, lat: 41.0255),
   _MapPoi(id: 'taxi_besiktas', name: 'Beşiktaş Taksi Durağı', category: 'taxi', lon: 29.0075, lat: 41.0428),
@@ -153,6 +161,8 @@ String _poiLabel(String category) {
       return 'Taksi durağı';
     case 'industry':
       return 'Sanayi sitesi';
+    case 'avm':
+      return 'Alışveriş merkezi';
     default:
       return 'Yer';
   }
@@ -499,6 +509,10 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
       _showMarketInterior(poi);
       return;
     }
+    if (poi.category == 'avm') {
+      _showAvmInterior(poi);
+      return;
+    }
     if (poi.category == 'taxi') {
       showAppSnack(context, '${poi.name}: Bir hedefe “Buraya Git” deyip Taksi modunu seçebilirsin.');
       return;
@@ -563,6 +577,55 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
               style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8A6A4F), foregroundColor: Colors.white, minimumSize: const Size(0, 44)),
             ),
             const SizedBox(height: 6),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Kapat')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showAvmInterior(_MapPoi poi) async {
+    const stores = ['Giyim mağazaları', 'Elektronik reyonu', 'Market ve yiyecek katı', 'Sinema ve kafe'];
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        key: const Key('map_avm_sheet'),
+        decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(poi.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1F2A21))),
+            const SizedBox(height: 4),
+            const Text('Alışveriş merkezi · Mağazalar ve yiyecek katı', style: TextStyle(fontSize: 11.5, color: Color(0xFF6E7B6E))),
+            const SizedBox(height: 10),
+            for (final store in stores)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    const Icon(Icons.storefront_rounded, size: 15, color: Color(0xFFB85A16)),
+                    const SizedBox(width: 8),
+                    Text(store, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF1F2A21))),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              key: const Key('avm_market_button'),
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _showMarketInterior(poi);
+                });
+              },
+              icon: const Icon(Icons.shopping_basket_rounded, size: 18),
+              label: const Text('Market katına git', style: TextStyle(fontWeight: FontWeight.w800)),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB85A16), foregroundColor: Colors.white, minimumSize: const Size(0, 44)),
+            ),
+            const SizedBox(height: 4),
             TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Kapat')),
           ],
         ),

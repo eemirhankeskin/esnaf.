@@ -14,6 +14,7 @@ abstract final class PoiHours {
         return false;
       case 'market':
       case 'shop':
+      case 'avm':
         return between(8 * 60, 22 * 60);
       case 'food':
         return between(8 * 60, 23 * 60);
@@ -40,6 +41,7 @@ abstract final class PoiHours {
         return 'Pzt–Cum 09:00–17:00 · Cmt 09:00–13:00';
       case 'market':
       case 'shop':
+      case 'avm':
         return 'Her gün 08:00–22:00';
       case 'food':
         return 'Her gün 08:00–23:00';
