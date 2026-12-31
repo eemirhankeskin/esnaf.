@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,6 +67,64 @@ void main() {
     }
     await tester.pumpAndSettle();
   }
+
+  testWidgets('Haritadaki OSM binası seçilir ve satın alınır', (tester) async {
+    final content = loadTestContent();
+    final initial = fundedTestGame(content, seed: 42);
+    final repo = MemoryGameRepository(legacyHome: false);
+    await repo.createSlot(slotId: 1, name: 'Harita', initialState: initial);
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Devam Et').first);
+    await tester.pumpAndSettle();
+    final harita = find.byKey(const Key('app_icon_harita'));
+    if (harita.evaluate().isEmpty) {
+      await tester.drag(find.byType(PageView).first, const Offset(-320, 0));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(const Key('app_icon_harita')));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2000)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('map_reset')));
+    await tester.pumpAndSettle();
+
+    // Harita verisinden örnek binanın ekran konumunu hesapla (11 No'lu ASHİ).
+    final rawBytes = File('assets/map/kadikoy_map.json.gz').readAsBytesSync();
+    final map = jsonDecode(utf8.decode(gzip.decode(rawBytes))) as Map<String, dynamic>;
+    final bounds = (map['bounds'] as List).cast<num>();
+    final minLon = bounds[0].toDouble();
+    final minLat = bounds[1].toDouble();
+    final maxLon = bounds[2].toDouble();
+    final maxLat = bounds[3].toDouble();
+    final rect = tester.getRect(find.byKey(const Key('harita_map')));
+    final cosLat = math.cos((minLat + maxLat) / 2 * math.pi / 180);
+    final xSpan = (maxLon - minLon) * cosLat;
+    final ySpan = maxLat - minLat;
+    final scale = math.min(rect.width / xSpan, rect.height / ySpan);
+    final ox = (rect.width - xSpan * scale) / 2;
+    final oy = (rect.height - ySpan * scale) / 2;
+    const targetLon = 29.023744;
+    const targetLat = 41.000137;
+    final tapPoint = rect.topLeft +
+        Offset(ox + (targetLon - minLon) * cosLat * scale, oy + (maxLat - targetLat) * scale);
+    await tester.tapAt(tapPoint);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('map_osm_building_sheet')), findsOneWidget);
+    expect(find.textContaining('Acil Sağlık'), findsOneWidget);
+    final cashBefore = repo.slots[1]!.state.finance.accounts[Accounts.cash]!;
+    await tester.tap(find.byKey(const Key('osm_buy_button')));
+    await tester.pumpAndSettle();
+    final state = repo.slots[1]!.state;
+    expect(state.worldMap.owns('osm_874170009'), isTrue);
+    expect(state.finance.accounts[Accounts.cash], lessThan(cashBefore));
+    await tester.tapAt(tapPoint);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('map_osm_building_sheet')), findsOneWidget);
+    expect(find.text('Bu bina senin'), findsOneWidget);
+    expect(find.byKey(const Key('osm_buy_button')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('banka uygulamasında IBAN’a para gönderilir, bildirim merkezinde görünür', (tester) async {
     final repo = MemoryGameRepository();
@@ -1185,20 +1247,20 @@ void main() {
     expect(find.byKey(const Key('harita_map')), findsOneWidget);
     expect(find.textContaining('İstanbul'), findsWidgets);
     expect(find.textContaining('OpenStreetMap'), findsOneWidget);
-    final viewer = tester.widget<InteractiveViewer>(
-      find.descendant(of: find.byKey(const Key('harita_map')), matching: find.byType(InteractiveViewer)),
-    );
-    expect(viewer.minScale, 1.0);
-    expect(viewer.maxScale, inInclusiveRange(280, 305));
+    expect(find.textContaining('Kadıköy'), findsWidgets);
     await tester.tap(find.byKey(const Key('map_reset')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('map_zoom_in')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('map_zoom_out')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('map_rotate')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('map_reset')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('map_locate')));
     await tester.pumpAndSettle();
-    for (var i = 0; i < 9; i++) {
+    for (var i = 0; i < 8; i++) {
       await tester.tap(find.byKey(const Key('map_zoom_in')));
       await tester.pumpAndSettle();
     }

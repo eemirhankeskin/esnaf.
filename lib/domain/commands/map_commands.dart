@@ -6,6 +6,7 @@ import '../entities/game_state.dart';
 import '../entities/world_map.dart';
 import '../finance/ledger.dart';
 import '../map/map_travel.dart';
+import '../map/osm_building.dart';
 import 'card_commands.dart';
 import 'command_outcome.dart';
 
@@ -47,6 +48,48 @@ abstract final class MapCommands {
       state: state,
       journal: List.unmodifiable(ledger.journal),
       message: '${def.name} satın alındı (${formatMoney(def.priceKurus, whole: true)}).',
+    );
+  }
+
+  /// Haritadaki herhangi bir OSM binasını (alan ve türüne göre hesaplanan
+  /// fiyatla) satın alır. Bina kimliği harita verisinden gelir (`osm_<id>`).
+  static CommandOutcome buyOsmBuilding({
+    required GameState base,
+    required GameContent content,
+    required String buildingId,
+    required String name,
+    required int areaM2,
+    required String kind,
+  }) {
+    if (!buildingId.startsWith('osm_') || buildingId.length < 5) {
+      throw const GameException('Bina bulunamadı.');
+    }
+    if (areaM2 <= 0 || areaM2 > 1000000) {
+      throw const GameException('Bina alanı geçersiz.');
+    }
+    if (base.worldMap.owns(buildingId)) throw const GameException('Bu bina zaten senin.');
+    final priceKurus = OsmBuildingMath.priceKurus(areaM2: areaM2, kind: kind);
+    if (priceKurus <= 0) throw const GameException('Bina fiyatı geçersiz.');
+    final state = nextRevisionState(base);
+    final ledger = LedgerWriter(
+      state,
+      txDay: state.currentDayNumber,
+      maxRecentTransactions: content.balance.maxRecentTransactions,
+    );
+    final label = name.trim().isEmpty ? 'Bina' : name.trim();
+    if (!ledger.canAfford(priceKurus)) {
+      throw GameException('Yeterli likit yok. Gereken: ${formatMoney(priceKurus, whole: true)}.');
+    }
+    ledger.post('building_purchase', '$label satın alındı', (tx) {
+      tx.debit(Accounts.property, priceKurus);
+      tx.credit(Accounts.cash, priceKurus);
+    }, relatedId: buildingId);
+    state.worldMap.ownedBuildingIds.add(buildingId);
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(
+      state: state,
+      journal: List.unmodifiable(ledger.journal),
+      message: '$label satın alındı (${formatMoney(priceKurus, whole: true)}).',
     );
   }
 

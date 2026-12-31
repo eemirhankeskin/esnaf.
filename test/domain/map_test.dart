@@ -6,6 +6,7 @@ import 'package:is_simulasyonu/domain/commands/map_commands.dart';
 import 'package:is_simulasyonu/domain/entities/finance.dart';
 import 'package:is_simulasyonu/domain/finance/ledger.dart';
 import 'package:is_simulasyonu/domain/map/map_travel.dart';
+import 'package:is_simulasyonu/domain/map/osm_building.dart';
 
 import '../test_helpers.dart';
 
@@ -255,6 +256,84 @@ void main() {
     expect(out.state.worldMap.currentBuildingId, 'b_kadikoy_02');
     expect(out.state.worldMap.discoveredPlaceIds, contains('b_kadikoy_02'));
     expect(() => LedgerMath.assertBalanced(out.state), returnsNormally);
+  });
+
+  test('OSM bina fiyatı alan ve türe göre deterministik hesaplanır', () {
+    expect(OsmBuildingMath.priceKurus(areaM2: 100, kind: 'apartments'), 650000);
+    expect(OsmBuildingMath.priceKurus(areaM2: 100, kind: 'yes'), 650000);
+    expect(OsmBuildingMath.priceKurus(areaM2: 100, kind: 'commercial'), 878000);
+    expect(OsmBuildingMath.priceKurus(areaM2: 100, kind: 'hospital'), 455000);
+    expect(OsmBuildingMath.priceKurus(areaM2: 100, kind: 'construction'), 325000);
+    expect(OsmBuildingMath.priceKurus(areaM2: 0, kind: 'apartments'), 0);
+    expect(OsmBuildingMath.priceKurus(areaM2: 128, kind: 'yes'), 832000);
+  });
+
+  test('haritadaki OSM binası satın alınır; sahiplik ve defter güncellenir', () {
+    final base = fundedTestGame(content);
+    final beforeCash = base.finance.accounts[Accounts.cash]!;
+    final beforeProperty = base.finance.accounts[Accounts.property]!;
+    final price = OsmBuildingMath.priceKurus(areaM2: 128, kind: 'yes');
+    final out = MapCommands.buyOsmBuilding(
+      base: base,
+      content: content,
+      buildingId: 'osm_874170009',
+      name: '11 No’lu Acil Sağlık Hizmetleri İstasyonu',
+      areaM2: 128,
+      kind: 'yes',
+    );
+    final state = out.state;
+    expect(state.worldMap.owns('osm_874170009'), isTrue);
+    expect(state.finance.accounts[Accounts.cash], beforeCash - price);
+    expect(state.finance.accounts[Accounts.property], beforeProperty + price);
+    expect(state.revision, base.revision + 1);
+    expect(base.worldMap.owns('osm_874170009'), isFalse);
+    expect(out.message, contains('satın alındı'));
+    expect(() => LedgerMath.assertBalanced(state), returnsNormally);
+    expect(
+      () => MapCommands.buyOsmBuilding(
+        base: state,
+        content: content,
+        buildingId: 'osm_874170009',
+        name: 'Aynı bina',
+        areaM2: 128,
+        kind: 'yes',
+      ),
+      throwsA(isA<GameException>()),
+    );
+    final broke = newTestGame(content);
+    expect(
+      () => MapCommands.buyOsmBuilding(
+        base: broke,
+        content: content,
+        buildingId: 'osm_2',
+        name: 'Küçük bina',
+        areaM2: 50,
+        kind: 'yes',
+      ),
+      throwsA(isA<GameException>()),
+    );
+    expect(
+      () => MapCommands.buyOsmBuilding(
+        base: base,
+        content: content,
+        buildingId: 'b_kadikoy_01',
+        name: 'Özel bina',
+        areaM2: 100,
+        kind: 'yes',
+      ),
+      throwsA(isA<GameException>()),
+    );
+    expect(
+      () => MapCommands.buyOsmBuilding(
+        base: base,
+        content: content,
+        buildingId: 'osm_3',
+        name: 'Alan sıfır',
+        areaM2: 0,
+        kind: 'yes',
+      ),
+      throwsA(isA<GameException>()),
+    );
   });
 
   test('nakit yoksa ücretli ulaşım reddedilir; geçersiz mod ve hedef reddedilir', () {

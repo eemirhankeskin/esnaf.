@@ -555,6 +555,23 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         (s, c, _) => MapCommands.buyBuilding(base: s, content: c, buildingId: buildingId),
       );
 
+  Future<CommandResult> buyOsmBuilding({
+    required String buildingId,
+    required String name,
+    required int areaM2,
+    required String kind,
+  }) =>
+      _mutate(
+        (s, c, _) => MapCommands.buyOsmBuilding(
+          base: s,
+          content: c,
+          buildingId: buildingId,
+          name: name,
+          areaM2: areaM2,
+          kind: kind,
+        ),
+      );
+
   Future<CommandResult> travelTo({required String targetId, required String mode}) => _mutate(
         (s, c, _) => MapCommands.travelTo(base: s, content: c, targetId: targetId, mode: mode),
       );

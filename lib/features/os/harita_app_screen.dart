@@ -3,6 +3,7 @@ import 'dart:io' show gzip;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +17,7 @@ import '../../domain/commands/map_commands.dart';
 import '../../domain/content/content_models.dart';
 import '../../domain/entities/world_map.dart';
 import '../../domain/map/map_travel.dart';
+import '../../domain/map/osm_building.dart';
 import '../../domain/map/poi_hours.dart';
 import '../../domain/map/route_graph.dart';
 import '../shared/soft_widgets.dart';
@@ -67,13 +69,106 @@ const double _detailed2_5dZoom = 1.3;
 // üzerindeki ayak izleri çizilerek hem görüntü sadeleşir hem çizim hızlanır.
 const double _coarseBuildingMinPx = 0.4;
 
-/// Ham harita verisinin bellekte sıkıştırılmış hali. JSON'daki 19 MB'lık
+/// Tek bir OSM binasının oyun içi kimliği, türü ve konumu. Haritadaki tüm
+/// binalar seçilebilir, satın alınabilir ve en yüksek yakınlaştırmada ikonla
+/// gösterilir.
+class _MapBuilding {
+  const _MapBuilding({
+    required this.index,
+    required this.osmId,
+    required this.name,
+    required this.kind,
+    required this.areaM2,
+    required this.street,
+    required this.levels,
+    required this.lat,
+    required this.lon,
+  });
+
+  final int index;
+  final int osmId;
+  final String name;
+  final String kind;
+  final int areaM2;
+  final String street;
+  final int levels;
+  final double lat;
+  final double lon;
+
+  String get id => 'osm_$osmId';
+  String get kindLabel => osmBuildingKindLabel(kind);
+  String get displayName => name.isNotEmpty ? name : '$kindLabel #${index + 1}';
+  int get priceKurus => OsmBuildingMath.priceKurus(areaM2: areaM2, kind: kind);
+}
+
+String osmBuildingKindLabel(String kind) {
+  switch (kind) {
+    case 'apartments':
+      return 'Apartman';
+    case 'house':
+    case 'detached':
+      return 'Müstakil ev';
+    case 'residential':
+      return 'Konut';
+    case 'dormitory':
+      return 'Yurt';
+    case 'commercial':
+      return 'Ticari bina';
+    case 'retail':
+      return 'Mağaza';
+    case 'office':
+      return 'Ofis';
+    case 'hotel':
+      return 'Otel';
+    case 'industrial':
+      return 'Sanayi binası';
+    case 'warehouse':
+      return 'Depo';
+    case 'school':
+      return 'Okul';
+    case 'university':
+    case 'college':
+      return 'Üniversite';
+    case 'kindergarten':
+      return 'Anaokulu';
+    case 'hospital':
+      return 'Hastane';
+    case 'mosque':
+      return 'Cami';
+    case 'church':
+      return 'Kilise';
+    case 'train_station':
+    case 'transportation':
+      return 'İstasyon';
+    case 'public':
+    case 'government':
+      return 'Kamu binası';
+    case 'construction':
+      return 'İnşaat';
+    case 'roof':
+      return 'Çatı';
+    case 'carport':
+    case 'parking':
+      return 'Otopark';
+    case 'shed':
+      return 'Kulübe';
+    case 'service':
+      return 'Hizmet binası';
+    case 'yes':
+      return 'Bina';
+    default:
+      return 'Bina';
+  }
+}
+
+/// Ham harita verisinin bellekte sıkıştırılmış hali. JSON'daki büyük
 /// listeler çözüldükten sonra koordinatlar `Float32List` içine kopyalanır ve
 /// ham ağaç serbest bırakılır.
 class _MapSource {
   _MapSource({
     required this.bounds,
     required this.districts,
+    required this.buildings,
     required this.buildingCoords,
     required this.buildingOffsets,
     required this.roadCoords,
@@ -83,6 +178,7 @@ class _MapSource {
 
   final List<dynamic> bounds;
   final List<dynamic> districts;
+  final List<_MapBuilding> buildings;
   final Float32List buildingCoords;
   final Int32List buildingOffsets;
   final Float32List roadCoords;
@@ -91,20 +187,47 @@ class _MapSource {
 
   factory _MapSource.fromMap(Map<String, dynamic> map) {
     final rawBuildings = (map['buildings'] as List?) ?? const [];
+    final rawMeta = (map['buildingMeta'] as List?) ?? const [];
     var totalPoints = 0;
     for (final b in rawBuildings) {
       totalPoints += (b as List).length ~/ 2;
     }
     final bCoords = Float32List(totalPoints * 2);
     final bOffsets = Int32List(rawBuildings.length + 1);
+    final buildings = <_MapBuilding>[];
     var bp = 0;
     for (var i = 0; i < rawBuildings.length; i++) {
       bOffsets[i] = bp;
       final b = rawBuildings[i] as List;
       final n = b.length ~/ 2;
-      for (var j = 0; j < n * 2; j++) {
-        bCoords[bp * 2 + j] = (b[j] as num).toDouble();
+      var lonSum = 0.0;
+      var latSum = 0.0;
+      for (var j = 0; j < n; j++) {
+        final lon = (b[j * 2] as num).toDouble();
+        final lat = (b[j * 2 + 1] as num).toDouble();
+        bCoords[bp * 2 + j * 2] = lon;
+        bCoords[bp * 2 + j * 2 + 1] = lat;
+        lonSum += lon;
+        latSum += lat;
       }
+      final meta = i < rawMeta.length ? rawMeta[i] as List : null;
+      final osmId = meta != null && meta.isNotEmpty ? (meta[0] as num).toInt() : 1000000 + i;
+      final name = meta != null && meta.length > 1 ? '${meta[1]}' : '';
+      final kind = meta != null && meta.length > 2 ? '${meta[2]}' : 'yes';
+      final area = meta != null && meta.length > 3 ? (meta[3] as num).toInt() : 0;
+      final street = meta != null && meta.length > 4 ? '${meta[4]}' : '';
+      final levels = meta != null && meta.length > 5 ? (meta[5] as num).toInt() : 0;
+      buildings.add(_MapBuilding(
+        index: i,
+        osmId: osmId,
+        name: name,
+        kind: kind,
+        areaM2: area,
+        street: street,
+        levels: levels,
+        lat: n > 0 ? latSum / n : 0,
+        lon: n > 0 ? lonSum / n : 0,
+      ));
       bp += n;
     }
     bOffsets[rawBuildings.length] = bp;
@@ -135,6 +258,7 @@ class _MapSource {
     return _MapSource(
       bounds: (map['bounds'] as List).cast<num>().toList(growable: false),
       districts: (map['districts'] as List?) ?? const [],
+      buildings: buildings,
       buildingCoords: bCoords,
       buildingOffsets: bOffsets,
       roadCoords: rCoords,
@@ -161,6 +285,8 @@ class _MapGeometry {
     required this.roadCasings,
     required this.bldXY,
     required this.bldOffsets,
+    required this.bldBounds,
+    required this.bldCentroidXY,
     required this.buildingTiles,
     required this.segXY,
     required this.segClasses,
@@ -183,6 +309,9 @@ class _MapGeometry {
 
   final Float32List bldXY;
   final Int32List bldOffsets;
+  // Bina başına sahne koordinatında sınır kutusu (4) ve merkez (2).
+  final Float32List bldBounds;
+  final Float32List bldCentroidXY;
   final List<List<int>?> buildingTiles;
   final Float32List segXY;
   final Uint8List segClasses;
@@ -229,6 +358,9 @@ class _MapGeometry {
     final rows = (proj.size.height / _mapTileSize).ceil().clamp(1, 100000);
     final buildingTiles = List<List<int>?>.filled(cols * rows, null);
     final bldXY = Float32List(src.buildingCoords.length);
+    final nBuildings = src.buildingOffsets.length - 1;
+    final bldBounds = Float32List(nBuildings * 4);
+    final bldCentroidXY = Float32List(nBuildings * 2);
     final base = Path();
     final side = Path();
     final roof = Path();
@@ -236,24 +368,33 @@ class _MapGeometry {
     final coarseSide = Path();
     final coarseRoof = Path();
 
-    final nBuildings = src.buildingOffsets.length - 1;
     for (var i = 0; i < nBuildings; i++) {
       final start = src.buildingOffsets[i];
       final end = src.buildingOffsets[i + 1];
       if (end - start < 3) continue;
       var minX = double.infinity, maxX = -double.infinity;
       var minY = double.infinity, maxY = -double.infinity;
+      var sumX = 0.0, sumY = 0.0;
       for (var k = start; k < end; k++) {
         final lon = src.buildingCoords[k * 2];
         final lat = src.buildingCoords[k * 2 + 1];
         final o = proj.project(lon, lat);
         bldXY[k * 2] = o.dx;
         bldXY[k * 2 + 1] = o.dy;
+        sumX += o.dx;
+        sumY += o.dy;
         if (o.dx < minX) minX = o.dx;
         if (o.dx > maxX) maxX = o.dx;
         if (o.dy < minY) minY = o.dy;
         if (o.dy > maxY) maxY = o.dy;
       }
+      bldBounds[i * 4] = minX;
+      bldBounds[i * 4 + 1] = minY;
+      bldBounds[i * 4 + 2] = maxX;
+      bldBounds[i * 4 + 3] = maxY;
+      final count = end - start;
+      bldCentroidXY[i * 2] = sumX / count;
+      bldCentroidXY[i * 2 + 1] = sumY / count;
       _addPoly(base, bldXY, start, end, 0, 0);
       final w = maxX - minX;
       final h = maxY - minY;
@@ -329,6 +470,8 @@ class _MapGeometry {
       roadCasings: roadCasings,
       bldXY: bldXY,
       bldOffsets: src.buildingOffsets,
+      bldBounds: bldBounds,
+      bldCentroidXY: bldCentroidXY,
       buildingTiles: buildingTiles,
       segXY: segXY,
       segClasses: segClasses,
@@ -368,6 +511,42 @@ class _MapGeometry {
     }
     _roadPathCache[tileIndex] = paths;
     return paths;
+  }
+
+  /// Bir noktanın bina ayak izinin içinde olup olmadığını (ışın atma) döndürür.
+  bool containsBuildingPoint(int buildingIndex, Offset point) {
+    final start = bldOffsets[buildingIndex];
+    final end = bldOffsets[buildingIndex + 1];
+    if (end - start < 3) return false;
+    var inside = false;
+    var j = end - 1;
+    for (var k = start; k < end; k++) {
+      final xi = bldXY[k * 2];
+      final yi = bldXY[k * 2 + 1];
+      final xj = bldXY[j * 2];
+      final yj = bldXY[j * 2 + 1];
+      if (((yi > point.dy) != (yj > point.dy)) && (point.dx < (xj - xi) * (point.dy - yi) / (yj - yi) + xi)) {
+        inside = !inside;
+      }
+      j = k;
+    }
+    return inside;
+  }
+
+  /// Görünür karedeki karolarda bulunan bina indeksleri.
+  List<int> visibleBuildingIndices(Rect sceneRect) {
+    final result = <int>[];
+    final minTx = ((sceneRect.left - _mapTileSize) / _mapTileSize).floor().clamp(0, cols - 1);
+    final maxTx = ((sceneRect.right + _mapTileSize) / _mapTileSize).floor().clamp(0, cols - 1);
+    final minTy = ((sceneRect.top - _mapTileSize) / _mapTileSize).floor().clamp(0, rows - 1);
+    final maxTy = ((sceneRect.bottom + _mapTileSize) / _mapTileSize).floor().clamp(0, rows - 1);
+    for (var ty = minTy; ty <= maxTy; ty++) {
+      for (var tx = minTx; tx <= maxTx; tx++) {
+        final list = buildingTiles[ty * cols + tx];
+        if (list != null) result.addAll(list);
+      }
+    }
+    return result;
   }
 
   /// Görünür sahne dikdörtgenine komşu karolardaki binaların birleşik yolu.
@@ -440,6 +619,90 @@ class _PlaceTarget {
   final double lat;
   final double lon;
   final bool isBuilding;
+}
+
+IconData _osmBuildingIcon(String kind) {
+  switch (kind) {
+    case 'apartments':
+    case 'residential':
+    case 'dormitory':
+      return Icons.apartment_rounded;
+    case 'house':
+    case 'detached':
+      return Icons.home_rounded;
+    case 'commercial':
+    case 'retail':
+    case 'shop':
+    case 'mall':
+      return Icons.storefront_rounded;
+    case 'office':
+      return Icons.business_rounded;
+    case 'hotel':
+      return Icons.hotel_rounded;
+    case 'industrial':
+    case 'warehouse':
+      return Icons.factory_rounded;
+    case 'school':
+    case 'university':
+    case 'college':
+    case 'kindergarten':
+      return Icons.school_rounded;
+    case 'hospital':
+      return Icons.local_hospital_rounded;
+    case 'mosque':
+    case 'church':
+    case 'synagogue':
+      return Icons.account_balance_rounded;
+    case 'train_station':
+    case 'transportation':
+      return Icons.train_rounded;
+    case 'construction':
+      return Icons.construction_rounded;
+    case 'carport':
+    case 'parking':
+      return Icons.local_parking_rounded;
+    default:
+      return Icons.home_work_rounded;
+  }
+}
+
+Color _osmBuildingColor(String kind) {
+  switch (kind) {
+    case 'commercial':
+    case 'retail':
+    case 'shop':
+    case 'mall':
+      return const Color(0xFF7A4FD0);
+    case 'office':
+      return const Color(0xFF2F6FED);
+    case 'hotel':
+      return const Color(0xFFD9534F);
+    case 'industrial':
+    case 'warehouse':
+      return const Color(0xFF8A6A4F);
+    case 'school':
+    case 'university':
+    case 'college':
+    case 'kindergarten':
+      return const Color(0xFF3FA35A);
+    case 'hospital':
+      return const Color(0xFFD9534F);
+    case 'mosque':
+    case 'church':
+    case 'synagogue':
+      return const Color(0xFF1C8F7A);
+    case 'train_station':
+    case 'transportation':
+      return const Color(0xFF3A6FA8);
+    case 'construction':
+      return const Color(0xFFB85A16);
+    case 'apartments':
+    case 'residential':
+    case 'dormitory':
+      return const Color(0xFFE07A3F);
+    default:
+      return const Color(0xFF6E7B6E);
+  }
 }
 
 Color _poiColor(String category) {
@@ -545,6 +808,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
   RoutePath? _route;
   List<_MapPoi> _pois = const [];
   BuildingDef? _selected;
+  _MapBuilding? _selectedOsm;
   _MapPoi? _selectedPoi;
   _PlaceTarget? _routeTarget;
   String _travelMode = 'walk';
@@ -560,6 +824,9 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
   Size _geometrySize = Size.zero;
   double _lastNotifyScale = 1;
   int _lastScaleBucket = 0;
+  double _gestureStartScale = 1;
+  double _gestureStartRotation = 0;
+  Offset _gestureStartFocalScene = Offset.zero;
 
   static const _storeLon = 29.0300;
   static const _storeLat = 40.9900;
@@ -658,18 +925,17 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
   /// [focal] (harita alanına göre ekran pikseli) noktasını sabit tutarak
   /// verilen orana yakınlaştırır; hedef matris sınırlar içine kıstırılır.
   Matrix4 _zoomedMatrix(Matrix4 base, double factor, Offset focal) {
-    final size = _mapSize;
     final current = base.getMaxScaleOnAxis();
     final next = (current * factor).clamp(_minScale, _maxScale);
+    final rotation = _matrixRotation(base);
     final inverse = Matrix4.copy(base)..invert();
     final scene = MatrixUtils.transformPoint(inverse, focal);
-    final tx = (focal.dx - scene.dx * next).clamp(size.width - size.width * next, 0.0);
-    final ty = (focal.dy - scene.dy * next).clamp(size.height - size.height * next, 0.0);
-    return Matrix4.identity()
-      ..setEntry(0, 0, next)
-      ..setEntry(1, 1, next)
-      ..setEntry(0, 3, tx)
-      ..setEntry(1, 3, ty);
+    return _clampMatrix(_similarityMatrix(
+      scale: next,
+      rotation: rotation,
+      scenePoint: scene,
+      screenPoint: focal,
+    ));
   }
 
   void _zoomBy(double factor, {Offset? focal}) {
@@ -688,7 +954,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
       // Ayrıntılı OSM vektör verisi (binalar, yollar, POI'ler) sıkıştırılmış
       // olarak gelir; JSON çözülüp koordinatlar Float32List'e kopyalanınca
       // büyük geçici ağaç serbest bırakılır.
-      final rawBytes = await rootBundle.load('assets/map/istanbul_map.json.gz');
+      final rawBytes = await rootBundle.load('assets/map/kadikoy_map.json.gz');
       final rawMap = utf8.decode(
         gzip.decode(rawBytes.buffer.asUint8List(rawBytes.offsetInBytes, rawBytes.lengthInBytes)),
       );
@@ -706,7 +972,13 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
           name: '${p[3]}',
         ));
       }
-      pois.addAll(_syntheticPois);
+      final rawBounds = (map['bounds'] as List).cast<num>();
+      final minLon = rawBounds[0].toDouble();
+      final minLat = rawBounds[1].toDouble();
+      final maxLon = rawBounds[2].toDouble();
+      final maxLat = rawBounds[3].toDouble();
+      // Sentetik POI'ler yalnızca haritanın kapsadığı ilçe sınırlarındaysa eklenir.
+      pois.addAll(_syntheticPois.where((p) => p.lon >= minLon && p.lon <= maxLon && p.lat >= minLat && p.lat <= maxLat));
       final source = _MapSource.fromMap(map);
       if (!mounted) return;
       setState(() {
@@ -783,18 +1055,18 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
     final wm = session.state.worldMap;
     final proj = _MapProjection(bounds, _mapSize);
     final p = proj.project(wm.lon, wm.lat);
-    // İlk açılışta yakın çevre (1.8×); konum butonu mevcut zoom'u korur.
-    final current = (_zoomTarget ?? _transform.value).getMaxScaleOnAxis();
-    final scale = animate ? (current < 1.8 ? 1.8 : current.clamp(1.8, _maxScale)) : 1.8;
-    final maxX = _mapSize.width - _mapSize.width * scale;
-    final maxY = _mapSize.height - _mapSize.height * scale;
-    final tx = (_mapSize.width / 2 - p.dx * scale).clamp(maxX, 0.0);
-    final ty = (_mapSize.height / 2 - p.dy * scale).clamp(maxY, 0.0);
-    final m = Matrix4.identity()
-      ..setEntry(0, 0, scale)
-      ..setEntry(1, 1, scale)
-      ..setEntry(0, 3, tx)
-      ..setEntry(1, 3, ty);
+    // İlk açılışta yakın çevre (1.8×); konum butonu mevcut zoom ve dönüşü korur.
+    final current = _zoomTarget ?? _transform.value;
+    final currentScale = current.getMaxScaleOnAxis();
+    final scale = animate ? (currentScale < 1.8 ? 1.8 : currentScale.clamp(1.8, _maxScale)) : 1.8;
+    final rotation = animate ? _matrixRotation(current) : 0.0;
+    final center = Offset(_mapSize.width / 2, _mapSize.height / 2);
+    final m = _clampMatrix(_similarityMatrix(
+      scale: scale,
+      rotation: rotation,
+      scenePoint: p,
+      screenPoint: center,
+    ));
     _restoreActiveRoute();
     if (animate) {
       _animateTo(m);
@@ -807,6 +1079,110 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
   void _resetView() {
     _zoomTarget = null;
     _animateTo(Matrix4.identity());
+  }
+
+  /// Verilen ölçek ve dönüşle, [scenePoint] sahne noktasını [screenPoint]
+  /// ekran noktasına oturtan benzerlik matrisini kurar.
+  Matrix4 _similarityMatrix({
+    required double scale,
+    required double rotation,
+    required Offset scenePoint,
+    required Offset screenPoint,
+  }) {
+    final cosR = math.cos(rotation);
+    final sinR = math.sin(rotation);
+    final a = scale * cosR;
+    final b = -scale * sinR;
+    final c = scale * sinR;
+    final d = scale * cosR;
+    final tx = screenPoint.dx - (a * scenePoint.dx + b * scenePoint.dy);
+    final ty = screenPoint.dy - (c * scenePoint.dx + d * scenePoint.dy);
+    return Matrix4.identity()
+      ..setEntry(0, 0, a)
+      ..setEntry(0, 1, b)
+      ..setEntry(0, 3, tx)
+      ..setEntry(1, 0, c)
+      ..setEntry(1, 1, d)
+      ..setEntry(1, 3, ty);
+  }
+
+  double _matrixRotation(Matrix4 m) => math.atan2(m.entry(1, 0), m.entry(0, 0));
+
+  /// Görünüm merkezinin harita dışına kaymasını engeller; dönüşü korur.
+  Matrix4 _clampMatrix(Matrix4 m) {
+    if (_mapSize == Size.zero) return m;
+    final scale = m.getMaxScaleOnAxis();
+    final rotation = _matrixRotation(m);
+    if ((scale - _minScale).abs() < 0.01 && rotation.abs() < 0.01) {
+      return Matrix4.identity();
+    }
+    final center = Offset(_mapSize.width / 2, _mapSize.height / 2);
+    final inverse = Matrix4.copy(m)..invert();
+    final scene = MatrixUtils.transformPoint(inverse, center);
+    final cx = scene.dx.clamp(0.0, _mapSize.width);
+    final cy = scene.dy.clamp(0.0, _mapSize.height);
+    if ((cx - scene.dx).abs() < 0.001 && (cy - scene.dy).abs() < 0.001) return m;
+    final mapped = MatrixUtils.transformPoint(m, Offset(cx, cy));
+    final dx = center.dx - mapped.dx;
+    final dy = center.dy - mapped.dy;
+    return Matrix4.copy(m)
+      ..setEntry(0, 3, m.entry(0, 3) + dx)
+      ..setEntry(1, 3, m.entry(1, 3) + dy);
+  }
+
+  void _onScaleStart(ScaleStartDetails details) {
+    _zoomAnim?.stop();
+    _zoomTarget = null;
+    final m = _transform.value;
+    final inverse = Matrix4.copy(m)..invert();
+    _gestureStartFocalScene = MatrixUtils.transformPoint(inverse, details.localFocalPoint);
+    _gestureStartScale = m.getMaxScaleOnAxis();
+    _gestureStartRotation = _matrixRotation(m);
+  }
+
+  void _onScaleUpdate(ScaleUpdateDetails details) {
+    final scale = (_gestureStartScale * details.scale).clamp(_minScale, _maxScale);
+    final rotation = _gestureStartRotation + details.rotation;
+    final m = _similarityMatrix(
+      scale: scale,
+      rotation: rotation,
+      scenePoint: _gestureStartFocalScene,
+      screenPoint: details.localFocalPoint,
+    );
+    _transform.value = _clampMatrix(m);
+  }
+
+  void _onScaleEnd(ScaleEndDetails details) {
+    _forceMapRepaint();
+  }
+
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (event is PointerScrollEvent) {
+      final factor = math.exp(-event.scrollDelta.dy / 240);
+      if ((factor - 1).abs() < 0.001) return;
+      _zoomBy(factor, focal: event.localPosition);
+    } else if (event is PointerScaleEvent) {
+      if ((event.scale - 1).abs() < 0.001) return;
+      _zoomBy(event.scale, focal: event.localPosition);
+    }
+  }
+
+  /// Haritayı görünüm merkezi etrafında [radians] kadar döndürür.
+  void _rotateBy(double radians) {
+    final size = _mapSize;
+    if (size == Size.zero) return;
+    final base = _zoomTarget ?? _transform.value;
+    final scale = base.getMaxScaleOnAxis();
+    final rotation = _matrixRotation(base) + radians;
+    final center = Offset(size.width / 2, size.height / 2);
+    final inverse = Matrix4.copy(base)..invert();
+    final scene = MatrixUtils.transformPoint(inverse, center);
+    _animateTo(_clampMatrix(_similarityMatrix(
+      scale: scale,
+      rotation: rotation,
+      scenePoint: scene,
+      screenPoint: center,
+    )));
   }
 
   _MapPoi? _nearestTransit(double lat, double lon) {
@@ -845,6 +1221,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
     setState(() {
       _routeTarget = target;
       _selectedPoi = null;
+      _selectedOsm = null;
       _travelMode = 'walk';
       _paymentMethod = MapCommands.payCash;
       _transitBoard = board == null ? null : '${board.name} (${_transitLineLabel(board)})';
@@ -910,6 +1287,47 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
         _PlaceTarget(id: b.id, name: b.name, lat: b.lat, lon: b.lon, isBuilding: true),
       );
 
+  _MapBuilding? _hitOsmBuilding(Offset scene, double scale) {
+    final geometry = _geometry;
+    final source = _source;
+    if (geometry == null || source == null) return null;
+    final buildings = source.buildings;
+    final n = buildings.length;
+    if (n == 0) return null;
+    final bounds = geometry.bldBounds;
+    var bestIndex = -1;
+    var bestArea = 1 << 60;
+    // Önce dokunulan noktayı içeren ayak izi aranır (en küçük alanlısı).
+    for (var i = 0; i < n; i++) {
+      final b = i * 4;
+      if (scene.dx < bounds[b] || scene.dx > bounds[b + 2] || scene.dy < bounds[b + 1] || scene.dy > bounds[b + 3]) {
+        continue;
+      }
+      if (geometry.containsBuildingPoint(i, scene)) {
+        final area = buildings[i].areaM2;
+        if (area < bestArea) {
+          bestArea = area;
+          bestIndex = i;
+        }
+      }
+    }
+    if (bestIndex >= 0) return buildings[bestIndex];
+    // Küçük binalarda / uzak zoom'da merkeze ekran pikseli cinsinden yakınlık.
+    final maxDist = 22 / scale;
+    var bestD2 = maxDist * maxDist;
+    final centroids = geometry.bldCentroidXY;
+    for (var i = 0; i < n; i++) {
+      final dx = centroids[i * 2] - scene.dx;
+      final dy = centroids[i * 2 + 1] - scene.dy;
+      final d2 = dx * dx + dy * dy;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestIndex = i;
+      }
+    }
+    return bestIndex >= 0 ? buildings[bestIndex] : null;
+  }
+
   void _onTapUp(TapUpDetails details) {
     final bounds = _bounds;
     if (bounds == null || _mapSize == Size.zero) return;
@@ -923,6 +1341,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
     if ((storePos - scene).distance <= 22 / scale) {
       setState(() {
         _selected = null;
+        _selectedOsm = null;
         _selectedPoi = null;
       });
       _showOwnStoreSheet();
@@ -941,36 +1360,77 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
     if (best != null) {
       setState(() {
         _selected = best;
+        _selectedOsm = null;
         _selectedPoi = null;
       });
       _showBuildingSheet(best);
       return;
     }
-    // POI'ler haritada sürekli nokta olarak görünmez; dokunulan yere yakın bir
-    // POI varsa seçilir ve tek nokta olarak gösterilir.
-    _MapPoi? bestPoi;
-    var bestPoiDist = 22 / scale;
-    for (final poi in _pois) {
-      final p = proj.project(poi.lon, poi.lat);
-      final d = (p - scene).distance;
-      if (d < bestPoiDist) {
-        bestPoiDist = d;
-        bestPoi = poi;
+    _MapPoi? findPoi() {
+      _MapPoi? bestPoi;
+      var bestPoiDist = 22 / scale;
+      for (final poi in _pois) {
+        final p = proj.project(poi.lon, poi.lat);
+        final d = (p - scene).distance;
+        if (d < bestPoiDist) {
+          bestPoiDist = d;
+          bestPoi = poi;
+        }
       }
+      return bestPoi;
     }
-    if (bestPoi != null) {
+
+    void selectPoi(_MapPoi poi) {
       setState(() {
-        _selectedPoi = bestPoi;
+        _selectedPoi = poi;
         _selected = null;
+        _selectedOsm = null;
       });
-      _showPoiSheet(bestPoi);
-      return;
+      _showPoiSheet(poi);
     }
-    // Boş bir yere dokununca seçim işareti kaldırılır.
-    if (_selected != null || _selectedPoi != null) {
+
+    void selectOsm(_MapBuilding osm) {
       setState(() {
         _selected = null;
         _selectedPoi = null;
+        _selectedOsm = osm;
+      });
+      _showOsmBuildingSheet(osm);
+    }
+
+    // Uzak zoom'da binalar önceliklidir (POI'ler görünmez noktalar olduğundan
+    // her dokunuşu kapmamalı); yakından bakışta POI'ler önce gelir, böylece
+    // kafe/market/banka gibi noktalar bina içinde olsa da seçilebilir.
+    if (scale >= _tilePathZoom) {
+      final poi = findPoi();
+      if (poi != null) {
+        selectPoi(poi);
+        return;
+      }
+      final osm = _hitOsmBuilding(scene, scale);
+      if (osm != null) {
+        selectOsm(osm);
+        return;
+      }
+    } else {
+      // Haritadaki herhangi bir OSM binası: ayak izine veya merkeze dokunma.
+      final osm = _hitOsmBuilding(scene, scale);
+      if (osm != null) {
+        selectOsm(osm);
+        return;
+      }
+      final poi = findPoi();
+      if (poi != null) {
+        selectPoi(poi);
+        return;
+      }
+    }
+    // Boş bir yere dokununca seçim işareti kaldırılır.
+    if (_selected != null || _selectedPoi != null || _selectedOsm != null) {
+      setState(() {
+        _selected = null;
+        _selectedPoi = null;
+        _selectedOsm = null;
       });
     }
   }
@@ -1524,6 +1984,117 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
     );
   }
 
+  Future<void> _showOsmBuildingSheet(_MapBuilding b) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final session = ref.watch(gameSessionProvider).valueOrNull ?? widget.session;
+        final owned = session.state.worldMap.owns(b.id);
+        final price = b.priceKurus;
+        return Container(
+          key: const Key('map_osm_building_sheet'),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 26),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(color: _osmBuildingColor(b.kind), shape: BoxShape.circle),
+                    child: Icon(_osmBuildingIcon(b.kind), size: 18, color: Colors.white),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(b.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFF1F2A21))),
+                        Text('Kadıköy · ${b.kindLabel} · ${b.areaM2} m²', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF6E7B6E))),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: const Color(0xFFF3F5EA), borderRadius: BorderRadius.circular(14)),
+                child: Column(
+                  children: [
+                    _InfoRow(label: 'Tür', value: b.kindLabel),
+                    _InfoRow(label: 'Alan', value: '${b.areaM2} m²'),
+                    if (b.levels > 0) _InfoRow(label: 'Kat sayısı', value: '${b.levels} kat'),
+                    if (b.street.isNotEmpty) _InfoRow(label: 'Adres', value: b.street),
+                    _InfoRow(label: 'Konum', value: '${b.lat.toStringAsFixed(5)}, ${b.lon.toStringAsFixed(5)}'),
+                    if (!owned) _InfoRow(label: 'Satış fiyatı', value: formatMoney(price, whole: true)),
+                  ],
+                ),
+              ),
+              if (owned) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(color: const Color(0xFFE3F4E8), borderRadius: BorderRadius.circular(12)),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.verified_rounded, size: 17, color: Color(0xFF1C8F62)),
+                      SizedBox(width: 6),
+                      Text('Bu bina senin', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF1C8F62))),
+                    ],
+                  ),
+                ),
+              ] else ...[
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  key: const Key('osm_buy_button'),
+                  onPressed: () async {
+                    final result = await ref.read(gameSessionProvider.notifier).buyOsmBuilding(
+                          buildingId: b.id,
+                          name: b.displayName,
+                          areaM2: b.areaM2,
+                          kind: b.kind,
+                        );
+                    if (ctx.mounted) Navigator.of(ctx).pop();
+                    if (!mounted) return;
+                    showAppSnack(context, result.message, error: !result.ok);
+                  },
+                  icon: const Icon(Icons.shopping_cart_checkout_rounded, size: 18),
+                  label: Text('Satın Al · ${formatMoney(price, whole: true)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB85A16), foregroundColor: Colors.white, minimumSize: const Size(0, 44)),
+                ),
+              ],
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                key: const Key('osm_go_button'),
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  _setRoute(_PlaceTarget(id: b.id, name: b.displayName, lat: b.lat, lon: b.lon, isBuilding: false));
+                },
+                icon: const Icon(Icons.directions_walk_rounded, size: 18),
+                label: const Text('Buraya Git', style: TextStyle(fontWeight: FontWeight.w800)),
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1C8F7A), foregroundColor: Colors.white, minimumSize: const Size(0, 42)),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+                child: const Text('Kapat'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   static String _kindLabel(String kind) {
     switch (kind) {
       case 'ev':
@@ -1597,64 +2168,74 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
                 _geometrySize = size;
               }
               final geometry = _geometry!;
-              return Stack(
-                children: [
-                  Positioned.fill(
-                    child: GestureDetector(
-                      key: const Key('harita_map'),
-                      onTapUp: _onTapUp,
-                      child: InteractiveViewer(
-                        transformationController: _transform,
-                        minScale: _minScale,
-                        maxScale: _maxScale,
-                        scaleFactor: 160,
-                        trackpadScrollCausesScale: true,
-                        onInteractionStart: (_) {
-                          _zoomAnim?.stop();
-                          _zoomTarget = null;
-                        },
-                        onInteractionEnd: (_) => _forceMapRepaint(),
-                        child: RepaintBoundary(
-                          child: SizedBox(
-                            width: size.width,
-                            height: size.height,
-                            child: CustomPaint(
-                              painter: _MapPainter(
-                                geometry: geometry,
-                                transform: _transform,
-                                repaint: _mapRepaint,
+              return GestureDetector(
+                key: const Key('harita_map'),
+                behavior: HitTestBehavior.opaque,
+                onTapUp: _onTapUp,
+                onScaleStart: _onScaleStart,
+                onScaleUpdate: _onScaleUpdate,
+                onScaleEnd: _onScaleEnd,
+                child: Listener(
+                  onPointerSignal: _onPointerSignal,
+                  child: ClipRect(
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: AnimatedBuilder(
+                            animation: _transform,
+                            builder: (context, child) => Transform(
+                              transform: _transform.value,
+                              alignment: Alignment.topLeft,
+                              transformHitTests: false,
+                              child: child,
+                            ),
+                            child: RepaintBoundary(
+                              child: SizedBox(
+                                width: size.width,
+                                height: size.height,
+                                child: CustomPaint(
+                                  painter: _MapPainter(
+                                    geometry: geometry,
+                                    transform: _transform,
+                                    repaint: _mapRepaint,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                  ),
-                  // İşaretçiler, etiketler ve rota; yakınlaştırmadan bağımsız
-                  // olarak sabit ekran boyutunda, haritanın üzerine çizilir.
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: AnimatedBuilder(
-                        animation: _transform,
-                        builder: (context, _) => CustomPaint(
-                          painter: _MapOverlayPainter(
-                            projection: proj,
-                            matrix: _transform.value,
-                            selected: _selected,
-                            selectedPoi: _selectedPoi,
-                            routeTarget: painterTarget,
-                            route: painterRoute,
-                            storeLat: _storeLat,
-                            storeLon: _storeLon,
-                            playerLat: displayLat,
-                            playerLon: displayLon,
-                            ownedIds: session.state.worldMap.ownedBuildingIds.toSet(),
+                        // İşaretçiler, etiketler, bina ikonları ve rota; yakınlaştırmadan
+                        // bağımsız olarak sabit ekran boyutunda haritanın üzerine çizilir.
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: AnimatedBuilder(
+                              animation: _transform,
+                              builder: (context, _) => CustomPaint(
+                                painter: _MapOverlayPainter(
+                                  projection: proj,
+                                  matrix: _transform.value,
+                                  selected: _selected,
+                                  selectedOsm: _selectedOsm,
+                                  selectedPoi: _selectedPoi,
+                                  routeTarget: painterTarget,
+                                  route: painterRoute,
+                                  storeLat: _storeLat,
+                                  storeLon: _storeLon,
+                                  playerLat: displayLat,
+                                  playerLon: displayLon,
+                                  ownedIds: session.state.worldMap.ownedBuildingIds.toSet(),
+                                  geometry: geometry,
+                                  buildings: source.buildings,
+                                  maxScale: _maxScale,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               );
             },
           ),
@@ -1671,6 +2252,8 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
                 _MapControlButton(key: const Key('map_zoom_in'), icon: Icons.add_rounded, tooltip: 'Yakınlaştır', onTap: () => _zoomBy(_zoomStep)),
                 const SizedBox(height: 6),
                 _MapControlButton(key: const Key('map_zoom_out'), icon: Icons.remove_rounded, tooltip: 'Uzaklaştır', onTap: () => _zoomBy(1 / _zoomStep)),
+                const SizedBox(height: 6),
+                _MapControlButton(key: const Key('map_rotate'), icon: Icons.rotate_right_rounded, tooltip: 'Haritayı döndür', onTap: () => _rotateBy(math.pi / 4)),
                 const SizedBox(height: 6),
                 _MapControlButton(key: const Key('map_locate'), icon: Icons.my_location_rounded, tooltip: 'Konumuma git', onTap: () => _focusOnPlayer()),
                 const SizedBox(height: 6),
@@ -1863,6 +2446,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
                                     if (result.ok) {
                                       setState(() {
                                         _selected = null;
+                                        _selectedOsm = null;
                                         _selectedPoi = null;
                                       });
                                     }
@@ -1902,7 +2486,7 @@ class _MapBadge extends StatelessWidget {
         children: [
           Icon(Icons.map_rounded, size: 15, color: Color(0xFF1C8F7A)),
           SizedBox(width: 5),
-          Text('İstanbul · 6 pilot ilçe', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1F2A21))),
+          Text('Kadıköy · İstanbul', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1F2A21))),
         ],
       ),
     );
@@ -2048,10 +2632,15 @@ class _MapPainter extends CustomPainter {
     final matrix = transform.value;
     final scale = matrix.getMaxScaleOnAxis();
     final inverse = Matrix4.copy(matrix)..invert();
-    final visible = Rect.fromPoints(
-      MatrixUtils.transformPoint(inverse, Offset.zero),
-      MatrixUtils.transformPoint(inverse, Offset(size.width, size.height)),
-    );
+    final c0 = MatrixUtils.transformPoint(inverse, Offset.zero);
+    final c1 = MatrixUtils.transformPoint(inverse, Offset(size.width, 0));
+    final c2 = MatrixUtils.transformPoint(inverse, Offset(size.width, size.height));
+    final c3 = MatrixUtils.transformPoint(inverse, Offset(0, size.height));
+    final minX = math.min(math.min(c0.dx, c1.dx), math.min(c2.dx, c3.dx));
+    final maxX = math.max(math.max(c0.dx, c1.dx), math.max(c2.dx, c3.dx));
+    final minY = math.min(math.min(c0.dy, c1.dy), math.min(c2.dy, c3.dy));
+    final maxY = math.max(math.max(c0.dy, c1.dy), math.max(c2.dy, c3.dy));
+    final visible = Rect.fromLTRB(minX, minY, maxX, maxY);
     final useTiles = scale >= _tilePathZoom;
 
     canvas.drawRect(Offset.zero & size, Paint()..color = _mapSea);
@@ -2141,6 +2730,7 @@ class _MapOverlayPainter extends CustomPainter {
     required this.projection,
     required this.matrix,
     required this.selected,
+    required this.selectedOsm,
     required this.selectedPoi,
     required this.routeTarget,
     required this.route,
@@ -2149,11 +2739,15 @@ class _MapOverlayPainter extends CustomPainter {
     required this.playerLat,
     required this.playerLon,
     required this.ownedIds,
+    required this.geometry,
+    required this.buildings,
+    required this.maxScale,
   });
 
   final _MapProjection projection;
   final Matrix4 matrix;
   final BuildingDef? selected;
+  final _MapBuilding? selectedOsm;
   final _MapPoi? selectedPoi;
   final _PlaceTarget? routeTarget;
   final RoutePath? route;
@@ -2162,45 +2756,112 @@ class _MapOverlayPainter extends CustomPainter {
   final double playerLat;
   final double playerLon;
   final Set<String> ownedIds;
+  final _MapGeometry geometry;
+  final List<_MapBuilding> buildings;
+  final double maxScale;
 
   Offset _screen(double lon, double lat) => MatrixUtils.transformPoint(matrix, projection.project(lon, lat));
+
+  /// En yüksek yakınlaştırmada görünür binalara tür ikonu çizer.
+  void _drawBuildingIcons(Canvas canvas, Size size) {
+    final scale = matrix.getMaxScaleOnAxis();
+    if (scale < maxScale * 0.97) return;
+    final inverse = Matrix4.copy(matrix)..invert();
+    final corners = [
+      MatrixUtils.transformPoint(inverse, Offset.zero),
+      MatrixUtils.transformPoint(inverse, Offset(size.width, 0)),
+      MatrixUtils.transformPoint(inverse, Offset(size.width, size.height)),
+      MatrixUtils.transformPoint(inverse, Offset(0, size.height)),
+    ];
+    var minX = double.infinity, minY = double.infinity;
+    var maxX = -double.infinity, maxY = -double.infinity;
+    for (final c in corners) {
+      if (c.dx < minX) minX = c.dx;
+      if (c.dx > maxX) maxX = c.dx;
+      if (c.dy < minY) minY = c.dy;
+      if (c.dy > maxY) maxY = c.dy;
+    }
+    final indices = geometry.visibleBuildingIndices(Rect.fromLTRB(minX, minY, maxX, maxY));
+    for (final i in indices) {
+      if (i < 0 || i >= buildings.length) continue;
+      final scene = Offset(geometry.bldCentroidXY[i * 2], geometry.bldCentroidXY[i * 2 + 1]);
+      final pos = MatrixUtils.transformPoint(matrix, scene);
+      if (pos.dx < -12 || pos.dx > size.width + 12 || pos.dy < -12 || pos.dy > size.height + 12) continue;
+      final b = buildings[i];
+      final color = _osmBuildingColor(b.kind);
+      canvas.drawCircle(pos, 9.5, Paint()..color = Colors.white.withValues(alpha: 0.95));
+      canvas.drawCircle(
+        pos,
+        9.5,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..color = color,
+      );
+      final icon = _osmBuildingIcon(b.kind);
+      final tp = TextPainter(
+        text: TextSpan(
+          text: String.fromCharCode(icon.codePoint),
+          style: TextStyle(fontFamily: icon.fontFamily, package: icon.fontPackage, fontSize: 11, height: 1.0, color: color),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, pos - Offset(tp.width / 2, tp.height / 2));
+    }
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     final white = Paint()..color = Colors.white;
     final playerPos = _screen(playerLon, playerLat);
 
-    // Rota, oyuncudan hedefe yol ağı boyunca (yoksa düz çizgi).
+    _drawBuildingIcons(canvas, size);
+
+    // Rota: yalnızca oyuncunun bulunduğu andan hedefe kalan yol çizilir;
+    // böylece hareket sırasında geçilen kısım arkada karışmaz.
     final target = routeTarget;
     if (target != null) {
       final targetPos = _screen(target.lon, target.lat);
-      final path = Path()..moveTo(playerPos.dx, playerPos.dy);
       final roadRoute = route;
       if (roadRoute != null && roadRoute.points.isNotEmpty) {
-        for (final pt in roadRoute.points) {
-          final o = _screen(pt.lon, pt.lat);
-          path.lineTo(o.dx, o.dy);
+        final pts = <Offset>[
+          for (final pt in roadRoute.points) _screen(pt.lon, pt.lat),
+          targetPos,
+        ];
+        var bestD2 = double.infinity;
+        var bestPoint = pts.first;
+        var bestSeg = 0;
+        for (var i = 0; i + 1 < pts.length; i++) {
+          final a = pts[i];
+          final b = pts[i + 1];
+          final abx = b.dx - a.dx;
+          final aby = b.dy - a.dy;
+          final len2 = abx * abx + aby * aby;
+          final t = len2 <= 0 ? 0.0 : (((playerPos.dx - a.dx) * abx + (playerPos.dy - a.dy) * aby) / len2).clamp(0.0, 1.0);
+          final qx = a.dx + abx * t;
+          final qy = a.dy + aby * t;
+          final dx = qx - playerPos.dx;
+          final dy = qy - playerPos.dy;
+          final d2 = dx * dx + dy * dy;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            bestPoint = Offset(qx, qy);
+            bestSeg = i;
+          }
         }
+        final path = Path()
+          ..moveTo(playerPos.dx, playerPos.dy)
+          ..lineTo(bestPoint.dx, bestPoint.dy);
+        for (var i = bestSeg + 1; i < pts.length; i++) {
+          path.lineTo(pts[i].dx, pts[i].dy);
+        }
+        _drawRoutePath(canvas, path);
+      } else {
+        final path = Path()
+          ..moveTo(playerPos.dx, playerPos.dy)
+          ..lineTo(targetPos.dx, targetPos.dy);
+        _drawRoutePath(canvas, path);
       }
-      path.lineTo(targetPos.dx, targetPos.dy);
-      canvas.drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 7
-          ..strokeJoin = StrokeJoin.round
-          ..strokeCap = StrokeCap.round
-          ..color = Colors.white.withValues(alpha: 0.9),
-      );
-      canvas.drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..color = const Color(0xFF1C8F7A)
-          ..strokeWidth = 4
-          ..strokeJoin = StrokeJoin.round
-          ..strokeCap = StrokeCap.round,
-      );
       canvas.drawCircle(targetPos, 8, white);
       canvas.drawCircle(targetPos, 5.5, Paint()..color = const Color(0xFF1C8F7A));
     }
@@ -2231,6 +2892,17 @@ class _MapOverlayPainter extends CustomPainter {
       canvas.drawCircle(o, 8, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = const Color(0xFF1F2A21));
     }
 
+    // Seçilen OSM binası tek nokta olarak işaretlenir.
+    final osm = selectedOsm;
+    if (osm != null) {
+      final o = _screen(osm.lon, osm.lat);
+      final color = _osmBuildingColor(osm.kind);
+      final isOwned = ownedIds.contains(osm.id);
+      canvas.drawCircle(o, 11, Paint()..color = isOwned ? const Color(0xFFF1C232) : Colors.white);
+      canvas.drawCircle(o, 8, Paint()..color = color);
+      canvas.drawCircle(o, 8, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = const Color(0xFF1F2A21));
+    }
+
     // Kendi dükkânın.
     final storePos = _screen(storeLon, storeLat);
     canvas.drawCircle(storePos, 9, white);
@@ -2242,6 +2914,27 @@ class _MapOverlayPainter extends CustomPainter {
     canvas.drawCircle(playerPos, 7, Paint()..color = const Color(0xFF1F2A21));
     canvas.drawCircle(playerPos, 2.6, white);
     _label(canvas, 'Sen', playerPos + const Offset(12, -9), const Color(0xFF1F2A21));
+  }
+
+  void _drawRoutePath(Canvas canvas, Path path) {
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 7
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round
+        ..color = Colors.white.withValues(alpha: 0.9),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = const Color(0xFF1C8F7A)
+        ..strokeWidth = 4
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round,
+    );
   }
 
   void _label(Canvas canvas, String text, Offset pos, Color color) {
@@ -2258,10 +2951,14 @@ class _MapOverlayPainter extends CustomPainter {
   bool shouldRepaint(covariant _MapOverlayPainter old) =>
       old.matrix != matrix ||
       old.selected != selected ||
+      old.selectedOsm != selectedOsm ||
       old.selectedPoi != selectedPoi ||
       old.routeTarget != routeTarget ||
       old.route != route ||
       old.playerLat != playerLat ||
       old.playerLon != playerLon ||
-      old.ownedIds.length != ownedIds.length;
+      old.ownedIds.length != ownedIds.length ||
+      old.geometry != geometry ||
+      old.buildings != buildings ||
+      old.maxScale != maxScale;
 }

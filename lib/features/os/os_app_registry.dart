@@ -64,7 +64,7 @@ const osCatalogApps = <OsAppDef>[
   OsAppDef(id: 'employees', title: 'Çalışanlar', icon: Icons.badge_rounded, foreground: Color(0xFF8E44AD), background: Color(0xFFF3E6FA), category: 'İş & Kariyer', description: 'Personel al, maaş ve moral yönet.'),
   OsAppDef(id: 'life', title: 'Yaşam', icon: Icons.favorite_rounded, foreground: Color(0xFFD14D8E), background: Color(0xFFFBE4F1), category: 'Yaşam', description: 'Enerji, moral, zaman blokları ve yakınların.'),
   OsAppDef(id: 'edevlet', title: 'e-Devlet', icon: Icons.verified_user_rounded, foreground: Color(0xFF2B5F9E), background: Color(0xFFE3EDF9), category: 'Sistem', description: 'Şirket kaydı, tapu ve resmi bilgiler.'),
-  OsAppDef(id: 'harita', title: 'Harita', icon: Icons.map_rounded, foreground: Color(0xFF1C8F7A), background: Color(0xFFDFF5EF), category: 'Yaşam', description: 'Gerçek yollu çevrimdışı İstanbul haritası; satılık binalar, POI ve rota.'),
+  OsAppDef(id: 'harita', title: 'Harita', icon: Icons.map_rounded, foreground: Color(0xFF1C8F7A), background: Color(0xFFDFF5EF), category: 'Yaşam', description: 'Gerçek yollu çevrimdışı Kadıköy haritası; tüm binalar seçilebilir ve satın alınabilir.'),
 ];
 
 List<OsAppDef> get osAllApps => [...osDockApps, ...osCatalogApps];
