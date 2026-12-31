@@ -346,4 +346,35 @@ void main() {
     expect(denied.ok, isFalse);
     expect(denied.message, contains('eylem'));
   });
+
+  test('controller: Vardiyaya Bekle mesai saatine kadar bekler ve vardiyayı otomatik başlatır', () async {
+    final repo = MemoryGameRepository(legacyHome: false);
+    final container = makeContainer(repo);
+    addTearDown(container.dispose);
+    final controller = container.read(gameSessionProvider.notifier);
+    await controller.newGame(1, seed: 42);
+    final content = loadTestContent();
+    final job = content.job('job_market_cashier');
+    final state = container.read(gameSessionProvider).value!.state;
+    state.career.employedJobId = job.id;
+    state.career.employedSinceDay = 1;
+    state.career.salaryBankId = 'bank_tarim';
+    state.banking.demandBalances['bank_tarim'] = 0;
+    state.worldMap.lat = job.workplaceLat;
+    state.worldMap.lon = job.workplaceLon;
+    state.time.absoluteGameMinutes = job.workStartMinute - 30;
+
+    final started = await controller.waitForShift();
+    expect(started.ok, isTrue);
+    final waiting = container.read(gameSessionProvider).value!.state;
+    expect(waiting.time.activeActionId, 'wait_shift');
+    expect(waiting.time.actionRemainingGameSeconds, 30 * 60);
+
+    controller.tickTime(const Duration(seconds: 1));
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    final after = container.read(gameSessionProvider).value!.state;
+    expect(after.time.minuteOfDay, job.workStartMinute);
+    expect(after.time.activeActionId, 'work_shift');
+    expect(after.time.actionRemainingGameSeconds, job.shiftMinutes * 60);
+  });
 }

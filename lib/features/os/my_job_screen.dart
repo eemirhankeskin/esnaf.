@@ -34,16 +34,15 @@ class _MyJobScreenState extends ConsumerState<MyJobScreen> {
     if (message.isNotEmpty) showAppSnack(context, message, error: !ok);
   }
 
-  Future<void> _goToWork(JobDef job) async {
-    final result = await ref.read(gameSessionProvider.notifier).startTravelToPoint(
-          targetId: 'workplace_${job.id}',
-          targetName: job.workplaceName,
-          lat: job.workplaceLat,
-          lon: job.workplaceLon,
-          mode: 'walk',
-        );
-    if (!mounted) return;
-    showAppSnack(context, result.message, error: !result.ok);
+  void _goToWork(JobDef job) {
+    // Haritayı iş yeri hedefiyle açar; oyuncu yürüme / toplu taşıma / taksi seçer.
+    OsRouter.openMap(MapOpenTarget(
+      id: 'workplace_${job.id}',
+      name: job.workplaceName,
+      lat: job.workplaceLat,
+      lon: job.workplaceLon,
+      isBuilding: false,
+    ));
   }
 
   @override
@@ -104,7 +103,9 @@ class _MyJobScreenState extends ConsumerState<MyJobScreen> {
     final shiftReason = CareerAttendance.shiftBlockReason(state, content);
     final raiseReason = CareerAttendance.raiseBlockReason(state);
     final workAction = state.time.activeActionId == 'work_shift';
+    final waitAction = state.time.activeActionId == 'wait_shift';
     final overtimeAction = state.time.activeActionId == 'work_overtime';
+    final lateMinutes = now - job.workStartMinute;
     final hasOvertimeOffer = career.overtimeOfferDay >= 0 &&
         career.overtimeOfferJobId == job.id &&
         !career.overtimeAccepted;
@@ -123,7 +124,9 @@ class _MyJobScreenState extends ConsumerState<MyJobScreen> {
     final sleepPct = sleepBps ~/ 100;
 
     String workStatus;
-    if (overtimeAction) {
+    if (waitAction) {
+      workStatus = 'Vardiya saati bekleniyor · kalan ${state.time.remainingActionLabel}';
+    } else if (overtimeAction) {
       workStatus = 'Ek mesai sürüyor · kalan ${state.time.remainingActionLabel}';
     } else if (workAction) {
       workStatus = 'Vardiya sürüyor · kalan ${state.time.remainingActionLabel}';
@@ -134,12 +137,15 @@ class _MyJobScreenState extends ConsumerState<MyJobScreen> {
           ? 'İş yerinde değilsin · en geç ${GameClock.formatMinuteOfDay(leaveByMinute)} evden çık'
           : 'İşe geç kaldın! İş yerinde olman gerekiyordu.';
     } else if (now < job.workStartMinute) {
-      workStatus = 'İş yerindesin · mesai $startLabel’da başlıyor';
-    } else if (now + job.shiftMinutes > job.workEndMinute) {
-      workStatus = 'İş yerindesin · vardiya için saat geç';
+      workStatus = 'İş yerindesin · mesai $startLabel’da başlıyor; “Vardiyaya Bekle” ile otomatik başlat';
+    } else if (lateMinutes > CareerAttendance.maxLateMinutes) {
+      workStatus = 'İş yerindesin · en fazla 2 saat geç başlayabilirsin';
+    } else if (lateMinutes > 0) {
+      workStatus = 'İş yerindesin · $lateMinutes dk geç kaldın ama vardiyayı başlatabilirsin';
     } else {
       workStatus = 'İş yerindesin · vardiyayı başlatabilirsin';
     }
+    final canWaitShift = atWork && now < job.workStartMinute;
 
     return ColoredBox(
       key: const Key('myjob_screen'),
@@ -354,8 +360,8 @@ class _MyJobScreenState extends ConsumerState<MyJobScreen> {
                     child: OutlinedButton.icon(
                       key: const Key('myjob_go_to_work'),
                       onPressed: session.busy || state.time.isAction || atWork ? null : () => _goToWork(job),
-                      icon: const Icon(Icons.directions_walk_rounded, size: 17),
-                      label: Text(atWork ? 'İş yerindesin' : 'İşe Git · ~${commute.minutes} dk', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                      icon: const Icon(Icons.map_outlined, size: 17),
+                      label: Text(atWork ? 'İş yerindesin' : 'İşe Git · Haritadan Ulaşım Seç', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
                       style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
                     ),
                   ),
@@ -368,6 +374,23 @@ class _MyJobScreenState extends ConsumerState<MyJobScreen> {
                 const SizedBox(height: 6),
                 const Text('Vardiyayı başlatabilirsin.', key: Key('myjob_shift_reason'), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF1C8F62))),
               ],
+              if (canWaitShift) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: const Key('myjob_wait_shift'),
+                  onPressed: session.busy || state.time.isAction
+                      ? null
+                      : () => _run(() => ref.read(gameSessionProvider.notifier).waitForShift()),
+                  icon: Icon(waitAction ? Icons.hourglass_top_rounded : Icons.hourglass_empty_rounded, size: 18),
+                  label: Text(
+                    waitAction
+                        ? 'Vardiya bekleniyor · kalan ${state.time.remainingActionLabel}'
+                        : 'Vardiyaya Bekle · $startLabel',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                  ),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
+                ),
+              ],
               const SizedBox(height: 8),
               FilledButton.icon(
                 key: const Key('myjob_work_shift'),
@@ -375,7 +398,14 @@ class _MyJobScreenState extends ConsumerState<MyJobScreen> {
                     ? null
                     : () => _run(() => ref.read(gameSessionProvider.notifier).workShift()),
                 icon: const Icon(Icons.work_history_rounded, size: 18),
-                label: Text(workAction ? 'Vardiya sürüyor…' : 'Vardiyayı Başlat', style: const TextStyle(fontWeight: FontWeight.w800)),
+                label: Text(
+                  waitAction
+                      ? 'Vardiya bekleniyor…'
+                      : workAction
+                          ? 'Vardiya sürüyor…'
+                          : 'Vardiyayı Başlat',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
                 style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2BB24C), foregroundColor: Colors.white, minimumSize: const Size(0, 44)),
               ),
             ],

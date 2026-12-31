@@ -240,6 +240,9 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         if (finishedActionId == 'work_shift') {
           // Vardiya tamamlandı: ücret ve etkiler ayrı komutla işlenir.
           scheduleMicrotask(() => unawaited(_settleWorkShift()));
+        } else if (finishedActionId == 'wait_shift') {
+          // Mesai saati geldi: vardiya otomatik başlatılır.
+          scheduleMicrotask(() => unawaited(_settleShiftWait()));
         } else if (finishedActionId == 'work_overtime') {
           scheduleMicrotask(() => unawaited(_settleOvertime()));
         } else if (finishedActionId != null && finishedActionId.startsWith('food_wait:')) {
@@ -799,12 +802,35 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         (s, c, _) => CareerCommands.startWorkShift(base: s, content: c),
       );
 
+  Future<CommandResult> waitForShift() => _mutate(
+        (s, c, _) => CareerCommands.waitForShift(base: s, content: c),
+      );
+
   Future<void> _settleWorkShift() async {
     if (_locked) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
       if (_session == null) return;
     }
     await _mutate((s, c, _) => CareerCommands.completeWorkShift(base: s, content: c));
+  }
+
+  Future<void> _settleShiftWait() async {
+    var attempts = 0;
+    while (_locked && attempts < 50) {
+      attempts++;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    if (_session == null) return;
+    final result = await _mutate((s, c, _) => CareerCommands.startWorkShift(base: s, content: c));
+    final current = _session;
+    if (!result.ok && current != null) {
+      PhoneOps.pushNotification(
+        current.state,
+        appId: 'isim',
+        title: 'Vardiya başlatılamadı',
+        body: result.message,
+      );
+    }
   }
 
   Future<CommandResult> acceptOvertime() => _mutate(

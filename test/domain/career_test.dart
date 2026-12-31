@@ -93,7 +93,7 @@ void main() {
     );
   });
 
-  test('iş saatleri dışında ve iş yeri dışında vardiya başlatılamaz', () {
+  test('iş yeri dışında, mesai öncesi ve 2 saatten fazla geç kalınca vardiya başlatılamaz; 2 saate kadar geç başlanabilir', () {
     final accepted = _employedCashier(content);
     final job = content.job('job_market_cashier');
     expect(job.shiftMinutes, 510);
@@ -113,18 +113,41 @@ void main() {
     atWork.worldMap.lat = job.workplaceLat;
     atWork.worldMap.lon = job.workplaceLon;
 
-    // Mesai başlamadan çalışılamaz.
+    // Mesai başlamadan doğrudan çalışılamaz; beklenebilir.
     atWork.time.absoluteGameMinutes = job.workStartMinute - 30;
     expect(
       () => CareerCommands.workShift(base: atWork, content: content),
       throwsA(predicate((e) => e is GameException && e.message.contains('İş saatleri'))),
     );
+    final waiting = CareerCommands.waitForShift(base: atWork, content: content).state;
+    expect(waiting.time.activeActionId, 'wait_shift');
+    expect(waiting.time.timeMode, 'action');
+    expect(waiting.time.actionRemainingGameSeconds, 30 * 60);
 
-    // Vardiya iş bitiş saatine sığmıyorsa çalışılamaz.
-    atWork.time.absoluteGameMinutes = job.workEndMinute - 60;
+    // 1 saat geç kalmak engel değildir; vardiya iş bitişini aşsa da başlatılabilir.
+    final oneHourLate = withSalary.deepCopy();
+    oneHourLate.worldMap.lat = job.workplaceLat;
+    oneHourLate.worldMap.lon = job.workplaceLon;
+    oneHourLate.time.absoluteGameMinutes = job.workStartMinute + 60;
+    final workedLate = CareerCommands.startWorkShift(base: oneHourLate, content: content).state;
+    expect(workedLate.time.activeActionId, 'work_shift');
+    expect(workedLate.time.actionRemainingGameSeconds, job.shiftMinutes * 60);
+
+    // Tam 2 saat geç başlanabilir.
+    final twoHoursLate = withSalary.deepCopy();
+    twoHoursLate.worldMap.lat = job.workplaceLat;
+    twoHoursLate.worldMap.lon = job.workplaceLon;
+    twoHoursLate.time.absoluteGameMinutes = job.workStartMinute + CareerAttendance.maxLateMinutes;
+    expect(CareerCommands.startWorkShift(base: twoHoursLate, content: content).state.time.activeActionId, 'work_shift');
+
+    // 2 saatten fazla geç kalınca reddedilir.
+    final tooLate = withSalary.deepCopy();
+    tooLate.worldMap.lat = job.workplaceLat;
+    tooLate.worldMap.lon = job.workplaceLon;
+    tooLate.time.absoluteGameMinutes = job.workStartMinute + CareerAttendance.maxLateMinutes + 1;
     expect(
-      () => CareerCommands.workShift(base: atWork, content: content),
-      throwsA(predicate((e) => e is GameException && e.message.contains('sığmıyor'))),
+      () => CareerCommands.startWorkShift(base: tooLate, content: content),
+      throwsA(predicate((e) => e is GameException && e.message.contains('2 saat'))),
     );
 
     // Mesai içinde ve iş yerinde çalışılabilir.

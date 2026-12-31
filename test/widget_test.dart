@@ -1127,4 +1127,88 @@ void main() {
     expect(tester.widget<Text>(balance).data, '100.000 TL');
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('İşe Git haritayı açar, ulaşım türü seçilir; erken varınca Vardiyaya Bekle vardiyayı otomatik başlatır', (tester) async {
+    final content = loadTestContent();
+    final job = content.job('job_market_cashier');
+    final initial = fundedTestGame(content, seed: 42);
+    initial.career.employedJobId = job.id;
+    initial.career.employedSinceDay = 1;
+    initial.career.salaryBankId = 'bank_tarim';
+    initial.banking.demandBalances['bank_tarim'] = 0;
+    initial.time.absoluteGameMinutes = job.workStartMinute - 30;
+    final repo = MemoryGameRepository();
+    await repo.createSlot(slotId: 1, name: 'İşe Gidiş', initialState: initial);
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Devam Et').first);
+    await tester.pumpAndSettle();
+
+    // İşe Git: harita iş yeri hedefiyle açılır ve ulaşım türü seçtirir.
+    await openApp(tester, 'isim');
+    final go = find.byKey(const Key('myjob_go_to_work'));
+    await tester.scrollUntilVisible(go, 180, scrollable: find.descendant(of: find.byKey(const Key('myjob_list')), matching: find.byType(Scrollable)));
+    await tester.pumpAndSettle();
+    await tester.tap(go);
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2500)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('harita_map')), findsOneWidget);
+    expect(find.byKey(const Key('map_route_card')), findsOneWidget);
+    expect(find.byKey(const Key('map_mode_walk')), findsOneWidget);
+    expect(find.byKey(const Key('map_mode_transit')), findsOneWidget);
+    expect(find.byKey(const Key('map_mode_taxi')), findsOneWidget);
+    expect(find.textContaining(job.workplaceName), findsWidgets);
+    await tester.tap(find.byKey(const Key('map_mode_taxi')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('map_travel_button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      ProviderScope.containerOf(tester.element(find.byType(IsletmeApp))).read(gameSessionProvider).value!.state.time.activeActionId,
+      startsWith('travel:taxi:workplace_${job.id}'),
+    );
+    // Testi temiz kapatmak için eylem durumunu temizle.
+    await tester.tap(find.byKey(const Key('phone_home_button')));
+    await tester.pumpAndSettle();
+
+  });
+
+  testWidgets('İşim: erken varınca Vardiyaya Bekle vardiyayı otomatik başlatır', (tester) async {
+    final content = loadTestContent();
+    final job = content.job('job_market_cashier');
+
+    // Erken varış: Vardiyaya Bekle butonu vardiyayı başlangıç saatinde otomatik açar.
+    final early = fundedTestGame(content, seed: 42);
+    early.career.employedJobId = job.id;
+    early.career.employedSinceDay = 1;
+    early.career.salaryBankId = 'bank_tarim';
+    early.banking.demandBalances['bank_tarim'] = 0;
+    early.worldMap.lat = job.workplaceLat;
+    early.worldMap.lon = job.workplaceLon;
+    early.time.absoluteGameMinutes = job.workStartMinute - 30;
+    final repo2 = MemoryGameRepository();
+    await repo2.createSlot(slotId: 1, name: 'Bekleme', initialState: early);
+    await pumpApp(tester, repo2);
+    await tester.tap(find.text('Devam Et').first);
+    await tester.pumpAndSettle();
+    await openApp(tester, 'isim');
+    final wait = find.byKey(const Key('myjob_wait_shift'));
+    await tester.scrollUntilVisible(wait, 180, scrollable: find.descendant(of: find.byKey(const Key('myjob_list')), matching: find.byType(Scrollable)));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ButtonStyleButton>(wait).onPressed, isNotNull);
+    final work = find.byKey(const Key('myjob_work_shift'));
+    expect(tester.widget<ButtonStyleButton>(work).onPressed, isNull);
+    await tester.tap(wait);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    final container2 = ProviderScope.containerOf(tester.element(find.byType(IsletmeApp)));
+    expect(container2.read(gameSessionProvider).value!.state.time.activeActionId, anyOf('wait_shift', 'work_shift'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 150));
+    final after = container2.read(gameSessionProvider).value!.state;
+    expect(after.time.minuteOfDay, job.workStartMinute);
+    expect(after.time.activeActionId, 'work_shift');
+    expect(tester.takeException(), isNull);
+  });
 }

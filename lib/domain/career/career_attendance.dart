@@ -19,6 +19,9 @@ abstract final class CareerAttendance {
   /// Ek mesai enerji maliyeti.
   static const int overtimeEnergyCost = 6;
 
+  /// Vardiyaya en fazla bu kadar dakika geç başlanabilir (2 saat).
+  static const int maxLateMinutes = 120;
+
   /// Bekleyen/kabul edilmiş ek mesai teklifini temizler.
   static void clearOvertimeOffer(GameState state) {
     final c = state.career;
@@ -106,12 +109,12 @@ abstract final class CareerAttendance {
     if (checkSchedule) {
       final now = state.time.minuteOfDay;
       final start = GameClock.formatMinuteOfDay(job.workStartMinute);
-      final end = GameClock.formatMinuteOfDay(job.workEndMinute);
       if (now < job.workStartMinute) {
-        return 'İş saatleri $start itibarıyla başlıyor; şu an çalışamazsın.';
+        return 'İş saatleri $start itibarıyla başlıyor; “Vardiyaya Bekle” ile $start’da otomatik başlatabilirsin.';
       }
-      if (now + job.shiftMinutes > job.workEndMinute) {
-        return 'İş saatleri $end itibarıyla bitiyor; vardiya bu saatlere sığmıyor.';
+      final lateMinutes = now - job.workStartMinute;
+      if (lateMinutes > maxLateMinutes) {
+        return 'Mesaiye en fazla $maxLateMinutes dakika (2 saat) geç başlayabilirsin; şu an $lateMinutes dakika geç kaldın.';
       }
     }
     return null;

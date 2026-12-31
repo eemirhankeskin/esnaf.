@@ -267,6 +267,40 @@ abstract final class CareerCommands {
     );
   }
 
+  /// Vardiya saatini bekler: iş yerindeyken mesai başlangıcına kalan süre
+  /// boyunca `wait_shift` eylemi başlatır. Eylem bitince controller vardiyayı
+  /// otomatik başlatır.
+  static CommandOutcome waitForShift({
+    required GameState base,
+    required GameContent content,
+  }) {
+    final jobId = base.career.employedJobId;
+    if (jobId == null) throw const GameException('Önce NetWork. üzerinden bir işe başvurup teklifi kabul etmelisin.');
+    final job = content.jobsById[jobId];
+    if (job == null) throw const GameException('Çalıştığın iş ilanı bulunamadı.');
+    if (base.time.isAction) throw const GameException('Zaten bir eylem sürüyor.');
+    final now = base.time.minuteOfDay;
+    if (now >= job.workStartMinute) {
+      throw const GameException('Mesai saati başladı; vardiyayı doğrudan başlatabilirsin.');
+    }
+    final reason = CareerAttendance.shiftBlockReason(base, content, checkSchedule: false);
+    if (reason != null) throw GameException(reason);
+    final job2 = content.jobsById[jobId]!;
+    final waitMinutes = job2.workStartMinute - now;
+    final state = nextRevisionState(base);
+    state.time.beginAction(
+      id: 'wait_shift',
+      label: 'Vardiya saati bekleniyor',
+      durationGameSeconds: waitMinutes * 60,
+    );
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(
+      state: state,
+      journal: const [],
+      message: 'Vardiya saati bekleniyor; ${GameClock.formatMinuteOfDay(job2.workStartMinute)}’da otomatik başlayacak.',
+    );
+  }
+
   /// Eylem süresi dolan vardiyanın ücretini ve etkilerini uygular. Saati
   /// ilerletmez (saat eylem sırasında zaten aktı).
   static CommandOutcome completeWorkShift({
