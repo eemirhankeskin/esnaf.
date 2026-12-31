@@ -1185,6 +1185,14 @@ void main() {
     expect(find.byKey(const Key('harita_map')), findsOneWidget);
     expect(find.textContaining('İstanbul'), findsWidgets);
     expect(find.textContaining('OpenStreetMap'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('map_reset')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('map_zoom_in')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('map_zoom_out')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('map_locate')));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 

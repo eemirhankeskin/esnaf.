@@ -54,6 +54,113 @@ class _MapProjection {
   }
 }
 
+// POI'ler haritada sürekli nokta olarak görünmez; dokunulan yere yakın bir POI
+// varsa seçilir ve tek bir nokta olarak çizilir.
+
+/// Haritanın statik katmanları (ilçeler, binalar, yollar) için bir kez
+/// hazırlanan birleşik yollar. Her karede on binlerce ayrı çizim yerine
+/// birkaç `drawPath` çalışır.
+class _MapGeometry {
+  _MapGeometry({
+    required this.districtFills,
+    required this.districtOutline,
+    required this.buildingsBase,
+    required this.buildingsSide,
+    required this.buildingsRoof,
+    required this.roadFills,
+    required this.roadCasings,
+  });
+
+  final List<Path> districtFills;
+  final Path districtOutline;
+  final Path buildingsBase;
+  final Path buildingsSide;
+  final Path buildingsRoof;
+  final List<Path> roadFills;
+  final List<Path> roadCasings;
+
+  static void _addRect(Path path, Rect r) {
+    // Not: `Path.addRect` çok sayıda çağrıda yavaş; doğrudan çizgi komutları kullanılır.
+    path.moveTo(r.left, r.top);
+    path.lineTo(r.right, r.top);
+    path.lineTo(r.right, r.bottom);
+    path.lineTo(r.left, r.bottom);
+    path.close();
+  }
+
+  factory _MapGeometry.build(Map<String, dynamic> map, _MapProjection proj) {
+    final districtFills = <Path>[];
+    final districtOutline = Path();
+    for (final d in (map['districts'] as List).cast<Map>()) {
+      final path = Path();
+      for (final ring in (d['rings'] as List).cast<List>()) {
+        for (var i = 0; i < ring.length; i++) {
+          final pt = ring[i] as List;
+          final o = proj.project((pt[0] as num).toDouble(), (pt[1] as num).toDouble());
+          if (i == 0) {
+            path.moveTo(o.dx, o.dy);
+          } else {
+            path.lineTo(o.dx, o.dy);
+          }
+        }
+        path.close();
+      }
+      districtFills.add(path);
+      districtOutline.addPath(path, Offset.zero);
+    }
+
+    final base = Path();
+    final side = Path();
+    final roof = Path();
+    for (final b in (map['buildings'] as List).cast<List>()) {
+      final lon = (b[0] as num).toDouble();
+      final lat = (b[1] as num).toDouble();
+      final w = (b[2] as num).toDouble();
+      final h = (b[3] as num).toDouble();
+      final c = proj.project(lon, lat);
+      final wp = w * proj.cosLat * proj.scale;
+      final hp = h * proj.scale;
+      if (wp < 0.5 || hp < 0.5) continue;
+      final rect = Rect.fromCenter(center: c, width: wp, height: hp);
+      _addRect(base, rect);
+      final lift = (wp < hp ? wp : hp).clamp(1.0, 4.5) * 0.55;
+      _addRect(side, rect.shift(Offset(lift * 0.4, lift)));
+      _addRect(roof, rect.shift(Offset(-lift * 0.25, -lift * 0.45)));
+    }
+
+    final roadFills = List.generate(5, (_) => Path());
+    final roadCasings = List.generate(5, (_) => Path());
+    for (final r in (map['roads'] as List).cast<Map>()) {
+      final cls = (r['c'] as num).round().clamp(0, 4);
+      final pts = (r['p'] as List).cast<List>();
+      if (pts.length < 2) continue;
+      final fill = roadFills[cls];
+      final casing = roadCasings[cls];
+      for (var i = 0; i < pts.length; i++) {
+        final p = pts[i];
+        final o = proj.project((p[0] as num).toDouble(), (p[1] as num).toDouble());
+        if (i == 0) {
+          fill.moveTo(o.dx, o.dy);
+          casing.moveTo(o.dx, o.dy);
+        } else {
+          fill.lineTo(o.dx, o.dy);
+          casing.lineTo(o.dx, o.dy);
+        }
+      }
+    }
+
+    return _MapGeometry(
+      districtFills: districtFills,
+      districtOutline: districtOutline,
+      buildingsBase: base,
+      buildingsSide: side,
+      buildingsRoof: roof,
+      roadFills: roadFills,
+      roadCasings: roadCasings,
+    );
+  }
+}
+
 class _MapPoi {
   const _MapPoi({
     required this.id,
@@ -177,8 +284,12 @@ class HaritaAppScreen extends ConsumerStatefulWidget {
   ConsumerState<HaritaAppScreen> createState() => _HaritaAppScreenState();
 }
 
-class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
+class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTickerProviderStateMixin {
   final TransformationController _transform = TransformationController();
+  AnimationController? _zoomAnim;
+  Matrix4Tween? _zoomTween;
+  Matrix4? _zoomTarget;
+  int _zoomBucket = 0;
   Map<String, dynamic>? _map;
   RouteGraph? _routeGraph;
   RoutePath? _route;
@@ -192,23 +303,118 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
   String? _transitAlight;
   String? _activePathKey;
   RoutePath? _activePathCache;
+  String? _lastActionId;
   String? _error;
   Size _mapSize = Size.zero;
   double _zoom = 1;
+  _MapGeometry? _geometry;
+  Size _geometrySize = Size.zero;
 
   static const _storeLon = 29.0300;
   static const _storeLat = 40.9900;
+  static const _minScale = 1.0;
+  static const _maxScale = 6.0;
 
   @override
   void initState() {
     super.initState();
+    _transform.addListener(_onTransformChanged);
+    ref.listenManual<AsyncValue<GameSession?>>(gameSessionProvider, (prev, next) {
+      final session = next.valueOrNull;
+      if (session == null) return;
+      final action = session.state.time.activeActionId;
+      final wasTraveling = _lastActionId?.startsWith('travel:') ?? false;
+      _lastActionId = action;
+      final route = session.state.worldMap.activeRoute;
+      // Yolculuk tamamlanınca rota kartı ve çizgi kapanır.
+      if (wasTraveling && action == null && route == null && mounted) {
+        setState(() {
+          _routeTarget = null;
+          _route = null;
+          _transitBoard = null;
+          _transitAlight = null;
+        });
+      }
+    });
     _load();
   }
 
   @override
   void dispose() {
+    _transform.removeListener(_onTransformChanged);
+    _zoomAnim?.dispose();
     _transform.dispose();
     super.dispose();
+  }
+
+  int _bucketFor(double scale) => scale >= 1.8 ? 2 : (scale >= 1.3 ? 1 : 0);
+
+  /// Yakınlaştırma değiştikçe taban haritanın 2.5D eşiklerini günceller; her
+  /// kare için değil, yalnızca eşik aşılınca yeniden çizer.
+  void _onTransformChanged() {
+    final scale = _transform.value.getMaxScaleOnAxis();
+    final bucket = _bucketFor(scale);
+    if (bucket != _zoomBucket) {
+      setState(() {
+        _zoomBucket = bucket;
+        _zoom = scale;
+      });
+    }
+  }
+
+  void _animateTo(Matrix4 target) {
+    _zoomTarget = target;
+    final anim = _zoomAnim ??= AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
+    _zoomTween = Matrix4Tween(begin: _transform.value.clone(), end: target);
+    anim
+      ..removeListener(_applyZoomTween)
+      ..addListener(_applyZoomTween)
+      ..removeStatusListener(_onZoomAnimStatus)
+      ..addStatusListener(_onZoomAnimStatus)
+      ..forward(from: 0);
+  }
+
+  void _applyZoomTween() {
+    final anim = _zoomAnim;
+    final tween = _zoomTween;
+    if (anim == null || tween == null) return;
+    final curved = Curves.easeOutCubic.transform(anim.value);
+    _transform.value = tween.transform(curved);
+  }
+
+  void _onZoomAnimStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
+      _zoomTarget = null;
+      if (mounted) setState(() => _zoom = _transform.value.getMaxScaleOnAxis());
+    }
+  }
+
+  /// [focal] (harita alanına göre ekran pikseli) noktasını sabit tutarak
+  /// verilen orana yakınlaştırır; hedef matris sınırlar içine kıstırılır.
+  Matrix4 _zoomedMatrix(Matrix4 base, double factor, Offset focal) {
+    final size = _mapSize;
+    final current = base.getMaxScaleOnAxis();
+    final next = (current * factor).clamp(_minScale, _maxScale);
+    final inverse = Matrix4.copy(base)..invert();
+    final scene = MatrixUtils.transformPoint(inverse, focal);
+    final tx = (focal.dx - scene.dx * next).clamp(size.width - size.width * next, 0.0);
+    final ty = (focal.dy - scene.dy * next).clamp(size.height - size.height * next, 0.0);
+    return Matrix4.identity()
+      ..setEntry(0, 0, next)
+      ..setEntry(1, 1, next)
+      ..setEntry(0, 3, tx)
+      ..setEntry(1, 3, ty);
+  }
+
+  void _zoomBy(double factor, {Offset? focal}) {
+    final size = _mapSize;
+    if (size == Size.zero) return;
+    final base = _zoomTarget ?? _transform.value;
+    final current = base.getMaxScaleOnAxis();
+    final next = (current * factor).clamp(_minScale, _maxScale);
+    if ((next - current).abs() < 0.001) return;
+    final center = focal ?? Offset(size.width / 2, size.height / 2);
+    _animateTo(_zoomedMatrix(base, factor, center));
   }
 
   Future<void> _load() async {
@@ -234,11 +440,28 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
         _map = map;
         _pois = pois;
       });
+      // İlk açılışta harita oyuncunun bulunduğu yere odaklanır.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _focusOnPlayer(animate: false);
+      });
       // Rota grafiği haritadan sonra arka planda yüklenir.
       try {
         final rawGraph = await rootBundle.loadString('assets/map/route_graph.json');
         final graph = RouteGraph.fromJson(Map<String, dynamic>.from(jsonDecode(rawGraph) as Map));
-        if (mounted) setState(() => _routeGraph = graph);
+        if (!mounted) return;
+        setState(() {
+          _routeGraph = graph;
+          final session = ref.read(gameSessionProvider).valueOrNull ?? widget.session;
+          final active = session.state.worldMap.activeRoute;
+          if (active != null) {
+            _restoreActiveRoute(graph);
+          } else if (_routeTarget != null && _route == null) {
+            final t = _routeTarget!;
+            final wm = session.state.worldMap;
+            _route = graph.findRoute(fromLon: wm.lon, fromLat: wm.lat, toLon: t.lon, toLat: t.lat);
+          }
+        });
       } catch (_) {
         // Rota grafiği yoksa rota düz çizgi olarak gösterilir.
       }
@@ -246,6 +469,68 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
       if (!mounted) return;
       setState(() => _error = 'Harita verisi yüklenemedi: $e');
     }
+  }
+
+  /// Uygulama yolculuk sırasındayken (harita yeniden açıldığında) rota kartını
+  /// ve çizgiyi mevcut yolculukla eşler.
+  void _restoreActiveRoute([RouteGraph? graph]) {
+    final session = ref.read(gameSessionProvider).valueOrNull ?? widget.session;
+    final active = session.state.worldMap.activeRoute;
+    if (active == null) return;
+    _routeTarget ??= _PlaceTarget(
+      id: active.targetId,
+      name: active.targetName,
+      lat: active.targetLat,
+      lon: active.targetLon,
+      isBuilding: !active.isPoi,
+    );
+    _travelMode = active.mode;
+    _paymentMethod = active.mode == 'transit' ? MapCommands.payTransitCard : MapCommands.payCash;
+    final g = graph ?? _routeGraph;
+    if (g != null) {
+      _route ??= g.findRoute(
+        fromLon: active.fromLon,
+        fromLat: active.fromLat,
+        toLon: active.targetLon,
+        toLat: active.targetLat,
+      );
+    }
+    final board = _nearestTransit(active.fromLat, active.fromLon);
+    final alight = _nearestTransit(active.targetLat, active.targetLon);
+    _transitBoard ??= board == null ? null : '${board.name} (${_transitLineLabel(board)})';
+    _transitAlight ??= alight == null ? null : '${alight.name} (${_transitLineLabel(alight)})';
+  }
+
+  /// Oyuncunun bulunduğu yere odaklar; ilk açılışta yakın çevreyi gösterir.
+  void _focusOnPlayer({bool animate = true}) {
+    final map = _map;
+    if (map == null || _mapSize == Size.zero) return;
+    final session = ref.read(gameSessionProvider).valueOrNull ?? widget.session;
+    final wm = session.state.worldMap;
+    final proj = _MapProjection((map['bounds'] as List), _mapSize);
+    final p = proj.project(wm.lon, wm.lat);
+    const scale = 1.8;
+    final maxX = _mapSize.width - _mapSize.width * scale;
+    final maxY = _mapSize.height - _mapSize.height * scale;
+    final tx = (_mapSize.width / 2 - p.dx * scale).clamp(maxX, 0.0);
+    final ty = (_mapSize.height / 2 - p.dy * scale).clamp(maxY, 0.0);
+    final m = Matrix4.identity()
+      ..setEntry(0, 0, scale)
+      ..setEntry(1, 1, scale)
+      ..setEntry(0, 3, tx)
+      ..setEntry(1, 3, ty);
+    _restoreActiveRoute();
+    if (animate) {
+      _animateTo(m);
+    } else {
+      _transform.value = m;
+      setState(() => _zoom = scale);
+    }
+  }
+
+  void _resetView() {
+    _zoomTarget = null;
+    _animateTo(Matrix4.identity());
   }
 
   _MapPoi? _nearestTransit(double lat, double lon) {
@@ -351,17 +636,24 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
 
   void _onTapUp(TapUpDetails details) {
     final map = _map;
-    if (map == null) return;
+    if (map == null || _mapSize == Size.zero) return;
     final session = ref.read(gameSessionProvider).valueOrNull ?? widget.session;
     final scene = _transform.toScene(details.localPosition);
+    final scale = _transform.value.getMaxScaleOnAxis();
     final proj = _MapProjection((map['bounds'] as List), _mapSize);
     final storePos = proj.project(_storeLon, _storeLat);
-    if ((storePos - scene).distance <= 22) {
+    // Dokunma yarıçapları ekran pikseli cinsindendir; sahne koordinatına
+    // yakınlaştırma oranına bölünerek çevrilir.
+    if ((storePos - scene).distance <= 22 / scale) {
+      setState(() {
+        _selected = null;
+        _selectedPoi = null;
+      });
       _showOwnStoreSheet();
       return;
     }
     BuildingDef? best;
-    var bestDist = 26.0;
+    var bestDist = 26 / scale;
     for (final b in session.content.buildings) {
       final p = proj.project(b.lon, b.lat);
       final d = (p - scene).distance;
@@ -371,12 +663,17 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
       }
     }
     if (best != null) {
-      setState(() => _selected = best);
+      setState(() {
+        _selected = best;
+        _selectedPoi = null;
+      });
       _showBuildingSheet(best);
       return;
     }
+    // POI'ler haritada sürekli nokta olarak görünmez; dokunulan yere yakın bir
+    // POI varsa seçilir ve tek nokta olarak gösterilir.
     _MapPoi? bestPoi;
-    var bestPoiDist = 18.0;
+    var bestPoiDist = 22 / scale;
     for (final poi in _pois) {
       final p = proj.project(poi.lon, poi.lat);
       final d = (p - scene).distance;
@@ -386,8 +683,19 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
       }
     }
     if (bestPoi != null) {
-      setState(() => _selectedPoi = bestPoi);
+      setState(() {
+        _selectedPoi = bestPoi;
+        _selected = null;
+      });
       _showPoiSheet(bestPoi);
+      return;
+    }
+    // Boş bir yere dokununca seçim işareti kaldırılır.
+    if (_selected != null || _selectedPoi != null) {
+      setState(() {
+        _selected = null;
+        _selectedPoi = null;
+      });
     }
   }
 
@@ -1001,83 +1309,88 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
         children: [
           LayoutBuilder(
             builder: (context, constraints) {
-              _mapSize = Size(constraints.maxWidth, constraints.maxHeight);
-              final proj = _MapProjection((map['bounds'] as List), _mapSize);
-              return GestureDetector(
-                key: const Key('harita_map'),
-                onTapUp: _onTapUp,
-                child: InteractiveViewer(
-                  transformationController: _transform,
-                  minScale: 1,
-                  maxScale: 5,
-                  onInteractionEnd: (_) => setState(() => _zoom = _transform.value.getMaxScaleOnAxis()),
-                  child: RepaintBoundary(
-                    child: SizedBox(
-                      width: constraints.maxWidth,
-                      height: constraints.maxHeight,
-                      child: CustomPaint(
-                        painter: _MapPainter(
-                          map: map,
-                          projection: proj,
-                          buildings: session.content.buildings,
-                          pois: _pois,
-                          selected: _selected,
-                          selectedPoi: _selectedPoi,
-                          routeTarget: painterTarget,
-                          route: painterRoute,
-                          storeLat: _storeLat,
-                          storeLon: _storeLon,
-                          playerLat: displayLat,
-                          playerLon: displayLon,
-                          ownedIds: session.state.worldMap.ownedBuildingIds.toSet(),
-                          zoom: _zoom,
+              final size = Size(constraints.maxWidth, constraints.maxHeight);
+              _mapSize = size;
+              final proj = _MapProjection((map['bounds'] as List), size);
+              if (_geometry == null || _geometrySize != size) {
+                _geometry = _MapGeometry.build(map, proj);
+                _geometrySize = size;
+              }
+              final geometry = _geometry!;
+              return Stack(
+                children: [
+                  Positioned.fill(
+                    child: GestureDetector(
+                      key: const Key('harita_map'),
+                      onTapUp: _onTapUp,
+                      child: InteractiveViewer(
+                        transformationController: _transform,
+                        minScale: _minScale,
+                        maxScale: _maxScale,
+                        scaleFactor: 160,
+                        trackpadScrollCausesScale: true,
+                        onInteractionStart: (_) {
+                          _zoomAnim?.stop();
+                          _zoomTarget = null;
+                        },
+                        onInteractionEnd: (_) => setState(() => _zoom = _transform.value.getMaxScaleOnAxis()),
+                        child: RepaintBoundary(
+                          child: SizedBox(
+                            width: size.width,
+                            height: size.height,
+                            child: CustomPaint(
+                              painter: _MapPainter(geometry: geometry, zoom: _zoom),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              );
-            },
-          ),
-          Positioned(
-            left: 10,
-            top: 10,
-            right: 10,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(99)),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.map_rounded, size: 15, color: Color(0xFF1C8F7A)),
-                          SizedBox(width: 5),
-                          Flexible(
-                            child: Text(
-                              'İstanbul · 6 pilot ilçe',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1F2A21)),
-                            ),
+                  // İşaretçiler, etiketler ve rota; yakınlaştırmadan bağımsız
+                  // olarak sabit ekran boyutunda, haritanın üzerine çizilir.
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: AnimatedBuilder(
+                        animation: _transform,
+                        builder: (context, _) => CustomPaint(
+                          painter: _MapOverlayPainter(
+                            projection: proj,
+                            matrix: _transform.value,
+                            selected: _selected,
+                            selectedPoi: _selectedPoi,
+                            routeTarget: painterTarget,
+                            route: painterRoute,
+                            storeLat: _storeLat,
+                            storeLon: _storeLon,
+                            playerLat: displayLat,
+                            playerLon: displayLon,
+                            ownedIds: session.state.worldMap.ownedBuildingIds.toSet(),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: () => _transform.value = Matrix4.identity(),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(99)),
-                    child: const Text('Sıfırla', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1F2A21))),
-                  ),
-                ),
+                ],
+              );
+            },
+          ),
+          const Positioned(
+            left: 10,
+            top: 10,
+            child: _MapBadge(),
+          ),
+          Positioned(
+            right: 10,
+            top: 54,
+            child: Column(
+              children: [
+                _MapControlButton(key: const Key('map_zoom_in'), icon: Icons.add_rounded, tooltip: 'Yakınlaştır', onTap: () => _zoomBy(1.6)),
+                const SizedBox(height: 6),
+                _MapControlButton(key: const Key('map_zoom_out'), icon: Icons.remove_rounded, tooltip: 'Uzaklaştır', onTap: () => _zoomBy(1 / 1.6)),
+                const SizedBox(height: 6),
+                _MapControlButton(key: const Key('map_locate'), icon: Icons.my_location_rounded, tooltip: 'Konumuma git', onTap: () => _focusOnPlayer()),
+                const SizedBox(height: 6),
+                _MapControlButton(key: const Key('map_reset'), icon: Icons.map_outlined, tooltip: 'Tümünü göster', onTap: _resetView),
               ],
             ),
           ),
@@ -1118,13 +1431,14 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          IconButton(
-                            onPressed: () => setState(() {
-                              _routeTarget = null;
-                              _route = null;
-                            }),
-                            icon: const Icon(Icons.close_rounded, size: 18),
-                          ),
+                          if (!inAction)
+                            IconButton(
+                              onPressed: () => setState(() {
+                                _routeTarget = null;
+                                _route = null;
+                              }),
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                            ),
                         ],
                       ),
                       Row(
@@ -1291,6 +1605,52 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
   }
 }
 
+class _MapBadge extends StatelessWidget {
+  const _MapBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(99)),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.map_rounded, size: 15, color: Color(0xFF1C8F7A)),
+          SizedBox(width: 5),
+          Text('İstanbul · 6 pilot ilçe', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1F2A21))),
+        ],
+      ),
+    );
+  }
+}
+
+class _MapControlButton extends StatelessWidget {
+  const _MapControlButton({super.key, required this.icon, required this.tooltip, required this.onTap});
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.white,
+        shape: const CircleBorder(),
+        elevation: 2,
+        shadowColor: const Color(0x44000000),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(width: 38, height: 38, child: Icon(icon, size: 19, color: const Color(0xFF1F2A21))),
+        ),
+      ),
+    );
+  }
+}
+
 class _PayChip extends StatelessWidget {
   const _PayChip({super.key, required this.label, required this.selected, this.onTap});
 
@@ -1343,98 +1703,52 @@ class _InfoRow extends StatelessWidget {
   }
 }
 
+/// Taban harita: ilçeler, bina ayak izleri ve yollar. Yalnızca statik
+/// geometriden oluşur; seçim/rota/oyuncu gibi işaretler ayrı katmanda çizilir.
 class _MapPainter extends CustomPainter {
-  _MapPainter({
-    required this.map,
-    required this.projection,
-    required this.buildings,
-    required this.pois,
-    required this.selected,
-    required this.selectedPoi,
-    required this.routeTarget,
-    required this.route,
-    required this.storeLat,
-    required this.storeLon,
-    required this.playerLat,
-    required this.playerLon,
-    required this.ownedIds,
-    required this.zoom,
-  });
+  _MapPainter({required this.geometry, required this.zoom});
 
-  final Map<String, dynamic> map;
-  final _MapProjection projection;
-  final List<BuildingDef> buildings;
-  final List<_MapPoi> pois;
-  final BuildingDef? selected;
-  final _MapPoi? selectedPoi;
-  final _PlaceTarget? routeTarget;
-  final RoutePath? route;
-  final double storeLat;
-  final double storeLon;
-  final double playerLat;
-  final double playerLon;
-  final Set<String> ownedIds;
+  final _MapGeometry geometry;
   final double zoom;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final proj = projection;
     canvas.drawRect(Offset.zero & size, Paint()..color = _mapSea);
 
-    // District land polygons
-    final districtFills = [const Color(0xFFF1ECDD), const Color(0xFFECE6D6), const Color(0xFFF4EFE2)];
-    final districts = (map['districts'] as List).cast<Map>();
-    for (var di = 0; di < districts.length; di++) {
-      final d = districts[di];
-      final rings = (d['rings'] as List).cast<List>();
-      for (final ring in rings) {
-        final path = Path();
-        for (var i = 0; i < ring.length; i++) {
-          final pt = ring[i] as List;
-          final o = proj.project((pt[0] as num).toDouble(), (pt[1] as num).toDouble());
-          if (i == 0) {
-            path.moveTo(o.dx, o.dy);
-          } else {
-            path.lineTo(o.dx, o.dy);
-          }
-        }
-        path.close();
-        canvas.drawPath(path, Paint()..color = districtFills[di % districtFills.length]);
-        canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.4..color = const Color(0xFFBFB49C));
-      }
+    // İlçe kara poligonları (önceden hesaplanmış birleşik yollar).
+    const districtFills = [Color(0xFFF1ECDD), Color(0xFFECE6D6), Color(0xFFF4EFE2)];
+    for (var di = 0; di < geometry.districtFills.length; di++) {
+      canvas.drawPath(geometry.districtFills[di], Paint()..color = districtFills[di % districtFills.length]);
     }
+    canvas.drawPath(
+      geometry.districtOutline,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..color = const Color(0xFFBFB49C),
+    );
 
-    // Building footprints (colored blocks; pixel/retro look)
+    // Bina ayak izleri; 2.5D görünümde gövde + çatı katmanı.
     final bPaint = Paint()..color = _mapBuilding;
-    final bOutline = Paint()..style = PaintingStyle.stroke..strokeWidth = 0.35..color = const Color(0xFFBDB29E);
-    final bList = (map['buildings'] as List).cast<List>();
-    for (final b in bList) {
-      final lon = (b[0] as num).toDouble();
-      final lat = (b[1] as num).toDouble();
-      final w = (b[2] as num).toDouble();
-      final h = (b[3] as num).toDouble();
-      final c = proj.project(lon, lat);
-      final wp = w * proj.cosLat * proj.scale;
-      final hp = h * proj.scale;
-      if (wp < 0.5 || hp < 0.5) continue;
-      final rect = Rect.fromCenter(center: c, width: wp, height: hp);
-      if (zoom >= 1.3) {
-        // Hafif eğimli üstten bakış: gövde + çatı katmanı.
-        final lift = (wp < hp ? wp : hp).clamp(1.0, 4.5) * 0.55;
-        final side = rect.shift(Offset(lift * 0.4, lift));
-        canvas.drawRect(side, Paint()..color = const Color(0xFFC9BCA6));
-        final roof = rect.shift(Offset(-lift * 0.25, -lift * 0.45));
-        canvas.drawRect(roof, bPaint);
-        if (zoom >= 1.8) canvas.drawRect(roof, bOutline);
-      } else {
-        canvas.drawRect(rect, bPaint);
+    if (zoom >= 1.3) {
+      canvas.drawPath(geometry.buildingsSide, Paint()..color = const Color(0xFFC9BCA6));
+      canvas.drawPath(geometry.buildingsRoof, bPaint);
+      if (zoom >= 1.8) {
+        canvas.drawPath(
+          geometry.buildingsRoof,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 0.35
+            ..color = const Color(0xFFBDB29E),
+        );
       }
+    } else {
+      canvas.drawPath(geometry.buildingsBase, bPaint);
     }
 
-    // Roads: residential/minor first, major on top
-    final roads = (map['roads'] as List).cast<Map>();
+    // Yollar: dar sokaklardan ana yollara doğru katmanlanır.
     for (var cls = 4; cls >= 0; cls--) {
-      final paint = Paint()
+      final fill = Paint()
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
@@ -1444,98 +1758,127 @@ class _MapPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
-        ..strokeWidth = paint.strokeWidth + 1.1
+        ..strokeWidth = fill.strokeWidth + 1.1
         ..color = cls <= 1 ? const Color(0xFFD58A3B) : const Color(0xFFD9D2C3);
-      for (final r in roads) {
-        if ((r['c'] as num).round() != cls) continue;
-        final pts = (r['p'] as List).cast<List>();
-        if (pts.length < 2) continue;
-        final path = Path();
-        for (var i = 0; i < pts.length; i++) {
-          final p = pts[i];
-          final o = proj.project((p[0] as num).toDouble(), (p[1] as num).toDouble());
-          if (i == 0) {
-            path.moveTo(o.dx, o.dy);
-          } else {
-            path.lineTo(o.dx, o.dy);
-          }
-        }
-        canvas.drawPath(path, casing);
-        canvas.drawPath(path, paint);
-      }
+      canvas.drawPath(geometry.roadCasings[cls], casing);
+      canvas.drawPath(geometry.roadFills[cls], fill);
     }
 
-    // POIs (zoomed in)
-    if (zoom >= 1.5) {
-      for (final poi in pois) {
-        final o = proj.project(poi.lon, poi.lat);
-        if (o.dx < -6 || o.dx > size.width + 6 || o.dy < -6 || o.dy > size.height + 6) continue;
-        final isSelected = selectedPoi?.id == poi.id;
-        final r = isSelected ? 5.0 : 2.4;
-        canvas.drawCircle(o, r + 1.1, Paint()..color = Colors.white.withValues(alpha: 0.85));
-        canvas.drawCircle(o, r, Paint()..color = _poiColor(poi.category));
-      }
-    }
+  }
 
-    // Own store marker
-    final storePos = proj.project(storeLon, storeLat);
-    canvas.drawCircle(storePos, 7, Paint()..color = const Color(0xFF2F6FED));
-    canvas.drawCircle(storePos, 7, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = Colors.white);
-    _label(canvas, 'Marketin', storePos + const Offset(9, -6), const Color(0xFF2F6FED));
+  @override
+  bool shouldRepaint(covariant _MapPainter old) => old.geometry != geometry || old.zoom != zoom;
+}
 
-    // Player marker
-    final playerPos = proj.project(playerLon, playerLat);
+/// Haritanın üzerine, yakınlaştırmadan bağımsız sabit ekran boyutunda çizilen
+/// katman: seçili nokta, kendi dükkânın, oyuncu ve rota. Haritada sürekli
+/// nokta gösterilmez; nokta yalnızca dokunularak seçilen yer için belirir.
+class _MapOverlayPainter extends CustomPainter {
+  _MapOverlayPainter({
+    required this.projection,
+    required this.matrix,
+    required this.selected,
+    required this.selectedPoi,
+    required this.routeTarget,
+    required this.route,
+    required this.storeLat,
+    required this.storeLon,
+    required this.playerLat,
+    required this.playerLon,
+    required this.ownedIds,
+  });
 
-    // Route along the road network (falls back to a straight line)
-    if (routeTarget != null) {
-      final target = proj.project(routeTarget!.lon, routeTarget!.lat);
+  final _MapProjection projection;
+  final Matrix4 matrix;
+  final BuildingDef? selected;
+  final _MapPoi? selectedPoi;
+  final _PlaceTarget? routeTarget;
+  final RoutePath? route;
+  final double storeLat;
+  final double storeLon;
+  final double playerLat;
+  final double playerLon;
+  final Set<String> ownedIds;
+
+  Offset _screen(double lon, double lat) => MatrixUtils.transformPoint(matrix, projection.project(lon, lat));
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final white = Paint()..color = Colors.white;
+    final playerPos = _screen(playerLon, playerLat);
+
+    // Rota, oyuncudan hedefe yol ağı boyunca (yoksa düz çizgi).
+    final target = routeTarget;
+    if (target != null) {
+      final targetPos = _screen(target.lon, target.lat);
       final path = Path()..moveTo(playerPos.dx, playerPos.dy);
       final roadRoute = route;
       if (roadRoute != null && roadRoute.points.isNotEmpty) {
         for (final pt in roadRoute.points) {
-          final o = proj.project(pt.lon, pt.lat);
+          final o = _screen(pt.lon, pt.lat);
           path.lineTo(o.dx, o.dy);
         }
       }
-      path.lineTo(target.dx, target.dy);
-      final casing = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 6
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round
-        ..color = Colors.white.withValues(alpha: 0.9);
-      final routePaint = Paint()
-        ..style = PaintingStyle.stroke
-        ..color = const Color(0xFF1C8F7A)
-        ..strokeWidth = 3.4
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round;
-      canvas.drawPath(path, casing);
-      canvas.drawPath(path, routePaint);
-      canvas.drawCircle(target, 6, Paint()..color = const Color(0xFF1C8F7A));
+      path.lineTo(targetPos.dx, targetPos.dy);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 7
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round
+          ..color = Colors.white.withValues(alpha: 0.9),
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = const Color(0xFF1C8F7A)
+          ..strokeWidth = 4
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawCircle(targetPos, 8, white);
+      canvas.drawCircle(targetPos, 5.5, Paint()..color = const Color(0xFF1C8F7A));
     }
 
-    // Game buildings (purchasable)
-    for (final b in buildings) {
-      final p = proj.project(b.lon, b.lat);
-      final isSelected = selected?.id == b.id;
-      final isOwned = ownedIds.contains(b.id);
-      final color = switch (b.kind) {
+    // Seçilen POI tek nokta olarak işaretlenir.
+    final poi = selectedPoi;
+    if (poi != null) {
+      final o = _screen(poi.lon, poi.lat);
+      canvas.drawCircle(o, 10, white);
+      canvas.drawCircle(o, 7, Paint()..color = _poiColor(poi.category));
+      canvas.drawCircle(o, 7, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = const Color(0xFF1F2A21));
+    }
+
+    // Seçilen satılık bina tek nokta olarak işaretlenir.
+    final building = selected;
+    if (building != null) {
+      final o = _screen(building.lon, building.lat);
+      final color = switch (building.kind) {
         'ev' || 'daire' => const Color(0xFFE07A3F),
         'dukkan' => const Color(0xFF7A4FD0),
         'ofis' => const Color(0xFF2F6FED),
         'depo' => const Color(0xFF7A7A7A),
         _ => const Color(0xFFE07A3F),
       };
-      final r = isSelected ? 7.0 : 5.0;
-      canvas.drawCircle(p, r + 2.5, Paint()..color = isOwned ? const Color(0xFFF1C232) : Colors.white);
-      canvas.drawCircle(p, r, Paint()..color = color);
+      final isOwned = ownedIds.contains(building.id);
+      canvas.drawCircle(o, 11, Paint()..color = isOwned ? const Color(0xFFF1C232) : Colors.white);
+      canvas.drawCircle(o, 8, Paint()..color = color);
+      canvas.drawCircle(o, 8, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = const Color(0xFF1F2A21));
     }
 
-    // Player dot on top
-    canvas.drawCircle(playerPos, 8, Paint()..color = Colors.white);
-    canvas.drawCircle(playerPos, 5.5, Paint()..color = const Color(0xFF1F2A21));
-    _label(canvas, 'Sen', playerPos + const Offset(9, -6), const Color(0xFF1F2A21));
+    // Kendi dükkânın.
+    final storePos = _screen(storeLon, storeLat);
+    canvas.drawCircle(storePos, 9, white);
+    canvas.drawCircle(storePos, 6.5, Paint()..color = const Color(0xFF2F6FED));
+    _label(canvas, 'Marketin', storePos + const Offset(12, -9), const Color(0xFF2F6FED));
+
+    // Oyuncu.
+    canvas.drawCircle(playerPos, 10, white);
+    canvas.drawCircle(playerPos, 7, Paint()..color = const Color(0xFF1F2A21));
+    canvas.drawCircle(playerPos, 2.6, white);
+    _label(canvas, 'Sen', playerPos + const Offset(12, -9), const Color(0xFF1F2A21));
   }
 
   void _label(Canvas canvas, String text, Offset pos, Color color) {
@@ -1549,14 +1892,12 @@ class _MapPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _MapPainter old) =>
+  bool shouldRepaint(covariant _MapOverlayPainter old) =>
+      old.matrix != matrix ||
       old.selected != selected ||
       old.selectedPoi != selectedPoi ||
       old.routeTarget != routeTarget ||
       old.route != route ||
-      old.zoom != zoom ||
-      old.map != map ||
-      old.projection.size != projection.size ||
       old.playerLat != playerLat ||
       old.playerLon != playerLon ||
       old.ownedIds.length != ownedIds.length;
