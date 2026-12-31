@@ -67,16 +67,32 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
 
   bool get _locked => _busy;
 
-  Future<CommandResult> newGame(int slotId, {String? name, int? seed}) async {
+  Future<CommandResult> newGame(
+    int slotId, {
+    String? name,
+    int? seed,
+    String? firstName,
+    String? lastName,
+    String? birthDate,
+  }) async {
     if (_locked) return const CommandResult(false, 'İşlem sürüyor.');
     _busy = true;
     try {
       final content = await ref.read(gameContentProvider.future);
       final actualSeed = seed ?? (DateTime.now().millisecondsSinceEpoch & 0x7FFFFFFF);
-      final initial = NewGameFactory.create(content: content, seed: actualSeed, individualStart: true);
+      final initial = NewGameFactory.create(
+        content: content,
+        seed: actualSeed,
+        individualStart: true,
+        firstName: firstName,
+        lastName: lastName,
+        birthDate: birthDate,
+      );
+      final player = initial.social.player;
+      final slotLabel = name ?? (player.hasName ? player.fullName : 'Kayıt $slotId');
       final loaded = await ref.read(gameRepositoryProvider).createSlot(
             slotId: slotId,
-            name: name ?? 'Kayıt $slotId',
+            name: slotLabel,
             initialState: initial,
           );
       final session = GameSession(
@@ -612,6 +628,10 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
 
   Future<CommandResult> topUpTransitCard(int amountKurus) => _mutate(
         (s, c, _) => MapCommands.topUpTransitCard(base: s, content: c, amountKurus: amountKurus),
+      );
+
+  Future<CommandResult> buyAbonman() => _mutate(
+        (s, c, _) => MapCommands.buyAbonman(base: s, content: c),
       );
 
   Future<CommandResult> startTravel({

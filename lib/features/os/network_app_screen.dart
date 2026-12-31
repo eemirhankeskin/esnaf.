@@ -38,6 +38,7 @@ class _NetworkAppScreenState extends ConsumerState<NetworkAppScreen> {
 
   Future<void> _editProfile(GameSession session) async {
     final c = session.state.career;
+    final nameLocked = session.state.social.player.hasIdentity;
     final nameCtrl = TextEditingController(text: c.fullName);
     final headCtrl = TextEditingController(text: c.headline);
     final aboutCtrl = TextEditingController(text: c.about);
@@ -50,7 +51,30 @@ class _NetworkAppScreenState extends ConsumerState<NetworkAppScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(key: const Key('network_profile_name'), controller: nameCtrl, decoration: const InputDecoration(labelText: 'Ad soyad')),
+            if (nameLocked)
+              Container(
+                key: const Key('network_profile_name_locked'),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(color: const Color(0xFFEFF3F8), borderRadius: BorderRadius.circular(12)),
+                child: Row(
+                  children: [
+                    const Icon(Icons.lock_outline_rounded, size: 16, color: Color(0xFF68788C)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Ad soyad', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF68788C))),
+                          Text(c.fullName, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: _netDark)),
+                        ],
+                      ),
+                    ),
+                    const Text('Değiştirilemez', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF68788C))),
+                  ],
+                ),
+              )
+            else
+              TextField(key: const Key('network_profile_name'), controller: nameCtrl, decoration: const InputDecoration(labelText: 'Ad soyad')),
             const SizedBox(height: 8),
             TextField(key: const Key('network_profile_headline'), controller: headCtrl, decoration: const InputDecoration(labelText: 'Başlık (ör. Satış danışmanı adayı)')),
             const SizedBox(height: 8),
@@ -64,7 +88,7 @@ class _NetworkAppScreenState extends ConsumerState<NetworkAppScreen> {
               icon: Icons.save_rounded,
               onPressed: () async {
                 final result = await ref.read(gameSessionProvider.notifier).updateCareerProfile(
-                      fullName: nameCtrl.text,
+                      fullName: nameLocked ? c.fullName : nameCtrl.text,
                       headline: headCtrl.text,
                       about: aboutCtrl.text,
                       education: eduCtrl.text,
@@ -361,6 +385,23 @@ class _NetworkAppScreenState extends ConsumerState<NetworkAppScreen> {
                   Expanded(child: _NetStat(label: 'Toplam kazanç', value: formatMoney(career.totalEarnedKurus, whole: true), dark: false)),
                 ],
               ),
+              if (session.state.social.player.birthDateLabel.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(Icons.cake_outlined, size: 14, color: _netBlue),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        'Doğum tarihi: ${session.state.social.player.birthDateLabel}'
+                        '${session.state.social.player.ageAt(session.state.clock.dateForUpcoming(session.state.day)) != null ? ' · ${session.state.social.player.ageAt(session.state.clock.dateForUpcoming(session.state.day))} yaş' : ''}',
+                        key: const Key('network_profile_birth'),
+                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF68788C)),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 8),
               Text('Profil puanı: ${CareerRules.profileScore(career)}', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: _netBlue)),
             ],

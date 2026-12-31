@@ -7,7 +7,7 @@ import '../../domain/repositories/game_repositories.dart';
 
 /// Kayıt başlıklarını kodlar, kontrol toplamını doğrular ve sürüm migrasyonlarını yönetir.
 abstract final class SaveCodec {
-  static const int currentFormatVersion = 24;
+  static const int currentFormatVersion = 25;
 
   static const Map<String, String> _legacyBankIds = {
     'bank_guven': 'bank_tarim',
@@ -39,6 +39,7 @@ abstract final class SaveCodec {
         22: _migrateV21ToV22,
         23: _migrateV22ToV23,
         24: _migrateV23ToV24,
+        25: _migrateV24ToV25,
       };
 
   static Map<int, Map<String, dynamic> Function(Map<String, dynamic>)> _migrations = _builtInMigrations();
@@ -613,6 +614,22 @@ abstract final class SaveCodec {
     career.putIfAbsent('overtimeShiftsWorked', () => 0);
     career.putIfAbsent('overtimeEarnedKurus', () => 0);
     state['career'] = career;
+    return {...head, 'state': state};
+  }
+
+  static Map<String, dynamic> _migrateV24ToV25(Map<String, dynamic> head) {
+    final state = Map<String, dynamic>.from(head['state'] as Map);
+    state['stateVersion'] = 25;
+    final social = Map<String, dynamic>.from((state['social'] as Map?) ?? const {});
+    final player = Map<String, dynamic>.from((social['player'] as Map?) ?? const {});
+    player.putIfAbsent('firstName', () => '');
+    player.putIfAbsent('lastName', () => '');
+    player.putIfAbsent('birthDate', () => '');
+    social['player'] = player;
+    state['social'] = social;
+    final worldMap = Map<String, dynamic>.from((state['worldMap'] as Map?) ?? const {});
+    worldMap.putIfAbsent('abonmanUntilDay', () => 0);
+    state['worldMap'] = worldMap;
     return {...head, 'state': state};
   }
 

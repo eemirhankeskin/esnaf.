@@ -28,6 +28,7 @@ class TravelQuote {
 
   /// Seçilen ödeme yöntemine göre ücret.
   int costForPayment(String paymentMethod) {
+    if (mode == 'transit' && paymentMethod == 'abonman') return 0;
     if (mode == 'transit' && paymentMethod == 'cash') {
       return MapTravelMath.transitSingleFareKurus * (1 + transfers);
     }
@@ -39,6 +40,8 @@ abstract final class MapTravelMath {
   static const int transitFareKurus = 2700;
   static const int transitTransferFareKurus = 1200;
   static const int transitSingleFareKurus = 4000;
+  static const int abonmanPriceKurus = 120000;
+  static const int abonmanDays = 30;
   static const int taxiOpeningKurus = 8000;
   static const int taxiPerKmKurus = 3500;
   static const int taxiWaitMinutes = 4;

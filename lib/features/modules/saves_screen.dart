@@ -5,6 +5,7 @@ import '../../application/session/providers.dart';
 import '../../core/money.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/repositories/game_repositories.dart';
+import '../session/start_profile_sheet.dart';
 import '../shared/soft_widgets.dart';
 
 class SavesScreen extends ConsumerStatefulWidget {
@@ -21,10 +22,23 @@ class _SavesScreenState extends ConsumerState<SavesScreen> {
 
   Future<void> _activate(int slotId, SaveSlotSummary? summary) async {
     if (_busySlot != null) return;
+    StartProfile? profile;
+    if (summary == null) {
+      final ng = ref.read(gameSessionProvider).valueOrNull?.content.newGame;
+      final startDate = ng == null ? DateTime.now() : DateTime.utc(ng.startYear, ng.startMonth, ng.startDay);
+      profile = await showStartProfileSheet(context: context, gameStartDate: startDate);
+      if (profile == null || !mounted) return;
+    }
     setState(() => _busySlot = slotId);
     final controller = ref.read(gameSessionProvider.notifier);
     final result = summary == null
-        ? await controller.newGame(slotId, name: 'Kayıt $slotId')
+        ? await controller.newGame(
+            slotId,
+            name: profile!.fullName,
+            firstName: profile.firstName,
+            lastName: profile.lastName,
+            birthDate: profile.birthDateIso,
+          )
         : await controller.loadSlot(slotId);
     if (!mounted) return;
     setState(() => _busySlot = null);

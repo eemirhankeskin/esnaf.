@@ -334,6 +334,47 @@ void main() {
     expect(base.career.overtimeOfferDay, -1);
   });
 
+  test('yeni oyunda girilen ad soyad ve doğum tarihi sabit kalır; ad soyad sonradan değiştirilemez', () {
+    final state = NewGameFactory.create(
+      content: content,
+      seed: 42,
+      individualStart: true,
+      firstName: 'Deniz',
+      lastName: 'Yılmaz',
+      birthDate: '1992-03-15',
+    );
+    expect(state.social.player.fullName, 'Deniz Yılmaz');
+    expect(state.social.player.name, 'Deniz Yılmaz');
+    expect(state.career.fullName, 'Deniz Yılmaz');
+    expect(state.social.player.birthDate, '1992-03-15');
+    expect(state.social.player.birthDateLabel, '15 Mart 1992');
+    expect(state.social.player.ageAt(DateTime.utc(2026, 1, 1)), 33);
+    expect(state.social.player.hasIdentity, isTrue);
+    expect(
+      () => CareerCommands.updateProfile(
+        base: state,
+        content: content,
+        fullName: 'Başka İsim',
+        headline: '',
+        about: '',
+        education: '',
+      ),
+      throwsA(isA<GameException>()),
+    );
+    final updated = CareerCommands.updateProfile(
+      base: state,
+      content: content,
+      fullName: 'Deniz Yılmaz',
+      headline: 'Satış',
+      about: '',
+      education: '',
+    ).state;
+    expect(updated.career.fullName, 'Deniz Yılmaz');
+    expect(updated.social.player.fullName, 'Deniz Yılmaz');
+    expect(updated.social.player.birthDate, '1992-03-15');
+    expect(updated.career.headline, 'Satış');
+  });
+
 }
 
 GameState _employedCashier(GameContent content) {

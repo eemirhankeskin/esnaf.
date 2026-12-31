@@ -29,9 +29,12 @@ abstract final class CareerCommands {
     if (name.length > 60 || headline.length > 90 || about.length > 500 || education.length > 120) {
       throw const GameException('Profil alanlarından biri çok uzun.');
     }
+    if (base.social.player.hasIdentity && name != base.career.fullName.trim()) {
+      throw const GameException('Ad soyad oyun başında belirlenir ve sonradan değiştirilemez.');
+    }
     final state = nextRevisionState(base);
     final c = state.career;
-    c.fullName = name;
+    if (!base.social.player.hasIdentity) c.fullName = name;
     c.headline = headline.trim();
     c.about = about.trim();
     c.education = education.trim();

@@ -28,6 +28,7 @@ import '../os/call_screen.dart';
 import '../os/garage_app_screen.dart';
 import '../os/harita_app_screen.dart';
 import '../os/health_app_screen.dart';
+import '../os/istanbulkart_app_screen.dart';
 import '../os/kamera_app_screen.dart';
 import '../os/mail_app_screen.dart';
 import '../os/my_job_screen.dart';
@@ -44,6 +45,7 @@ import '../os/phone_app_frame.dart';
 import '../os/phone_app_screen.dart';
 import '../os/safari_app_screen.dart';
 import '../os/settings_app_screen.dart';
+import '../os/taksigo_app_screen.dart';
 import '../os/tube_app_screen.dart';
 import '../phone/edevlet_screen.dart';
 import '../shared/soft_widgets.dart';
@@ -437,6 +439,22 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
           backgroundColor: const Color(0xFFA9D6F5),
           onOpenNotifications: _openNotifications,
           body: HaritaAppScreen(session: s),
+        );
+      case 'istanbulkart':
+        return PhoneAppFrame(
+          title: 'İstanbulkart',
+          headerColor: const Color(0xFFD32F2F),
+          backgroundColor: const Color(0xFFF7F5F2),
+          onOpenNotifications: _openNotifications,
+          body: IstanbulkartAppScreen(session: s),
+        );
+      case 'taksigo':
+        return PhoneAppFrame(
+          title: 'TaksiGO',
+          headerColor: const Color(0xFF14171C),
+          backgroundColor: const Color(0xFFF3F5F8),
+          onOpenNotifications: _openNotifications,
+          body: TaksigoAppScreen(session: s),
         );
       case 'kamera':
         return PhoneAppFrame(

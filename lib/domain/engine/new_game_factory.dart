@@ -22,9 +22,24 @@ abstract final class NewGameFactory {
     required int seed,
     bool individualStart = false,
     bool legacyAllApps = false,
+    String? firstName,
+    String? lastName,
+    String? birthDate,
   }) {
     final b = content.balance;
     final ng = content.newGame;
+    final player = PlayerState.initial();
+    final fn = firstName?.trim() ?? '';
+    final ln = lastName?.trim() ?? '';
+    final bd = birthDate?.trim() ?? '';
+    if (fn.isNotEmpty || ln.isNotEmpty) {
+      player.firstName = fn;
+      player.lastName = ln;
+      if (player.hasName) player.name = player.fullName;
+    }
+    if (bd.isNotEmpty) player.birthDate = bd;
+    final career = CareerState.initial();
+    if (player.hasIdentity || player.hasName) career.fullName = player.fullName;
     final state = GameState(
       revision: 0,
       seed: seed,
@@ -103,7 +118,7 @@ abstract final class NewGameFactory {
         cards: [],
       ),
       social: SocialState(
-        player: PlayerState.initial(),
+        player: player,
         npcs: {
           for (final npc in content.npcs)
             npc.id: NpcState(
@@ -122,7 +137,7 @@ abstract final class NewGameFactory {
       portfolio: PortfolioState.empty(),
       tube: TubeState.initial(),
       vehicles: VehiclesState.empty(),
-      career: CareerState.initial(),
+      career: career,
       businessStarted: !individualStart,
       worldMap: WorldMapState.initial(),
       inbox: [],

@@ -18,6 +18,7 @@ abstract final class MapCommands {
   static const String payCash = 'cash';
   static const String payBankCard = 'bank_card';
   static const String payTransitCard = 'transit_card';
+  static const String payAbonman = 'abonman';
 
   static CommandOutcome buyBuilding({
     required GameState base,
@@ -119,6 +120,37 @@ abstract final class MapCommands {
       state: state,
       journal: List.unmodifiable(ledger.journal),
       message: 'İstanbulkart’a ${formatMoney(amountKurus, whole: true)} yüklendi. Bakiye: ${formatMoney(state.worldMap.istanbulKartKurus, whole: true)}.',
+    );
+  }
+
+  /// İstanbulkart abonmanı satın alır (30 gün boyunca toplu taşıma ücretsiz).
+  static CommandOutcome buyAbonman({
+    required GameState base,
+    required GameContent content,
+  }) {
+    const price = MapTravelMath.abonmanPriceKurus;
+    final state = nextRevisionState(base);
+    final ledger = LedgerWriter(
+      state,
+      txDay: state.currentDayNumber,
+      maxRecentTransactions: content.balance.maxRecentTransactions,
+    );
+    if (!ledger.canAfford(price)) {
+      throw GameException('Yeterli likit yok. Gereken: ${formatMoney(price, whole: true)}.');
+    }
+    final today = state.currentDayNumber;
+    final wm = state.worldMap;
+    final startDay = wm.hasAbonmanOn(today) ? wm.abonmanUntilDay + 1 : today;
+    ledger.post('abonman_purchase', 'İstanbulkart abonman', (tx) {
+      tx.debit(Accounts.other, price);
+      tx.credit(Accounts.cash, price);
+    });
+    wm.abonmanUntilDay = startDay + MapTravelMath.abonmanDays - 1;
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(
+      state: state,
+      journal: List.unmodifiable(ledger.journal),
+      message: 'İstanbulkart abonmanı alındı · ${wm.abonmanUntilDay - today + 1} gün geçerli (${formatMoney(price, whole: true)}).',
     );
   }
 
@@ -247,7 +279,11 @@ abstract final class MapCommands {
       journal = cardOutcome.journal;
     } else {
       state = nextRevisionState(base);
-      if (mode == 'transit' && paymentMethod == payTransitCard) {
+      if (mode == 'transit' && paymentMethod == payAbonman) {
+        if (!base.worldMap.hasAbonmanOn(state.currentDayNumber)) {
+          throw const GameException('Aktif İstanbulkart abonmanın yok. Abonman alabilir veya bakiye yükleyebilirsin.');
+        }
+      } else if (mode == 'transit' && paymentMethod == payTransitCard) {
         if (state.worldMap.istanbulKartKurus < cost) {
           throw GameException(
             'İstanbulkart bakiyesi yetersiz. Gereken: ${formatMoney(cost, whole: true)}, bakiye: ${formatMoney(state.worldMap.istanbulKartKurus, whole: true)}.',
@@ -317,8 +353,11 @@ abstract final class MapCommands {
     }
     LedgerMath.assertBalanced(state);
     final String message;
-    if (cost <= 0) {
+    if (mode == 'walk') {
       message = 'Yürüyerek ${q.minutes} dakikada varıldı.';
+    } else if (paymentMethod == payAbonman) {
+      final transferNote = q.transfers > 0 ? ' (${q.transfers} aktarma)' : '';
+      message = 'Abonman ile toplu taşımayla$transferNote ${q.minutes} dakikada varıldı.';
     } else {
       final prefix = mode == 'taxi'
           ? (paymentMethod == payBankCard ? 'Kartla taksiyle' : 'Taksiyle')

@@ -1,3 +1,5 @@
+import '../../core/game_clock.dart';
+
 int _i(Map<String, dynamic> j, String k, [int fallback = 0]) => (j[k] as num?)?.round() ?? fallback;
 
 class NpcMemory {
@@ -166,6 +168,9 @@ class PlayerState {
     required this.socialNeed,
     required this.timeSlotsLeft,
     this.lastSleepMinutes = 480,
+    this.firstName = '',
+    this.lastName = '',
+    this.birthDate = '',
   });
 
   static const int maxTimeSlots = 4;
@@ -175,6 +180,42 @@ class PlayerState {
   String name;
   int energy;
   int morale;
+
+  /// Oyun başında girilen ad ve soyad; bir kez belirlenir ve değiştirilemez.
+  String firstName;
+  String lastName;
+
+  /// Doğum tarihi ISO biçiminde (yyyy-MM-dd); eski kayıtlarda boş olabilir.
+  String birthDate;
+
+  bool get hasName => firstName.trim().isNotEmpty && lastName.trim().isNotEmpty;
+
+  bool get hasIdentity => hasName && birthDateTime != null;
+
+  /// Görünen tam ad: ad + soyad girildiyse o, eski kayıtlarda name.
+  String get fullName => hasName ? '${firstName.trim()} ${lastName.trim()}' : name;
+
+  DateTime? get birthDateTime {
+    final raw = birthDate.trim();
+    if (raw.isEmpty) return null;
+    final parsed = DateTime.tryParse(raw);
+    if (parsed == null) return null;
+    return DateTime.utc(parsed.year, parsed.month, parsed.day);
+  }
+
+  int? ageAt(DateTime date) {
+    final b = birthDateTime;
+    if (b == null) return null;
+    var age = date.year - b.year;
+    if (date.month < b.month || (date.month == b.month && date.day < b.day)) age--;
+    return age;
+  }
+
+  String get birthDateLabel {
+    final b = birthDateTime;
+    if (b == null) return '';
+    return '${b.day} ${GameClock.monthNames[b.month - 1]} ${b.year}';
+  }
 
   /// Sosyal ihtiyaç tatmini: 100 = tamamen tatmin, 0 = tamamen yalnız.
   int socialNeed;
@@ -192,6 +233,9 @@ class PlayerState {
         'socialNeed': socialNeed,
         'timeSlotsLeft': timeSlotsLeft,
         'lastSleepMinutes': lastSleepMinutes,
+        'firstName': firstName,
+        'lastName': lastName,
+        'birthDate': birthDate,
       };
 
   factory PlayerState.fromJson(Map<String, dynamic>? j) {
@@ -203,6 +247,9 @@ class PlayerState {
       socialNeed: _i(j, 'socialNeed', 60),
       timeSlotsLeft: _i(j, 'timeSlotsLeft', maxTimeSlots),
       lastSleepMinutes: _i(j, 'lastSleepMinutes', 480),
+      firstName: j['firstName'] as String? ?? '',
+      lastName: j['lastName'] as String? ?? '',
+      birthDate: j['birthDate'] as String? ?? '',
     );
   }
 }

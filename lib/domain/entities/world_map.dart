@@ -72,6 +72,7 @@ class WorldMapState {
     List<String>? discoveredPlaceIds,
     this.activeRoute,
     this.istanbulKartKurus = 0,
+    this.abonmanUntilDay = 0,
   })  : ownedBuildingIds = ownedBuildingIds ?? [],
         discoveredPlaceIds = discoveredPlaceIds ?? [];
 
@@ -87,6 +88,13 @@ class WorldMapState {
 
   /// İstanbulkart bakiye (kuruş).
   int istanbulKartKurus;
+
+  /// İstanbulkart abonmanının geçerli olduğu son oyun günü (dahil); 0 = yok.
+  int abonmanUntilDay;
+
+  bool hasAbonmanOn(int dayNumber) => dayNumber > 0 && abonmanUntilDay >= dayNumber;
+
+  int abonmanRemainingDays(int dayNumber) => hasAbonmanOn(dayNumber) ? abonmanUntilDay - dayNumber + 1 : 0;
 
   bool owns(String buildingId) => ownedBuildingIds.contains(buildingId);
 
@@ -106,6 +114,7 @@ class WorldMapState {
         'discoveredPlaceIds': discoveredPlaceIds,
         'activeRoute': activeRoute?.toJson(),
         'istanbulKartKurus': istanbulKartKurus,
+        'abonmanUntilDay': abonmanUntilDay,
       };
 
   factory WorldMapState.fromJson(Map<String, dynamic>? j) {
@@ -120,6 +129,7 @@ class WorldMapState {
       discoveredPlaceIds: ((j['discoveredPlaceIds'] as List?) ?? const []).cast<String>().toList(),
       activeRoute: route is Map ? MapRouteState.fromJson(Map<String, dynamic>.from(route)) : null,
       istanbulKartKurus: _wi(j, 'istanbulKartKurus'),
+      abonmanUntilDay: _wi(j, 'abonmanUntilDay'),
     );
   }
 }

@@ -106,78 +106,91 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
 
     return ColoredBox(
       color: tarimCream,
-      child: Row(
+      child: Column(
         children: [
-          // Sol yeşil finans menüsü
+          // Üst kırmızı özet başlığı: banka kimliği ve net varlık
           Container(
-            width: 104,
-            color: tarimRed,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [tarimRed, tarimRedDark],
+              ),
+            ),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 10),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Finans', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
-                      const SizedBox(height: 4),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(_tl(netAssets), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white, height: 1.05)),
+                Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 42,
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(10)),
+                      child: const Icon(Icons.agriculture_rounded, size: 19, color: Colors.white),
+                    ),
+                    const SizedBox(width: 9),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Tarım Bankası', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
+                          Text('Tarım ve esnaf bankacılığı', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFFADCDC))),
+                        ],
                       ),
-                      const SizedBox(height: 2),
-                      const Text('Net varlık', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: Color(0xFFB9CDBB))),
-                    ],
-                  ),
+                    ),
+                    Container(
+                      width: 34,
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white70, width: 1.4)),
+                      child: const Text('Ben', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Colors.white)),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 14),
-                _NavItem(index: 0, label: 'Özet', icon: Icons.dashboard_rounded, selected: _tab == 0, onTap: () => setState(() => _tab = 0)),
-                _NavItem(index: 1, label: 'Kredi', icon: Icons.request_quote_outlined, selected: _tab == 1, onTap: () => setState(() => _tab = 1)),
-                _NavItem(index: 2, label: 'Tablolar', icon: Icons.table_chart_outlined, selected: _tab == 2, onTap: () => setState(() => _tab = 2)),
-                _NavItem(index: 3, label: 'İşlemler', icon: Icons.swap_vert_rounded, selected: _tab == 3, onTap: () => setState(() => _tab = 3)),
-                _NavItem(index: 4, label: 'Banka/POS', icon: Icons.account_balance_outlined, selected: _tab == 4, onTap: () => setState(() => _tab = 4)),
-                _NavItem(index: 5, label: 'Kartlar', icon: Icons.credit_card_rounded, selected: _tab == 5, onTap: () => setState(() => _tab = 5)),
+                const Text('Net varlık', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFFFADCDC))),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(_tl(netAssets), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white, height: 1.05)),
+                ),
               ],
             ),
           ),
-          // Sağ içerik: üstte yeşil şerit + "Ben", altında krem zemin
+          // Sekme düğmeleri: 3 sütun x 2 satır, tümü görünür ve rahat dokunulur
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 2),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final itemWidth = (constraints.maxWidth - 16) / 3;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _NavItem(index: 0, label: 'Özet', icon: Icons.dashboard_rounded, selected: _tab == 0, width: itemWidth, onTap: () => setState(() => _tab = 0)),
+                    _NavItem(index: 1, label: 'Kredi', icon: Icons.request_quote_outlined, selected: _tab == 1, width: itemWidth, onTap: () => setState(() => _tab = 1)),
+                    _NavItem(index: 2, label: 'Tablolar', icon: Icons.table_chart_outlined, selected: _tab == 2, width: itemWidth, onTap: () => setState(() => _tab = 2)),
+                    _NavItem(index: 3, label: 'İşlemler', icon: Icons.swap_vert_rounded, selected: _tab == 3, width: itemWidth, onTap: () => setState(() => _tab = 3)),
+                    _NavItem(index: 4, label: 'Banka/POS', icon: Icons.account_balance_outlined, selected: _tab == 4, width: itemWidth, onTap: () => setState(() => _tab = 4)),
+                    _NavItem(index: 5, label: 'Kartlar', icon: Icons.credit_card_rounded, selected: _tab == 5, width: itemWidth, onTap: () => setState(() => _tab = 5)),
+                  ],
+                );
+              },
+            ),
+          ),
           Expanded(
-            child: Column(
-              children: [
-                Container(
-                  height: 42,
-                  color: tarimRed,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    children: [
-                      const Spacer(),
-                      Container(
-                        width: 32,
-                        height: 32,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white70, width: 1.4)),
-                        child: const Text('Ben', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 24),
-                    children: switch (_tab) {
-                      1 => _loanTab(session),
-                      2 => _tablesTab(session),
-                      3 => _transactionsTab(session),
-                      4 => _bankPosTab(session),
-                      5 => _cardsTab(session),
-                      _ => _overviewTab(session),
-                    },
-                  ),
-                ),
-              ],
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 28),
+              children: switch (_tab) {
+                1 => _loanTab(session),
+                2 => _tablesTab(session),
+                3 => _transactionsTab(session),
+                4 => _bankPosTab(session),
+                5 => _cardsTab(session),
+                _ => _overviewTab(session),
+              },
             ),
           ),
         ],
@@ -221,28 +234,28 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Net varlık, son 7 gün', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: tarimInk)),
-            const SizedBox(height: 8),
+            const Text('Net varlık, son 7 gün', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: tarimInk)),
+            const SizedBox(height: 12),
             SizedBox(
-              height: 108,
+              height: 132,
               child: CustomPaint(painter: _NetWorthPainter(points)),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
-                    child: Text('${dateLabel(firstDay)}: ${_tl(points.first)}', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: tarimMuted)),
+                    child: Text('${dateLabel(firstDay)}: ${_tl(points.first)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: tarimMuted)),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 Expanded(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,
-                    child: Text('${dateLabel(lastDay)}: ${_tl(points.last)}', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: tarimInk)),
+                    child: Text('${dateLabel(lastDay)}: ${_tl(points.last)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: tarimInk)),
                   ),
                 ),
               ],
@@ -250,20 +263,20 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
           ],
         ),
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 12),
       Row(
         children: [
           Expanded(child: _KpiCard(label: 'Kasa', value: kasa, background: Colors.white)),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Expanded(child: _KpiCard(label: 'Stok', value: stok, background: Colors.white)),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Expanded(child: _KpiCard(label: 'Borç', value: borc, background: tarimOrange)),
         ],
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 12),
       // Bu bankadaki vadesiz hesap bakiyesi (diğer bankalardan bağımsız)
       _Tcard(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         child: Builder(builder: (context) {
           final hasAccount = state.banking.hasAccount(bankId);
           final balance = state.banking.demandOf(bankId);
@@ -275,10 +288,10 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Tarım Bankası vadesiz hesabı', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: tarimInk)),
+                    const Text('Tarım Bankası vadesiz hesabı', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: tarimInk)),
                     Text(
                       hasAccount ? 'Bu bankadaki bakiye' : 'Hesap henüz açılmadı; diğer bankalardan bağımsızdır.',
-                      style: const TextStyle(fontSize: 10, color: tarimMuted),
+                      style: const TextStyle(fontSize: 11, color: tarimMuted),
                     ),
                   ],
                 ),
@@ -287,33 +300,33 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
                 Text(
                   _tl(balance),
                   key: const Key('tarim_demand_balance'),
-                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: tarimInk),
+                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: tarimInk),
                 )
               else
                 SizedBox(
-                  height: 32,
+                  height: 38,
                   child: FilledButton(
                     onPressed: _openAccount,
                     style: FilledButton.styleFrom(backgroundColor: tarimRed, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
-                    child: const Text('Hesap Aç', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                    child: const Text('Hesap Aç', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                   ),
                 ),
             ],
           );
         }),
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 12),
       _Tcard(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Yaklaşan ödemeler', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: tarimInk)),
+            const Text('Yaklaşan ödemeler', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: tarimInk)),
             const SizedBox(height: 4),
             if (upcoming.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 14),
-                child: Text('Yakın vadede planlı ödeme yok.', style: TextStyle(fontSize: 11.5, color: tarimMuted)),
+                child: Text('Yakın vadede planlı ödeme yok.', style: TextStyle(fontSize: 12.5, color: tarimMuted)),
               )
             else
               for (var i = 0; i < upcoming.length; i++) ...[
@@ -325,13 +338,13 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
                       Expanded(
                         child: Text(
                           '${upcoming[i].title}, ${upcoming[i].dateLabel}',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: tarimMuted),
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: tarimMuted),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Text(_tl(upcoming[i].amountKurus), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: tarimInk)),
+                      const SizedBox(width: 8),
+                      Text(_tl(upcoming[i].amountKurus), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: tarimInk)),
                     ],
                   ),
                 ),
@@ -339,10 +352,10 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
           ],
         ),
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 12),
       Text(
         '${state.store.name} · ${content.location(state.store.locationId).name} · ${_tl(netAssets)} net varlık',
-        style: const TextStyle(fontSize: 10.5, color: tarimMuted),
+        style: const TextStyle(fontSize: 11.5, color: tarimMuted),
         textAlign: TextAlign.center,
       ),
     ];
@@ -394,47 +407,47 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Kredi notun', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: tarimMuted)),
+            const Text('Kredi notun', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: tarimMuted)),
             const SizedBox(height: 2),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text('$score', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: tarimRed, height: 1)),
-                const Padding(padding: EdgeInsets.only(left: 4, bottom: 3), child: Text('/ 1900', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: tarimMuted))),
+                const Padding(padding: EdgeInsets.only(left: 4, bottom: 3), child: Text('/ 1900', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: tarimMuted))),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             ClipRRect(
               borderRadius: BorderRadius.circular(99),
               child: LinearProgressIndicator(value: (score / 1900).clamp(0.0, 1.0), minHeight: 6, backgroundColor: tarimSoftRed, valueColor: const AlwaysStoppedAnimation<Color>(tarimRed)),
             ),
-            const SizedBox(height: 8),
-            Text('${bank.name} kullanılabilir kredi limiti: ${_tl(limit)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: tarimInk)),
+            const SizedBox(height: 12),
+            Text('${bank.name} kullanılabilir kredi limiti: ${_tl(limit)}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: tarimInk)),
           ],
         ),
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 12),
       SizedBox(
-        height: 44,
+        height: 52,
         child: FilledButton.icon(
           key: const Key('bank_loan_apply_button'),
           onPressed: () => showLoanSheet(context, bankId: bankId),
           icon: const Icon(Icons.request_quote_outlined, size: 18),
-          label: const Text('Kredi Al', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+          label: const Text('Kredi Al', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
           style: FilledButton.styleFrom(backgroundColor: tarimRed, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13))),
         ),
       ),
       const SizedBox(height: 12),
       const Padding(
         padding: EdgeInsets.only(left: 2, bottom: 6),
-        child: Text('Kredilerim', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: tarimInk)),
+        child: Text('Kredilerim', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: tarimInk)),
       ),
       if (loans.isEmpty)
-        _Tcard(child: const Text('Bu bankada aktif kredin yok.', style: TextStyle(fontSize: 12, color: tarimMuted)))
+        _Tcard(child: const Text('Bu bankada aktif kredin yok.', style: TextStyle(fontSize: 13, color: tarimMuted)))
       else
         for (final loan in loans) ...[
           _LoanCard(loan: loan, session: session, onRepay: () => _repay(loan)),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
         ],
     ];
   }
@@ -467,10 +480,10 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Gelir Tablosu', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: tarimInk)),
+            const Text('Gelir Tablosu', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: tarimInk)),
             const SizedBox(height: 2),
-            Text(last == null ? 'Henüz günlük rapor yok; tablo birikimli değerleri gösterir.' : 'Son rapor: ${session.clock.shortDateForDayNumber(last.day)}', style: const TextStyle(fontSize: 10.5, color: tarimMuted)),
-            const SizedBox(height: 8),
+            Text(last == null ? 'Henüz günlük rapor yok; tablo birikimli değerleri gösterir.' : 'Son rapor: ${session.clock.shortDateForDayNumber(last.day)}', style: const TextStyle(fontSize: 11.5, color: tarimMuted)),
+            const SizedBox(height: 12),
             _TableRow(label: 'Satış geliri', value: _tl(sales)),
             _TableRow(label: 'Satılan malın maliyeti', value: '-${_tl(cogs)}'),
             const Divider(height: 16, color: Color(0xFFEDF0E6)),
@@ -481,13 +494,13 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
           ],
         ),
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 12),
       _Tcard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Bilanço', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: tarimInk)),
-            const SizedBox(height: 8),
+            const Text('Bilanço', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: tarimInk)),
+            const SizedBox(height: 12),
             _TableRow(label: 'Toplam varlıklar', value: _tl(totalAssets), bold: true),
             _TableRow(label: 'Kasa', value: _tl(fin.balance(Accounts.cash))),
             _TableRow(label: 'Stok değeri', value: _tl(fin.balance(Accounts.inventory))),
@@ -496,18 +509,18 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
             const Divider(height: 16, color: Color(0xFFEDF0E6)),
             _TableRow(label: 'Toplam borçlar', value: _tl(totalLiabilities)),
             _TableRow(label: 'Özkaynak', value: _tl(equity), bold: true, color: tarimRed),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(color: tarimSoftRed.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(10)),
               child: Row(
                 children: [
                   const Icon(Icons.check_circle_outline_rounded, size: 15, color: tarimRed),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       LedgerMath.netAssets(state) == equity ? 'Bilanço dengeli: Varlıklar = Borçlar + Özkaynak' : 'Bilanço kontrol edilmeli',
-                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: tarimRed),
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: tarimRed),
                     ),
                   ),
                 ],
@@ -529,18 +542,18 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
         _Tcard(
           child: const Padding(
             padding: EdgeInsets.symmetric(vertical: 18),
-            child: Text('Henüz işlem yok. Sipariş, satış, ödeme ve transferler burada listelenir.', style: TextStyle(fontSize: 12, color: tarimMuted), textAlign: TextAlign.center),
+            child: Text('Henüz işlem yok. Sipariş, satış, ödeme ve transferler burada listelenir.', style: TextStyle(fontSize: 13, color: tarimMuted), textAlign: TextAlign.center),
           ),
         ),
       ];
     }
     return [
       _Tcard(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Son İşlemler', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: tarimInk)),
+            const Text('Son İşlemler', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: tarimInk)),
             const SizedBox(height: 4),
             for (var i = 0; i < txs.length; i++) ...[
               if (i > 0) const Divider(height: 1, color: Color(0xFFEDF0E6)),
@@ -557,13 +570,13 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(tx.description, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: tarimInk), maxLines: 1, overflow: TextOverflow.ellipsis),
-                            Text(session.clock.shortDateForDayNumber(tx.day == 0 ? 1 : tx.day), style: const TextStyle(fontSize: 10, color: tarimMuted)),
+                            Text(tx.description, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: tarimInk), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            Text(session.clock.shortDateForDayNumber(tx.day == 0 ? 1 : tx.day), style: const TextStyle(fontSize: 11, color: tarimMuted)),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Text(amountText, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: outgoing ? const Color(0xFFB4453C) : tarimRed)),
+                      const SizedBox(width: 8),
+                      Text(amountText, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: outgoing ? const Color(0xFFB4453C) : tarimRed)),
                     ],
                   ),
                 );
@@ -593,7 +606,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
     return [
       const Padding(
         padding: EdgeInsets.only(left: 2, bottom: 6),
-        child: Text('Hesaplar', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: tarimInk)),
+        child: Text('Hesaplar', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: tarimInk)),
       ),
       _Tcard(
         child: Column(
@@ -603,25 +616,25 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
               children: [
                 const Icon(Icons.account_balance_rounded, size: 18, color: tarimRed),
                 const SizedBox(width: 7),
-                const Expanded(child: Text('Vadesiz hesap', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: tarimInk))),
-                if (hasAccount) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: tarimSoftRed, borderRadius: BorderRadius.circular(99)), child: const Text('Aktif', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: tarimRed))),
+                const Expanded(child: Text('Vadesiz hesap', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: tarimInk))),
+                if (hasAccount) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: tarimSoftRed, borderRadius: BorderRadius.circular(99)), child: const Text('Aktif', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: tarimRed))),
               ],
             ),
-            const SizedBox(height: 8),
-            const Text('Kullanılabilir bakiye', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: tarimMuted)),
+            const SizedBox(height: 12),
+            const Text('Kullanılabilir bakiye', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: tarimMuted)),
             const SizedBox(height: 2),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(hasAccount ? _tl(balance) : '—', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: tarimInk, height: 1.05)),
+              child: Text(hasAccount ? _tl(balance) : '—', style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: tarimInk, height: 1.05)),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
               decoration: BoxDecoration(color: tarimCream, borderRadius: BorderRadius.circular(9)),
               child: Row(
                 children: [
-                  const Text('IBAN', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: tarimMuted, letterSpacing: 0.4)),
+                  const Text('IBAN', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: tarimMuted, letterSpacing: 0.4)),
                   const SizedBox(width: 7),
                   Expanded(
                     child: FittedBox(
@@ -630,7 +643,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
                       child: Text(
                         hasAccount ? IbanMath.format(iban) : 'Hesap açınca oluşturulur',
                         key: const Key('bank_iban_bank_tarim'),
-                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: tarimInk, letterSpacing: 0.3),
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: tarimInk, letterSpacing: 0.3),
                       ),
                     ),
                   ),
@@ -640,7 +653,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
             if (!hasAccount) ...[
               const SizedBox(height: 10),
               SizedBox(
-                height: 40,
+                height: 46,
                 child: FilledButton.icon(
                   key: const Key('bank_open_account_button_bank_tarim'),
                   onPressed: () async {
@@ -649,7 +662,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
                     showAppSnack(context, result.message, error: !result.ok);
                   },
                   icon: const Icon(Icons.add_card_rounded, size: 17),
-                  label: const Text('Vadesiz Hesap Aç', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                  label: const Text('Vadesiz Hesap Aç', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
                   style: FilledButton.styleFrom(backgroundColor: tarimRed, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11))),
                 ),
               ),
@@ -657,7 +670,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
           ],
         ),
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 12),
       Row(
         children: [
           Expanded(
@@ -669,7 +682,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
               onTap: hasAccount ? () => showIbanTransferSheet(context, bankId: bankId) : null,
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Expanded(
             child: _ActionBtn(
               key: const Key('bank_own_transfer_button_bank_tarim'),
@@ -680,7 +693,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
           ),
         ],
       ),
-      const SizedBox(height: 6),
+      const SizedBox(height: 8),
       Row(
         children: [
           Expanded(
@@ -691,7 +704,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
               onTap: hasAccount ? () => showCashSheet(context, bankId: bankId, depositToBank: true) : null,
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Expanded(
             child: _ActionBtn(
               key: const Key('bank_withdraw_cash_button_bank_tarim'),
@@ -705,24 +718,24 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
       const SizedBox(height: 12),
       const Padding(
         padding: EdgeInsets.only(left: 2, bottom: 6),
-        child: Text('Vadeli mevduat', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: tarimInk)),
+        child: Text('Vadeli mevduat', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: tarimInk)),
       ),
       _Tcard(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                const Expanded(child: Text('Vade sonunda anapara ve faiz vadesiz hesaba döner.', style: TextStyle(fontSize: 11, color: tarimMuted))),
-                const SizedBox(width: 6),
+                const Expanded(child: Text('Vade sonunda anapara ve faiz vadesiz hesaba döner.', style: TextStyle(fontSize: 12, color: tarimMuted))),
+                const SizedBox(width: 8),
                 SizedBox(
-                  height: 34,
+                  height: 42,
                   child: FilledButton(
                     key: const Key('bank_deposit_open_button'),
                     onPressed: () => showDepositSheet(context, bankId: bankId),
                     style: FilledButton.styleFrom(backgroundColor: tarimRed, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-                    child: const Text('Mevduat Aç', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                    child: const Text('Mevduat Aç', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
                   ),
                 ),
               ],
@@ -735,15 +748,15 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(_tl(d.principalKurus), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: tarimInk)),
-                        Text('${formatRateBps(d.annualRateBps)} yıllık · ${math.max(0, d.maturityDay - state.day)} gün kaldı', style: const TextStyle(fontSize: 10.5, color: tarimMuted)),
+                        Text(_tl(d.principalKurus), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: tarimInk)),
+                        Text('${formatRateBps(d.annualRateBps)} yıllık · ${math.max(0, d.maturityDay - state.day)} gün kaldı', style: const TextStyle(fontSize: 11.5, color: tarimMuted)),
                       ],
                     ),
                   ),
                   TextButton(
                     onPressed: () => _withdraw(d),
                     style: TextButton.styleFrom(foregroundColor: const Color(0xFFB4453C), padding: EdgeInsets.zero, minimumSize: const Size(50, 32)),
-                    child: const Text('Bozdur', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                    child: const Text('Bozdur', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
                   ),
                 ],
               ),
@@ -754,7 +767,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
       const SizedBox(height: 12),
       const Padding(
         padding: EdgeInsets.only(left: 2, bottom: 6),
-        child: Text('POS', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: tarimInk)),
+        child: Text('POS', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: tarimInk)),
       ),
       _Tcard(
         child: Column(
@@ -762,31 +775,31 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
           children: [
             Row(
               children: [
-                const Expanded(child: Text('Kartlı satış POS hizmeti', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: tarimInk))),
-                if (activePos) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: tarimSoftRed, borderRadius: BorderRadius.circular(99)), child: const Text('Aktif', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: tarimRed))),
+                const Expanded(child: Text('Kartlı satış POS hizmeti', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: tarimInk))),
+                if (activePos) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: tarimSoftRed, borderRadius: BorderRadius.circular(99)), child: const Text('Aktif', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: tarimRed))),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             _TableRow(label: 'Kart komisyonu', value: formatRateBps(commission)),
             _TableRow(label: 'Aylık POS ücreti', value: bank.posMonthlyFeeKurus == 0 ? 'Yok' : _tl(bank.posMonthlyFeeKurus)),
             _TableRow(label: 'Hesaba geçiş', value: bank.posSettlementDays == 0 ? 'Aynı gün' : '${bank.posSettlementDays} gün sonra'),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             if (activePos)
-              const Text('Kartlı satış gelirleri bu bankanın vadesiz hesabına aktarılır.', style: TextStyle(fontSize: 11, color: tarimMuted))
+              const Text('Kartlı satış gelirleri bu bankanın vadesiz hesabına aktarılır.', style: TextStyle(fontSize: 12, color: tarimMuted))
             else
               SizedBox(
-                height: 40,
+                height: 46,
                 child: FilledButton.icon(
                   key: const Key('bank_pos_apply_button'),
                   onPressed: _applyPos,
                   icon: const Icon(Icons.point_of_sale_rounded, size: 17),
-                  label: Text(otherPos ? 'POS’u Bu Bankaya Taşı' : 'POS Başvurusu Yap', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                  label: Text(otherPos ? 'POS’u Bu Bankaya Taşı' : 'POS Başvurusu Yap', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
                   style: FilledButton.styleFrom(backgroundColor: tarimRed, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11))),
                 ),
               ),
             if (otherPos) ...[
-              const SizedBox(height: 8),
-              Text('Şu an POS hizmetin ${content.bankName(state.banking.posBankId!)} üzerinden yürüyor.', style: const TextStyle(fontSize: 10.5, color: tarimMuted)),
+              const SizedBox(height: 12),
+              Text('Şu an POS hizmetin ${content.bankName(state.banking.posBankId!)} üzerinden yürüyor.', style: const TextStyle(fontSize: 11.5, color: tarimMuted)),
             ],
           ],
         ),
@@ -803,45 +816,55 @@ class _PayRow {
 }
 
 class _NavItem extends StatelessWidget {
-  const _NavItem({required this.index, required this.label, required this.icon, required this.selected, required this.onTap});
+  const _NavItem({
+    required this.index,
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+    required this.width,
+  });
 
   final int index;
   final String label;
   final IconData icon;
   final bool selected;
   final VoidCallback onTap;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-      child: GestureDetector(
-        key: Key('tarim_nav_$index'),
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: BoxDecoration(
-            color: selected ? tarimGold : Colors.transparent,
-            borderRadius: BorderRadius.circular(22),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, size: 16, color: selected ? tarimRedDark : const Color(0xFFF3DADA)),
-              const SizedBox(width: 5),
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    label,
-                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: selected ? tarimRedDark : Colors.white),
-                  ),
+    return GestureDetector(
+      key: Key('tarim_nav_$index'),
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        width: width,
+        height: 42,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: selected ? tarimRed : Colors.white,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: selected ? tarimRed : const Color(0xFFDCE3D5)),
+          boxShadow: selected
+              ? const [BoxShadow(color: Color(0x33D64545), blurRadius: 8, offset: Offset(0, 3))]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 16, color: selected ? Colors.white : tarimMuted),
+            const SizedBox(width: 8),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: selected ? Colors.white : tarimInk),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -849,7 +872,7 @@ class _NavItem extends StatelessWidget {
 }
 
 class _Tcard extends StatelessWidget {
-  const _Tcard({required this.child, this.padding = const EdgeInsets.all(12)});
+  const _Tcard({required this.child, this.padding = const EdgeInsets.all(16)});
   final Widget child;
   final EdgeInsetsGeometry padding;
 
@@ -857,7 +880,12 @@ class _Tcard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: padding,
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE7ECDF)),
+        boxShadow: const [BoxShadow(color: Color(0x0F1F2A21), blurRadius: 12, offset: Offset(0, 4))],
+      ),
       child: child,
     );
   }
@@ -872,18 +900,18 @@ class _KpiCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 70,
-      padding: const EdgeInsets.fromLTRB(9, 8, 9, 8),
+      height: 80,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(14)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: tarimMuted)),
+          Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: tarimMuted)),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(_tl(value), style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: tarimInk, height: 1.05)),
+            child: Text(_tl(value), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: tarimInk, height: 1.05)),
           ),
         ],
       ),
@@ -901,14 +929,14 @@ class _TableRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3.5),
+      padding: const EdgeInsets.symmetric(vertical: 5.5),
       child: Row(
         children: [
           Expanded(
-            child: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: bold ? FontWeight.w800 : FontWeight.w500, color: bold ? tarimInk : tarimMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
+            child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: bold ? FontWeight.w800 : FontWeight.w500, color: bold ? tarimInk : tarimMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
-          const SizedBox(width: 6),
-          Text(value, style: TextStyle(fontSize: 11.5, fontWeight: bold ? FontWeight.w800 : FontWeight.w600, color: color ?? tarimInk)),
+          const SizedBox(width: 8),
+          Text(value, style: TextStyle(fontSize: 12.5, fontWeight: bold ? FontWeight.w800 : FontWeight.w600, color: color ?? tarimInk)),
         ],
       ),
     );
@@ -930,7 +958,7 @@ class _ActionBtn extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 48,
+        height: 52,
         padding: const EdgeInsets.symmetric(horizontal: 6),
         decoration: BoxDecoration(
           color: bg,
@@ -945,7 +973,7 @@ class _ActionBtn extends StatelessWidget {
             Flexible(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: fg)),
+                child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: fg)),
               ),
             ),
           ],
@@ -972,25 +1000,25 @@ class _LoanCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text('${session.content.bankName(loan.bankId)} · ${loan.termMonths} ay', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: tarimInk), maxLines: 1, overflow: TextOverflow.ellipsis),
+                child: Text('${session.content.bankName(loan.bankId)} · ${loan.termMonths} ay', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: tarimInk), maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(color: overdue ? const Color(0xFFFBE3E0) : tarimSoftRed, borderRadius: BorderRadius.circular(99)),
                 child: Text(
                   overdue ? 'Gecikti' : '${loan.remainingInstallments} taksit',
-                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: overdue ? const Color(0xFFB4453C) : tarimRed),
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: overdue ? const Color(0xFFB4453C) : tarimRed),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           _TableRow(label: 'Kalan anapara', value: _tl(loan.outstandingPrincipalKurus), bold: true),
           _TableRow(label: 'Aylık taksit', value: _tl(loan.installmentKurus)),
           _TableRow(label: 'Sonraki ödeme', value: session.clock.shortDateForDayNumber(loan.nextDueDay)),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           SizedBox(
-            height: 34,
+            height: 42,
             child: OutlinedButton(
               onPressed: onRepay,
               style: OutlinedButton.styleFrom(
@@ -999,7 +1027,7 @@ class _LoanCard extends StatelessWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 padding: EdgeInsets.zero,
               ),
-              child: const Text('Krediyi Kapat', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+              child: const Text('Krediyi Kapat', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
             ),
           ),
         ],

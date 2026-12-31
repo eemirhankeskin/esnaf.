@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:is_simulasyonu/domain/commands/bank_commands.dart';
 import 'package:is_simulasyonu/domain/commands/contract_commands.dart';
 import 'package:is_simulasyonu/domain/commands/market_commands.dart';
@@ -114,3 +116,21 @@ GameState takeLoanForTest(GameContent content, GameState state, {int amount = 30
 }
 
 String pretty(GameState s) => const JsonEncoder.withIndent('  ').convert(s.toJson());
+
+/// Yeni oyun kimlik formunu doldurup gönderir (test yardımcısı).
+Future<void> completeStartProfile(
+  WidgetTester tester, {
+  String firstName = 'Deniz',
+  String lastName = 'Yılmaz',
+  String birthDate = '15.03.1992',
+}) async {
+  await tester.enterText(find.byKey(const Key('start_first_name')), firstName);
+  await tester.enterText(find.byKey(const Key('start_last_name')), lastName);
+  await tester.enterText(find.byKey(const Key('start_birth_date')), birthDate);
+  await tester.pumpAndSettle();
+  final submit = find.byKey(const Key('start_submit'));
+  await tester.ensureVisible(submit);
+  await tester.pumpAndSettle();
+  await tester.tap(submit);
+  await tester.pumpAndSettle();
+}

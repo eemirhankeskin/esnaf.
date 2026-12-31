@@ -109,7 +109,12 @@ void main() {
 
     await tester.tap(find.text('Yeni Oyun').first);
     await tester.pumpAndSettle();
+    await completeStartProfile(tester);
     expect(tester.takeException(), isNull);
+    final created = repo.slots[1]!.state;
+    expect(created.social.player.fullName, 'Deniz Yılmaz');
+    expect(created.social.player.birthDate, '1992-03-15');
+    expect(created.career.fullName, 'Deniz Yılmaz');
 
     // Telefon ana ekranı (açılış): yalnızca uygulamalar ve zaman widget'ı
     expect(find.text('Merhaba, Patron'), findsNothing);
@@ -306,6 +311,7 @@ void main() {
     await pumpApp(tester, repo);
     await tester.tap(find.text('Yeni Oyun').first);
     await tester.pumpAndSettle();
+    await completeStartProfile(tester);
 
     await openApp(tester, 'whatsapp');
     await tester.tap(find.text('Banka').first);
@@ -332,6 +338,7 @@ void main() {
     await pumpApp(tester, repo);
     await tester.tap(find.text('Yeni Oyun').first);
     await tester.pumpAndSettle();
+    await completeStartProfile(tester);
 
     await openApp(tester, 'bank');
     await tester.tap(find.text('Kredi'));
@@ -365,7 +372,7 @@ void main() {
     await goHome(tester);
     await openApp(tester, 'settings');
     expect(find.text('Kayıtlar'), findsOneWidget);
-    expect(find.textContaining('Kayıt 1'), findsWidgets);
+    expect(find.textContaining('Deniz Yılmaz'), findsWidgets);
     await tester.ensureVisible(find.text('Ana Menüye Dön'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ana Menüye Dön'));
@@ -386,6 +393,7 @@ void main() {
     await pumpApp(tester, repo);
     await tester.tap(find.text('Yeni Oyun').first);
     await tester.pumpAndSettle();
+    await completeStartProfile(tester);
 
     // Sipariş için kuruluş kredisi çek.
     await openApp(tester, 'bank');
@@ -462,6 +470,7 @@ void main() {
     await pumpApp(tester, repo);
     await tester.tap(find.text('Yeni Oyun').first);
     await tester.pumpAndSettle();
+    await completeStartProfile(tester);
 
     // Depozito ve fesih tazminatı için kuruluş kredisi çek.
     await openApp(tester, 'bank');
@@ -511,6 +520,7 @@ void main() {
     await pumpApp(tester, repo);
     await tester.tap(find.text('Yeni Oyun').first);
     await tester.pumpAndSettle();
+    await completeStartProfile(tester);
 
     // Üç gün ilerlet: aile üyeleri vakit istemek için kendiliğinden yazar.
     for (var day = 0; day < 3; day++) {
@@ -552,6 +562,7 @@ void main() {
     await pumpApp(tester, repo);
     await tester.tap(find.text('Yeni Oyun').first);
     await tester.pumpAndSettle();
+    await completeStartProfile(tester);
 
     await openApp(tester, 'bank');
     await tester.tap(find.text('Kredi'));
@@ -588,6 +599,7 @@ void main() {
     await pumpApp(tester, repo);
     await tester.tap(find.text('Yeni Oyun').first);
     await tester.pumpAndSettle();
+    await completeStartProfile(tester);
 
     // Tarım Bankası uygulaması ana ekrandaki ikondan açılır.
     await openApp(tester, 'bank');
@@ -661,6 +673,7 @@ void main() {
     await pumpApp(tester, repo);
     await tester.tap(find.text('Yeni Oyun').first);
     await tester.pumpAndSettle();
+    await completeStartProfile(tester);
 
     await openApp(tester, 'classifieds');
     expect(find.text('İlanlar'), findsOneWidget);
@@ -722,6 +735,129 @@ void main() {
     expect(find.text('Nar Market Merkez'), findsWidgets);
     expect(find.text('Sakin Sokak Şarküteri'), findsNothing);
     expect(find.text('Rüzgâr Kahve & Fırın'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('yeni oyun başlarken ad soyad ve doğum tarihi sorulur; bilgiler sonradan değiştirilemez', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+
+    await tester.tap(find.text('Yeni Oyun').first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('start_first_name')), findsOneWidget);
+    expect(find.byKey(const Key('start_last_name')), findsOneWidget);
+    expect(find.byKey(const Key('start_birth_date')), findsOneWidget);
+
+    // Boş form gönderilemez.
+    await tester.tap(find.byKey(const Key('start_submit')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('start_profile_error')), findsOneWidget);
+    expect(repo.slots, isEmpty);
+
+    // 18 yaşından küçükler reddedilir.
+    await tester.enterText(find.byKey(const Key('start_first_name')), 'Deniz');
+    await tester.enterText(find.byKey(const Key('start_last_name')), 'Yılmaz');
+    await tester.enterText(find.byKey(const Key('start_birth_date')), '01.01.2015');
+    await tester.tap(find.byKey(const Key('start_submit')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('18 yaşında'), findsOneWidget);
+    expect(repo.slots, isEmpty);
+
+    await tester.enterText(find.byKey(const Key('start_birth_date')), '15.03.1992');
+    await tester.tap(find.byKey(const Key('start_submit')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(repo.slots.length, 1);
+    final created = repo.slots[1]!;
+    expect(created.name, 'Deniz Yılmaz');
+    expect(created.state.social.player.firstName, 'Deniz');
+    expect(created.state.social.player.lastName, 'Yılmaz');
+    expect(created.state.social.player.birthDate, '1992-03-15');
+    expect(created.state.career.fullName, 'Deniz Yılmaz');
+
+    // NetWork. profilinde doğum tarihi görünür, ad soyad kilitlidir.
+    await openApp(tester, 'network');
+    await tester.tap(find.byKey(const Key('network_tab_2')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('network_profile_display_name'))).data, 'Deniz Yılmaz');
+    expect(tester.widget<Text>(find.byKey(const Key('network_profile_birth'))).data, contains('15 Mart 1992'));
+    await tester.tap(find.byKey(const Key('network_edit_profile')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('network_profile_name_locked')), findsOneWidget);
+    expect(find.byKey(const Key('network_profile_name')), findsNothing);
+    await tester.enterText(find.byKey(const Key('network_profile_headline')), 'Satış danışmanı');
+    await tester.tap(find.byKey(const Key('network_profile_save')));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.career.fullName, 'Deniz Yılmaz');
+    expect(repo.slots[1]!.state.career.headline, 'Satış danışmanı');
+    expect(repo.slots[1]!.state.social.player.fullName, 'Deniz Yılmaz');
+    expect(repo.slots[1]!.state.social.player.birthDate, '1992-03-15');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('İstanbulkart: bakiye yükle, abonman al ve seçilen yere git; TaksiGO daha hızlı ama pahalı', (tester) async {
+    final content = loadTestContent();
+    final initial = fundedTestGame(content, seed: 42);
+    final repo = MemoryGameRepository();
+    await repo.createSlot(slotId: 1, name: 'Ulaşım', initialState: initial);
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Devam Et').first);
+    await tester.pumpAndSettle();
+
+    // İstanbulkart: bakiye yükleme ve abonman.
+    await openApp(tester, 'istanbulkart');
+    expect(find.byKey(const Key('istanbulkart_balance')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('istanbulkart_abonman_status'))).data, 'Abonman yok');
+    await tester.tap(find.byKey(const Key('istanbulkart_topup_100')));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.worldMap.istanbulKartKurus, 10000);
+
+    final abonman = find.byKey(const Key('istanbulkart_abonman_buy'));
+    await tester.ensureVisible(abonman);
+    await tester.pumpAndSettle();
+    await tester.tap(abonman);
+    await tester.pumpAndSettle();
+    final afterAbonman = repo.slots[1]!.state;
+    expect(afterAbonman.worldMap.hasAbonmanOn(afterAbonman.currentDayNumber), isTrue);
+    expect(tester.widget<Text>(find.byKey(const Key('istanbulkart_abonman_status'))).data, contains('Abonman'));
+
+    // Hedef seç ve abonmanla ücretsiz yola çık.
+    final dest = find.byKey(const Key('istanbulkart_dest_poi_kadikoy_iskele'));
+    await tester.ensureVisible(dest);
+    await tester.pumpAndSettle();
+    await tester.tap(dest);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('istanbulkart_quote'))).data, contains('Abonman'));
+    final balanceBefore = repo.slots[1]!.state.worldMap.istanbulKartKurus;
+    await tester.tap(find.byKey(const Key('istanbulkart_go_button')));
+    await tester.pumpAndSettle();
+    var ride = repo.slots[1]!.state;
+    expect(ride.time.activeActionId, startsWith('travel:transit:poi_kadikoy_iskele'));
+    expect(ride.worldMap.activeRoute?.mode, 'transit');
+    expect(ride.worldMap.istanbulKartKurus, balanceBefore);
+
+    // Yolculuk tamamlanınca ana ekrana dön ve TaksiGO'yu aç.
+    await tester.pump(const Duration(seconds: 40));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('phone_home_button')));
+    await tester.pumpAndSettle();
+    await openApp(tester, 'taksigo');
+    expect(find.text('TaksiGO'), findsWidgets);
+    final taksiDest = find.byKey(const Key('taksigo_dest_poi_kozyatagi'));
+    await tester.ensureVisible(taksiDest);
+    await tester.pumpAndSettle();
+    await tester.tap(taksiDest);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('taksigo_quote'))).data, contains('Taksi ile'));
+    expect(tester.widget<Text>(find.byKey(const Key('taksigo_compare'))).data, contains('Toplu taşıma'));
+
+    final cashBefore = repo.slots[1]!.state.finance.accounts[Accounts.cash]!;
+    await tester.tap(find.byKey(const Key('taksigo_go_button')));
+    await tester.pumpAndSettle();
+    ride = repo.slots[1]!.state;
+    expect(ride.time.activeActionId, startsWith('travel:taxi:poi_kozyatagi'));
+    expect(ride.worldMap.activeRoute?.mode, 'taxi');
+    expect(ride.finance.accounts[Accounts.cash], lessThan(cashBefore));
     expect(tester.takeException(), isNull);
   });
 }

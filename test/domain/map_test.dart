@@ -356,4 +356,60 @@ void main() {
       throwsA(isA<GameException>()),
     );
   });
+
+  test('İstanbulkart abonmanı alınır, 30 gün geçerlidir ve toplu taşıma ücretsizdir', () {
+    final base = fundedTestGame(content);
+    expect(base.worldMap.hasAbonmanOn(base.currentDayNumber), isFalse);
+    expect(
+      () => MapCommands.travelTo(base: base, content: content, targetId: 'b_kadikoy_02', mode: 'transit', paymentMethod: 'abonman'),
+      throwsA(isA<GameException>()),
+    );
+    final beforeCash = base.finance.accounts[Accounts.cash]!;
+    final bought = MapCommands.buyAbonman(base: base, content: content).state;
+    expect(bought.worldMap.istanbulKartKurus, 0);
+    expect(bought.worldMap.hasAbonmanOn(bought.currentDayNumber), isTrue);
+    expect(bought.worldMap.abonmanRemainingDays(bought.currentDayNumber), MapTravelMath.abonmanDays);
+    expect(bought.worldMap.abonmanUntilDay, bought.currentDayNumber + MapTravelMath.abonmanDays - 1);
+    expect(bought.finance.accounts[Accounts.cash], beforeCash - MapTravelMath.abonmanPriceKurus);
+    expect(bought.finance.accounts[Accounts.other], MapTravelMath.abonmanPriceKurus);
+    expect(() => LedgerMath.assertBalanced(bought), returnsNormally);
+
+    final quote = MapCommands.quoteFor(base: bought, content: content, targetId: 'b_kadikoy_02', mode: 'transit');
+    expect(quote.costForPayment('abonman'), 0);
+    final ride = MapCommands.travelTo(
+      base: bought,
+      content: content,
+      targetId: 'b_kadikoy_02',
+      mode: 'transit',
+      actionLabel: 'Toplu taşımada',
+      paymentMethod: 'abonman',
+    );
+    expect(ride.message, contains('Abonman'));
+    expect(ride.state.finance.accounts[Accounts.cash], bought.finance.accounts[Accounts.cash]);
+    expect(ride.state.worldMap.istanbulKartKurus, 0);
+    expect(ride.state.time.activeActionId, 'travel:transit:b_kadikoy_02');
+    expect(() => LedgerMath.assertBalanced(ride.state), returnsNormally);
+
+    // Süresi bitince abonman kullanılamaz.
+    final expired = bought.deepCopy();
+    expired.day = expired.worldMap.abonmanUntilDay + 1;
+    expect(expired.worldMap.hasAbonmanOn(expired.currentDayNumber), isFalse);
+    expect(
+      () => MapCommands.travelTo(base: expired, content: content, targetId: 'b_kadikoy_02', mode: 'transit', paymentMethod: 'abonman'),
+      throwsA(isA<GameException>()),
+    );
+  });
+
+  test('taksi toplu taşımadan daha hızlı ama km başına daha pahalıdır', () {
+    final base = fundedTestGame(content);
+    final transit = MapCommands.quoteFor(base: base, content: content, targetId: 'b_kadikoy_02', mode: 'transit');
+    final taxi = MapCommands.quoteFor(base: base, content: content, targetId: 'b_kadikoy_02', mode: 'taxi');
+    expect(taxi.minutes, lessThan(transit.minutes));
+    expect(taxi.costKurus, greaterThan(transit.costKurus));
+    // Uzun mesafede taksi farkı daha da açılır.
+    final longTaxi = MapTravelMath.quote('taxi', 40.99, 29.03, 41.08, 29.08);
+    final longTransit = MapTravelMath.quote('transit', 40.99, 29.03, 41.08, 29.08);
+    expect(longTaxi.minutes, lessThan(longTransit.minutes));
+    expect(longTaxi.costKurus, greaterThan(longTransit.costKurus));
+  });
 }

@@ -42,6 +42,7 @@ void main() {
   Future<void> newGame(WidgetTester tester) async {
     await tester.tap(find.text('Yeni Oyun').first);
     await tester.pumpAndSettle();
+    await completeStartProfile(tester);
   }
 
   /// Zaman widget'ının hız düğmesiyle 3600×'e çıkıp 00:00'ı aşarak günü

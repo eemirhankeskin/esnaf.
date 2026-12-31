@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../domain/repositories/game_repositories.dart';
 import '../shared/pixel_illustration.dart';
 import '../shared/soft_widgets.dart';
+import 'start_profile_sheet.dart';
 
 class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key});
@@ -18,13 +19,33 @@ class WelcomeScreen extends ConsumerStatefulWidget {
 class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   int? _busySlot;
 
-  Future<void> _start({required int slotId, required bool isNew, String? name}) async {
+  Future<void> _load(int slotId) async {
     if (_busySlot != null) return;
     setState(() => _busySlot = slotId);
     final controller = ref.read(gameSessionProvider.notifier);
-    final result = isNew
-        ? await controller.newGame(slotId, name: name ?? 'Kayıt $slotId')
-        : await controller.loadSlot(slotId);
+    final result = await controller.loadSlot(slotId);
+    if (!mounted) return;
+    setState(() => _busySlot = null);
+    if (!result.ok) {
+      showAppSnack(context, result.message, error: true);
+    } else if (result.message.contains('kurtarıldı')) {
+      showAppSnack(context, result.message);
+    }
+  }
+
+  Future<void> _startNew(int slotId, DateTime startDate) async {
+    if (_busySlot != null) return;
+    final profile = await showStartProfileSheet(context: context, gameStartDate: startDate);
+    if (profile == null || !mounted) return;
+    setState(() => _busySlot = slotId);
+    final controller = ref.read(gameSessionProvider.notifier);
+    final result = await controller.newGame(
+      slotId,
+      name: profile.fullName,
+      firstName: profile.firstName,
+      lastName: profile.lastName,
+      birthDate: profile.birthDateIso,
+    );
     if (!mounted) return;
     setState(() => _busySlot = null);
     if (!result.ok) {
@@ -37,6 +58,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   @override
   Widget build(BuildContext context) {
     final slotsAsync = ref.watch(saveSlotsProvider);
+    final content = ref.watch(gameContentProvider).valueOrNull;
+    final startDate = content == null
+        ? DateTime.now()
+        : DateTime.utc(content.newGame.startYear, content.newGame.startMonth, content.newGame.startDay);
     return Scaffold(
       backgroundColor: AppColors.bgTop,
       body: SoftGradient(
@@ -121,7 +146,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                                 summary: bySlot[id],
                                 busy: _busySlot == id,
                                 disabled: _busySlot != null && _busySlot != id,
-                                onTap: () => _start(slotId: id, isNew: bySlot[id] == null),
+                                onTap: () => bySlot[id] == null
+                                    ? _startNew(id, startDate)
+                                    : _load(id),
                               ),
                             ),
                         ],
