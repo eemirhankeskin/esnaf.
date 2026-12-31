@@ -14,6 +14,7 @@ import '../../domain/commands/map_commands.dart';
 import '../../domain/content/content_models.dart';
 import '../../domain/entities/world_map.dart';
 import '../../domain/map/map_travel.dart';
+import '../../domain/map/poi_hours.dart';
 import '../../domain/map/route_graph.dart';
 import '../shared/soft_widgets.dart';
 import 'os_router.dart';
@@ -177,6 +178,8 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
   _PlaceTarget? _routeTarget;
   String _travelMode = 'walk';
   String _paymentMethod = MapCommands.payCash;
+  String? _transitBoard;
+  String? _transitAlight;
   String? _activePathKey;
   RoutePath? _activePathCache;
   String? _error;
@@ -235,14 +238,46 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
     }
   }
 
+  _MapPoi? _nearestTransit(double lat, double lon) {
+    _MapPoi? best;
+    var bestD = double.infinity;
+    final cosLat = math.cos(lat * math.pi / 180);
+    for (final p in _pois) {
+      if (p.category != 'metro' && p.category != 'ferry' && p.category != 'bus') continue;
+      final dx = (p.lon - lon) * cosLat;
+      final dy = p.lat - lat;
+      final d = dx * dx + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  String _transitLineLabel(_MapPoi p) {
+    switch (p.category) {
+      case 'metro':
+        return 'Metro';
+      case 'ferry':
+        return 'Vapur';
+      default:
+        return 'Metrobüs / İETT';
+    }
+  }
+
   void _setRoute(_PlaceTarget target) {
     final session = ref.read(gameSessionProvider).valueOrNull ?? widget.session;
     final wm = session.state.worldMap;
+    final board = _nearestTransit(wm.lat, wm.lon);
+    final alight = _nearestTransit(target.lat, target.lon);
     setState(() {
       _routeTarget = target;
       _selectedPoi = null;
       _travelMode = 'walk';
       _paymentMethod = MapCommands.payCash;
+      _transitBoard = board == null ? null : '${board.name} (${_transitLineLabel(board)})';
+      _transitAlight = alight == null ? null : '${alight.name} (${_transitLineLabel(alight)})';
       _route = _routeGraph?.findRoute(
         fromLon: wm.lon,
         fromLat: wm.lat,
@@ -353,6 +388,13 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
       builder: (ctx) {
         final session = ref.watch(gameSessionProvider).valueOrNull ?? widget.session;
         final discovered = session.state.worldMap.discoveredPlaceIds.contains(poi.id);
+        final clock = session.clock;
+        final date = clock.dateForUpcoming(session.state.time.dayIndex);
+        final isOpen = PoiHours.isOpen(
+          category: poi.category,
+          weekDay: clock.weekdayIndex(date),
+          minuteOfDay: session.state.time.minuteOfDay,
+        );
         return Container(
           key: const Key('map_poi_sheet'),
           decoration: const BoxDecoration(
@@ -378,7 +420,14 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(poi.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFF1F2A21))),
-                        Text('${_poiLabel(poi.category)} · ${discovered ? 'Keşfedildi' : 'Henüz keşfedilmedi'}', style: const TextStyle(fontSize: 11.5, color: Color(0xFF6E7B6E))),
+                        Text(
+                          '${_poiLabel(poi.category)} · ${discovered ? 'Keşfedildi' : 'Henüz keşfedilmedi'} · ${isOpen ? 'Açık' : 'Kapalı'}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: isOpen ? const Color(0xFF1C8F62) : const Color(0xFFC0453A),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -391,6 +440,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                 child: Column(
                   children: [
                     _InfoRow(label: 'Tür', value: _poiLabel(poi.category)),
+                    _InfoRow(label: 'Durum', value: '${isOpen ? 'Açık' : 'Kapalı'} · ${PoiHours.hoursLabel(poi.category)}'),
                     _InfoRow(label: 'Konum', value: '${poi.lat.toStringAsFixed(4)}, ${poi.lon.toStringAsFixed(4)}'),
                     if (poi.category == 'metro' || poi.category == 'bus' || poi.category == 'ferry')
                       const _InfoRow(label: 'Toplu taşıma', value: 'Tek biniş · İstanbulkart'),
@@ -416,12 +466,14 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       key: const Key('poi_enter_button'),
-                      onPressed: () {
-                        Navigator.of(ctx).pop();
-                        _enterPoi(poi);
-                      },
+                      onPressed: isOpen
+                          ? () {
+                              Navigator.of(ctx).pop();
+                              _enterPoi(poi);
+                            }
+                          : null,
                       icon: const Icon(Icons.login_rounded, size: 17),
-                      label: const Text('İçeri Gir', style: TextStyle(fontWeight: FontWeight.w800)),
+                      label: Text(isOpen ? 'İçeri Gir' : 'Şu an kapalı', style: const TextStyle(fontWeight: FontWeight.w800)),
                       style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
                     ),
                   ),
@@ -1042,6 +1094,14 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> {
                             ),
                         ],
                       ),
+                      if (_travelMode == 'transit' && (_transitBoard != null || _transitAlight != null))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            'Biniş: ${_transitBoard ?? '-'} · İniş: ${_transitAlight ?? '-'}',
+                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF3A6FA8)),
+                          ),
+                        ),
                       if (_travelMode == 'taxi' || _travelMode == 'transit') ...[
                         const SizedBox(height: 6),
                         if (_travelMode == 'transit') ...[
@@ -1295,8 +1355,17 @@ class _MapPainter extends CustomPainter {
       final hp = h * proj.scale;
       if (wp < 0.5 || hp < 0.5) continue;
       final rect = Rect.fromCenter(center: c, width: wp, height: hp);
-      canvas.drawRect(rect, bPaint);
-      if (zoom >= 1.8) canvas.drawRect(rect, bOutline);
+      if (zoom >= 1.3) {
+        // Hafif eğimli üstten bakış: gövde + çatı katmanı.
+        final lift = (wp < hp ? wp : hp).clamp(1.0, 4.5) * 0.55;
+        final side = rect.shift(Offset(lift * 0.4, lift));
+        canvas.drawRect(side, Paint()..color = const Color(0xFFC9BCA6));
+        final roof = rect.shift(Offset(-lift * 0.25, -lift * 0.45));
+        canvas.drawRect(roof, bPaint);
+        if (zoom >= 1.8) canvas.drawRect(roof, bOutline);
+      } else {
+        canvas.drawRect(rect, bPaint);
+      }
     }
 
     // Roads: residential/minor first, major on top
