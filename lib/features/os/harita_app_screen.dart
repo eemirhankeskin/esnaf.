@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io' show gzip;
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -57,9 +59,91 @@ class _MapProjection {
 // POI'ler haritada sürekli nokta olarak görünmez; dokunulan yere yakın bir POI
 // varsa seçilir ve tek bir nokta olarak çizilir.
 
+const double _mapTileSize = 4.0;
+const double _tilePathZoom = 8.0;
+const double _flatBuildingZoom = 4.0;
+const double _detailed2_5dZoom = 1.3;
+
+/// Ham harita verisinin bellekte sıkıştırılmış hali. JSON'daki 19 MB'lık
+/// listeler çözüldükten sonra koordinatlar `Float32List` içine kopyalanır ve
+/// ham ağaç serbest bırakılır.
+class _MapSource {
+  _MapSource({
+    required this.bounds,
+    required this.districts,
+    required this.buildingCoords,
+    required this.buildingOffsets,
+    required this.roadCoords,
+    required this.roadOffsets,
+    required this.roadClasses,
+  });
+
+  final List<dynamic> bounds;
+  final List<dynamic> districts;
+  final Float32List buildingCoords;
+  final Int32List buildingOffsets;
+  final Float32List roadCoords;
+  final Int32List roadOffsets;
+  final Uint8List roadClasses;
+
+  factory _MapSource.fromMap(Map<String, dynamic> map) {
+    final rawBuildings = (map['buildings'] as List?) ?? const [];
+    var totalPoints = 0;
+    for (final b in rawBuildings) {
+      totalPoints += (b as List).length ~/ 2;
+    }
+    final bCoords = Float32List(totalPoints * 2);
+    final bOffsets = Int32List(rawBuildings.length + 1);
+    var bp = 0;
+    for (var i = 0; i < rawBuildings.length; i++) {
+      bOffsets[i] = bp;
+      final b = rawBuildings[i] as List;
+      final n = b.length ~/ 2;
+      for (var j = 0; j < n * 2; j++) {
+        bCoords[bp * 2 + j] = (b[j] as num).toDouble();
+      }
+      bp += n;
+    }
+    bOffsets[rawBuildings.length] = bp;
+
+    final rawRoads = (map['roads'] as List?) ?? const [];
+    var roadPoints = 0;
+    for (final r in rawRoads) {
+      final pts = (r as Map)['p'] as List;
+      roadPoints += pts.length ~/ 2;
+    }
+    final rCoords = Float32List(roadPoints * 2);
+    final rOffsets = Int32List(rawRoads.length + 1);
+    final rClasses = Uint8List(rawRoads.length);
+    var rp = 0;
+    for (var i = 0; i < rawRoads.length; i++) {
+      final r = rawRoads[i] as Map;
+      rOffsets[i] = rp;
+      rClasses[i] = (r['c'] as num).round().clamp(0, 5);
+      final pts = r['p'] as List;
+      final n = pts.length ~/ 2;
+      for (var j = 0; j < n * 2; j++) {
+        rCoords[rp * 2 + j] = (pts[j] as num).toDouble();
+      }
+      rp += n;
+    }
+    rOffsets[rawRoads.length] = rp;
+
+    return _MapSource(
+      bounds: (map['bounds'] as List).cast<num>().toList(growable: false),
+      districts: (map['districts'] as List?) ?? const [],
+      buildingCoords: bCoords,
+      buildingOffsets: bOffsets,
+      roadCoords: rCoords,
+      roadOffsets: rOffsets,
+      roadClasses: rClasses,
+    );
+  }
+}
+
 /// Haritanın statik katmanları (ilçeler, binalar, yollar) için bir kez
-/// hazırlanan birleşik yollar. Her karede on binlerce ayrı çizim yerine
-/// birkaç `drawPath` çalışır.
+/// hazırlanan birleşik yollar ve yüksek yakınlaştırmada görünür kareyi
+/// çizmek için kullanılan karo indeksi.
 class _MapGeometry {
   _MapGeometry({
     required this.districtFills,
@@ -69,6 +153,14 @@ class _MapGeometry {
     required this.buildingsRoof,
     required this.roadFills,
     required this.roadCasings,
+    required this.bldXY,
+    required this.bldOffsets,
+    required this.buildingTiles,
+    required this.segXY,
+    required this.segClasses,
+    required this.roadTiles,
+    required this.cols,
+    required this.rows,
   });
 
   final List<Path> districtFills;
@@ -79,19 +171,28 @@ class _MapGeometry {
   final List<Path> roadFills;
   final List<Path> roadCasings;
 
-  static void _addRect(Path path, Rect r) {
-    // Not: `Path.addRect` çok sayıda çağrıda yavaş; doğrudan çizgi komutları kullanılır.
-    path.moveTo(r.left, r.top);
-    path.lineTo(r.right, r.top);
-    path.lineTo(r.right, r.bottom);
-    path.lineTo(r.left, r.bottom);
+  final Float32List bldXY;
+  final Int32List bldOffsets;
+  final List<List<int>?> buildingTiles;
+  final Float32List segXY;
+  final Uint8List segClasses;
+  final List<List<int>?> roadTiles;
+  final int cols;
+  final int rows;
+
+  static void _addPoly(Path path, Float32List xy, int start, int end, double dx, double dy) {
+    if (end - start < 3) return;
+    path.moveTo(xy[start * 2] + dx, xy[start * 2 + 1] + dy);
+    for (var k = start + 1; k < end; k++) {
+      path.lineTo(xy[k * 2] + dx, xy[k * 2 + 1] + dy);
+    }
     path.close();
   }
 
-  factory _MapGeometry.build(Map<String, dynamic> map, _MapProjection proj) {
+  factory _MapGeometry.build(_MapSource src, _MapProjection proj) {
     final districtFills = <Path>[];
     final districtOutline = Path();
-    for (final d in (map['districts'] as List).cast<Map>()) {
+    for (final d in src.districts.cast<Map>()) {
       final path = Path();
       for (final ring in (d['rings'] as List).cast<List>()) {
         for (var i = 0; i < ring.length; i++) {
@@ -109,43 +210,86 @@ class _MapGeometry {
       districtOutline.addPath(path, Offset.zero);
     }
 
+    final cols = (proj.size.width / _mapTileSize).ceil().clamp(1, 100000);
+    final rows = (proj.size.height / _mapTileSize).ceil().clamp(1, 100000);
+    final buildingTiles = List<List<int>?>.filled(cols * rows, null);
+    final bldXY = Float32List(src.buildingCoords.length);
     final base = Path();
     final side = Path();
     final roof = Path();
-    for (final b in (map['buildings'] as List).cast<List>()) {
-      final lon = (b[0] as num).toDouble();
-      final lat = (b[1] as num).toDouble();
-      final w = (b[2] as num).toDouble();
-      final h = (b[3] as num).toDouble();
-      final c = proj.project(lon, lat);
-      final wp = w * proj.cosLat * proj.scale;
-      final hp = h * proj.scale;
-      if (wp < 0.5 || hp < 0.5) continue;
-      final rect = Rect.fromCenter(center: c, width: wp, height: hp);
-      _addRect(base, rect);
-      final lift = (wp < hp ? wp : hp).clamp(1.0, 4.5) * 0.55;
-      _addRect(side, rect.shift(Offset(lift * 0.4, lift)));
-      _addRect(roof, rect.shift(Offset(-lift * 0.25, -lift * 0.45)));
+
+    final nBuildings = src.buildingOffsets.length - 1;
+    for (var i = 0; i < nBuildings; i++) {
+      final start = src.buildingOffsets[i];
+      final end = src.buildingOffsets[i + 1];
+      if (end - start < 3) continue;
+      var minX = double.infinity, maxX = -double.infinity;
+      var minY = double.infinity, maxY = -double.infinity;
+      for (var k = start; k < end; k++) {
+        final lon = src.buildingCoords[k * 2];
+        final lat = src.buildingCoords[k * 2 + 1];
+        final o = proj.project(lon, lat);
+        bldXY[k * 2] = o.dx;
+        bldXY[k * 2 + 1] = o.dy;
+        if (o.dx < minX) minX = o.dx;
+        if (o.dx > maxX) maxX = o.dx;
+        if (o.dy < minY) minY = o.dy;
+        if (o.dy > maxY) maxY = o.dy;
+      }
+      _addPoly(base, bldXY, start, end, 0, 0);
+      final w = maxX - minX;
+      final h = maxY - minY;
+      final lift = (w < h ? w : h).clamp(1.0, 4.5) * 0.55;
+      _addPoly(side, bldXY, start, end, lift * 0.4, lift);
+      _addPoly(roof, bldXY, start, end, -lift * 0.25, -lift * 0.45);
+      final tx = (((minX + maxX) * 0.5) / _mapTileSize).floor().clamp(0, cols - 1);
+      final ty = (((minY + maxY) * 0.5) / _mapTileSize).floor().clamp(0, rows - 1);
+      (buildingTiles[ty * cols + tx] ??= <int>[]).add(i);
     }
 
-    final roadFills = List.generate(5, (_) => Path());
-    final roadCasings = List.generate(5, (_) => Path());
-    for (final r in (map['roads'] as List).cast<Map>()) {
-      final cls = (r['c'] as num).round().clamp(0, 4);
-      final pts = (r['p'] as List).cast<List>();
-      if (pts.length < 2) continue;
+    final roadFills = List.generate(6, (_) => Path());
+    final roadCasings = List.generate(6, (_) => Path());
+    final roadTiles = List<List<int>?>.filled(cols * rows, null);
+    final nRoads = src.roadOffsets.length - 1;
+    var segCount = 0;
+    for (var i = 0; i < nRoads; i++) {
+      final n = src.roadOffsets[i + 1] - src.roadOffsets[i];
+      if (n >= 2) segCount += n - 1;
+    }
+    final segXY = Float32List(segCount * 4);
+    final segClasses = Uint8List(segCount);
+    var si = 0;
+    for (var i = 0; i < nRoads; i++) {
+      final start = src.roadOffsets[i];
+      final end = src.roadOffsets[i + 1];
+      if (end - start < 2) continue;
+      final cls = src.roadClasses[i];
       final fill = roadFills[cls];
       final casing = roadCasings[cls];
-      for (var i = 0; i < pts.length; i++) {
-        final p = pts[i];
-        final o = proj.project((p[0] as num).toDouble(), (p[1] as num).toDouble());
-        if (i == 0) {
+      var prevX = 0.0, prevY = 0.0;
+      for (var k = start; k < end; k++) {
+        final o = proj.project(src.roadCoords[k * 2], src.roadCoords[k * 2 + 1]);
+        if (k == start) {
           fill.moveTo(o.dx, o.dy);
           casing.moveTo(o.dx, o.dy);
         } else {
           fill.lineTo(o.dx, o.dy);
           casing.lineTo(o.dx, o.dy);
+          final baseIdx = si * 4;
+          segXY[baseIdx] = prevX;
+          segXY[baseIdx + 1] = prevY;
+          segXY[baseIdx + 2] = o.dx;
+          segXY[baseIdx + 3] = o.dy;
+          segClasses[si] = cls;
+          final mx = (prevX + o.dx) * 0.5;
+          final my = (prevY + o.dy) * 0.5;
+          final tx = (mx / _mapTileSize).floor().clamp(0, cols - 1);
+          final ty = (my / _mapTileSize).floor().clamp(0, rows - 1);
+          (roadTiles[ty * cols + tx] ??= <int>[]).add(si);
+          si++;
         }
+        prevX = o.dx;
+        prevY = o.dy;
       }
     }
 
@@ -157,7 +301,57 @@ class _MapGeometry {
       buildingsRoof: roof,
       roadFills: roadFills,
       roadCasings: roadCasings,
+      bldXY: bldXY,
+      bldOffsets: src.buildingOffsets,
+      buildingTiles: buildingTiles,
+      segXY: segXY,
+      segClasses: segClasses,
+      roadTiles: roadTiles,
+      cols: cols,
+      rows: rows,
     );
+  }
+
+  /// Görünür sahne dikdörtgenine komşu karolardaki binaların birleşik yolu.
+  Path visibleBuildingsPath(Rect sceneRect) {
+    final path = Path();
+    final minTx = ((sceneRect.left - _mapTileSize) / _mapTileSize).floor().clamp(0, cols - 1);
+    final maxTx = ((sceneRect.right + _mapTileSize) / _mapTileSize).floor().clamp(0, cols - 1);
+    final minTy = ((sceneRect.top - _mapTileSize) / _mapTileSize).floor().clamp(0, rows - 1);
+    final maxTy = ((sceneRect.bottom + _mapTileSize) / _mapTileSize).floor().clamp(0, rows - 1);
+    for (var ty = minTy; ty <= maxTy; ty++) {
+      for (var tx = minTx; tx <= maxTx; tx++) {
+        final list = buildingTiles[ty * cols + tx];
+        if (list == null) continue;
+        for (final i in list) {
+          _addPoly(path, bldXY, bldOffsets[i], bldOffsets[i + 1], 0, 0);
+        }
+      }
+    }
+    return path;
+  }
+
+  /// Görünür sahne dikdörtgenine komşu karolardaki yol parçalarından
+  /// sınıf başına yollar üretir.
+  List<Path> visibleRoadPaths(Rect sceneRect) {
+    final paths = List.generate(6, (_) => Path());
+    final minTx = ((sceneRect.left - _mapTileSize) / _mapTileSize).floor().clamp(0, cols - 1);
+    final maxTx = ((sceneRect.right + _mapTileSize) / _mapTileSize).floor().clamp(0, cols - 1);
+    final minTy = ((sceneRect.top - _mapTileSize) / _mapTileSize).floor().clamp(0, rows - 1);
+    final maxTy = ((sceneRect.bottom + _mapTileSize) / _mapTileSize).floor().clamp(0, rows - 1);
+    for (var ty = minTy; ty <= maxTy; ty++) {
+      for (var tx = minTx; tx <= maxTx; tx++) {
+        final list = roadTiles[ty * cols + tx];
+        if (list == null) continue;
+        for (final i in list) {
+          final p = paths[segClasses[i]];
+          final b = i * 4;
+          p.moveTo(segXY[b], segXY[b + 1]);
+          p.lineTo(segXY[b + 2], segXY[b + 3]);
+        }
+      }
+    }
+    return paths;
   }
 }
 
@@ -286,11 +480,12 @@ class HaritaAppScreen extends ConsumerStatefulWidget {
 
 class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTickerProviderStateMixin {
   final TransformationController _transform = TransformationController();
+  final ValueNotifier<int> _mapRepaint = ValueNotifier<int>(0);
   AnimationController? _zoomAnim;
   Matrix4Tween? _zoomTween;
   Matrix4? _zoomTarget;
-  int _zoomBucket = 0;
-  Map<String, dynamic>? _map;
+  _MapSource? _source;
+  List<dynamic>? _bounds;
   RouteGraph? _routeGraph;
   RoutePath? _route;
   List<_MapPoi> _pois = const [];
@@ -306,14 +501,15 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
   String? _lastActionId;
   String? _error;
   Size _mapSize = Size.zero;
-  double _zoom = 1;
   _MapGeometry? _geometry;
   Size _geometrySize = Size.zero;
+  double _lastNotifyScale = 1;
+  int _lastScaleBucket = 0;
 
   static const _storeLon = 29.0300;
   static const _storeLat = 40.9900;
   static const _minScale = 1.0;
-  static const _maxScale = 12.0;
+  double _maxScale = 292.5;
   static const _zoomStep = 2.0;
 
   @override
@@ -344,23 +540,37 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
   void dispose() {
     _transform.removeListener(_onTransformChanged);
     _zoomAnim?.dispose();
+    _mapRepaint.dispose();
     _transform.dispose();
     super.dispose();
   }
 
-  int _bucketFor(double scale) => scale >= 1.8 ? 2 : (scale >= 1.3 ? 1 : 0);
+  int _scaleBucket(double scale) => (math.log(scale) / math.log(1.35)).floor();
 
-  /// Yakınlaştırma değiştikçe taban haritanın 2.5D eşiklerini günceller; her
-  /// kare için değil, yalnızca eşik aşılınca yeniden çizer.
+  /// Yakınlaştırma değiştikçe taban haritayı yeniden çizer. Düşük zoom'da
+  /// yalnızca ölçek kovası değişince, yüksek zoom'da (karo kırpma) her
+  /// değişimde; böylece harita akıcı kalır.
   void _onTransformChanged() {
     final scale = _transform.value.getMaxScaleOnAxis();
-    final bucket = _bucketFor(scale);
-    if (bucket != _zoomBucket) {
-      setState(() {
-        _zoomBucket = bucket;
-        _zoom = scale;
-      });
+    if (scale >= _tilePathZoom || _lastNotifyScale >= _tilePathZoom) {
+      _lastNotifyScale = scale;
+      _lastScaleBucket = _scaleBucket(scale);
+      _mapRepaint.value++;
+      return;
     }
+    final bucket = _scaleBucket(scale);
+    if (bucket != _lastScaleBucket) {
+      _lastScaleBucket = bucket;
+      _lastNotifyScale = scale;
+      _mapRepaint.value++;
+    }
+  }
+
+  void _forceMapRepaint() {
+    final scale = _transform.value.getMaxScaleOnAxis();
+    _lastNotifyScale = scale;
+    _lastScaleBucket = _scaleBucket(scale);
+    _mapRepaint.value++;
   }
 
   void _animateTo(Matrix4 target) {
@@ -386,7 +596,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
   void _onZoomAnimStatus(AnimationStatus status) {
     if (status == AnimationStatus.completed) {
       _zoomTarget = null;
-      if (mounted) setState(() => _zoom = _transform.value.getMaxScaleOnAxis());
+      _forceMapRepaint();
     }
   }
 
@@ -420,7 +630,13 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
 
   Future<void> _load() async {
     try {
-      final rawMap = await rootBundle.loadString('assets/map/istanbul_map.json');
+      // Ayrıntılı OSM vektör verisi (binalar, yollar, POI'ler) sıkıştırılmış
+      // olarak gelir; JSON çözülüp koordinatlar Float32List'e kopyalanınca
+      // büyük geçici ağaç serbest bırakılır.
+      final rawBytes = await rootBundle.load('assets/map/istanbul_map.json.gz');
+      final rawMap = utf8.decode(
+        gzip.decode(rawBytes.buffer.asUint8List(rawBytes.offsetInBytes, rawBytes.lengthInBytes)),
+      );
       final map = Map<String, dynamic>.from(jsonDecode(rawMap) as Map);
       final pois = <_MapPoi>[];
       final rawPois = (map['pois'] as List?) ?? const [];
@@ -436,9 +652,11 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
         ));
       }
       pois.addAll(_syntheticPois);
+      final source = _MapSource.fromMap(map);
       if (!mounted) return;
       setState(() {
-        _map = map;
+        _source = source;
+        _bounds = source.bounds;
         _pois = pois;
       });
       // İlk açılışta harita oyuncunun bulunduğu yere odaklanır.
@@ -504,13 +722,15 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
 
   /// Oyuncunun bulunduğu yere odaklar; ilk açılışta yakın çevreyi gösterir.
   void _focusOnPlayer({bool animate = true}) {
-    final map = _map;
-    if (map == null || _mapSize == Size.zero) return;
+    final bounds = _bounds;
+    if (bounds == null || _mapSize == Size.zero) return;
     final session = ref.read(gameSessionProvider).valueOrNull ?? widget.session;
     final wm = session.state.worldMap;
-    final proj = _MapProjection((map['bounds'] as List), _mapSize);
+    final proj = _MapProjection(bounds, _mapSize);
     final p = proj.project(wm.lon, wm.lat);
-    const scale = 1.8;
+    // İlk açılışta yakın çevre (1.8×); konum butonu mevcut zoom'u korur.
+    final current = (_zoomTarget ?? _transform.value).getMaxScaleOnAxis();
+    final scale = animate ? (current < 1.8 ? 1.8 : current.clamp(1.8, _maxScale)) : 1.8;
     final maxX = _mapSize.width - _mapSize.width * scale;
     final maxY = _mapSize.height - _mapSize.height * scale;
     final tx = (_mapSize.width / 2 - p.dx * scale).clamp(maxX, 0.0);
@@ -525,7 +745,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
       _animateTo(m);
     } else {
       _transform.value = m;
-      setState(() => _zoom = scale);
+      _forceMapRepaint();
     }
   }
 
@@ -636,12 +856,12 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
       );
 
   void _onTapUp(TapUpDetails details) {
-    final map = _map;
-    if (map == null || _mapSize == Size.zero) return;
+    final bounds = _bounds;
+    if (bounds == null || _mapSize == Size.zero) return;
     final session = ref.read(gameSessionProvider).valueOrNull ?? widget.session;
     final scene = _transform.toScene(details.localPosition);
     final scale = _transform.value.getMaxScaleOnAxis();
-    final proj = _MapProjection((map['bounds'] as List), _mapSize);
+    final proj = _MapProjection(bounds, _mapSize);
     final storePos = proj.project(_storeLon, _storeLat);
     // Dokunma yarıçapları ekran pikseli cinsindendir; sahne koordinatına
     // yakınlaştırma oranına bölünerek çevrilir.
@@ -1271,8 +1491,9 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
     if (_error != null) {
       return ColoredBox(color: _mapSea, child: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)))));
     }
-    final map = _map;
-    if (map == null) {
+    final source = _source;
+    final bounds = _bounds;
+    if (source == null || bounds == null) {
       return const ColoredBox(color: _mapSea, child: Center(child: CircularProgressIndicator(color: Colors.white)));
     }
     final session = ref.watch(gameSessionProvider).valueOrNull ?? widget.session;
@@ -1312,9 +1533,12 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
             builder: (context, constraints) {
               final size = Size(constraints.maxWidth, constraints.maxHeight);
               _mapSize = size;
-              final proj = _MapProjection((map['bounds'] as List), size);
+              final proj = _MapProjection(bounds, size);
+              // En yüksek yakınlaştırma OpenStreetMap zoom 19 (20 m / 50 ft
+              // ölçek çubuğu) seviyesine denk gelir.
+              _maxScale = 111320 * 524288 / (proj.scale * 156543.03392 * proj.cosLat);
               if (_geometry == null || _geometrySize != size) {
-                _geometry = _MapGeometry.build(map, proj);
+                _geometry = _MapGeometry.build(source, proj);
                 _geometrySize = size;
               }
               final geometry = _geometry!;
@@ -1334,13 +1558,17 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
                           _zoomAnim?.stop();
                           _zoomTarget = null;
                         },
-                        onInteractionEnd: (_) => setState(() => _zoom = _transform.value.getMaxScaleOnAxis()),
+                        onInteractionEnd: (_) => _forceMapRepaint(),
                         child: RepaintBoundary(
                           child: SizedBox(
                             width: size.width,
                             height: size.height,
                             child: CustomPaint(
-                              painter: _MapPainter(geometry: geometry, zoom: _zoom),
+                              painter: _MapPainter(
+                                geometry: geometry,
+                                transform: _transform,
+                                repaint: _mapRepaint,
+                              ),
                             ),
                           ),
                         ),
@@ -1704,16 +1932,53 @@ class _InfoRow extends StatelessWidget {
   }
 }
 
+class _RoadStyle {
+  const _RoadStyle(this.width, this.color, this.casing);
+  final double width;
+  final Color color;
+  final Color casing;
+}
+
+_RoadStyle _roadStyle(int cls) {
+  switch (cls) {
+    case 0:
+      return const _RoadStyle(5.4, _mapRoadMajor, Color(0xFFD58A3B));
+    case 1:
+      return const _RoadStyle(4.0, _mapRoadPrimary, Color(0xFFD9A94B));
+    case 2:
+      return const _RoadStyle(3.2, Color(0xFFF8D792), Color(0xFFD9BE7F));
+    case 3:
+      return const _RoadStyle(2.6, _mapRoadMinor, Color(0xFFD9D2C3));
+    case 4:
+      return const _RoadStyle(2.0, _mapRoadMinor, Color(0xFFDAD4C8));
+    default:
+      return const _RoadStyle(1.3, Color(0xFFF7F2E8), Color(0xFFDCD4C6));
+  }
+}
+
 /// Taban harita: ilçeler, bina ayak izleri ve yollar. Yalnızca statik
 /// geometriden oluşur; seçim/rota/oyuncu gibi işaretler ayrı katmanda çizilir.
 class _MapPainter extends CustomPainter {
-  _MapPainter({required this.geometry, required this.zoom});
+  _MapPainter({
+    required this.geometry,
+    required this.transform,
+    required Listenable repaint,
+  }) : super(repaint: repaint);
 
   final _MapGeometry geometry;
-  final double zoom;
+  final TransformationController transform;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final matrix = transform.value;
+    final scale = matrix.getMaxScaleOnAxis();
+    final inverse = Matrix4.copy(matrix)..invert();
+    final visible = Rect.fromPoints(
+      MatrixUtils.transformPoint(inverse, Offset.zero),
+      MatrixUtils.transformPoint(inverse, Offset(size.width, size.height)),
+    );
+    final useTiles = scale >= _tilePathZoom;
+
     canvas.drawRect(Offset.zero & size, Paint()..color = _mapSea);
 
     // İlçe kara poligonları (önceden hesaplanmış birleşik yollar).
@@ -1725,50 +1990,67 @@ class _MapPainter extends CustomPainter {
       geometry.districtOutline,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4
+        ..strokeWidth = 1.4 / scale
         ..color = const Color(0xFFBFB49C),
     );
 
-    // Bina ayak izleri; 2.5D görünümde gövde + çatı katmanı.
-    final bPaint = Paint()..color = _mapBuilding;
-    if (zoom >= 1.3) {
+    // Bina ayak izleri: düşük zoom'da 2.5D, yakından gerçek OSM ayak izleri.
+    if (scale < _detailed2_5dZoom) {
+      canvas.drawPath(geometry.buildingsBase, Paint()..color = _mapBuilding);
+    } else if (scale < _flatBuildingZoom) {
       canvas.drawPath(geometry.buildingsSide, Paint()..color = const Color(0xFFC9BCA6));
-      canvas.drawPath(geometry.buildingsRoof, bPaint);
-      if (zoom >= 1.8) {
-        canvas.drawPath(
-          geometry.buildingsRoof,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 0.35
-            ..color = const Color(0xFFBDB29E),
-        );
-      }
+      canvas.drawPath(geometry.buildingsRoof, Paint()..color = _mapBuilding);
+      canvas.drawPath(
+        geometry.buildingsRoof,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.5 / scale
+          ..color = const Color(0xFFBDB29E),
+      );
     } else {
-      canvas.drawPath(geometry.buildingsBase, bPaint);
+      final path = useTiles ? geometry.visibleBuildingsPath(visible) : geometry.buildingsBase;
+      canvas.drawPath(path, Paint()..color = _mapBuilding);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.55 / scale
+          ..strokeJoin = StrokeJoin.round
+          ..color = const Color(0xFFB8AB94),
+      );
     }
 
-    // Yollar: dar sokaklardan ana yollara doğru katmanlanır.
-    for (var cls = 4; cls >= 0; cls--) {
-      final fill = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..strokeWidth = switch (cls) { 0 => 4.2, 1 => 3.3, 2 => 2.5, 3 => 1.8, _ => 1.0 }
-        ..color = switch (cls) { 0 => _mapRoadMajor, 1 => _mapRoadPrimary, _ => _mapRoadMinor };
-      final casing = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..strokeWidth = fill.strokeWidth + 1.1
-        ..color = cls <= 1 ? const Color(0xFFD58A3B) : const Color(0xFFD9D2C3);
-      canvas.drawPath(geometry.roadCasings[cls], casing);
-      canvas.drawPath(geometry.roadFills[cls], fill);
+    // Yollar: dar sokaklardan ana yollara doğru katmanlanır. Genişlikler
+    // ekran pikseli cinsindendir; zoom arttıkça şişmemesi için ölçeğe bölünür.
+    final tileRoadPaths = useTiles ? geometry.visibleRoadPaths(visible) : null;
+    for (var cls = 5; cls >= 0; cls--) {
+      if (cls == 5 && scale < 1.5) continue;
+      final style = _roadStyle(cls);
+      final fillPath = tileRoadPaths != null ? tileRoadPaths[cls] : geometry.roadFills[cls];
+      final casingPath = tileRoadPaths != null ? tileRoadPaths[cls] : geometry.roadCasings[cls];
+      canvas.drawPath(
+        casingPath,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = (style.width + 1.1) / scale
+          ..color = style.casing,
+      );
+      canvas.drawPath(
+        fillPath,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = style.width / scale
+          ..color = style.color,
+      );
     }
-
   }
 
   @override
-  bool shouldRepaint(covariant _MapPainter old) => old.geometry != geometry || old.zoom != zoom;
+  bool shouldRepaint(covariant _MapPainter old) => old.geometry != geometry || old.transform != transform;
 }
 
 /// Haritanın üzerine, yakınlaştırmadan bağımsız sabit ekran boyutunda çizilen

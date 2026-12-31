@@ -1185,6 +1185,11 @@ void main() {
     expect(find.byKey(const Key('harita_map')), findsOneWidget);
     expect(find.textContaining('İstanbul'), findsWidgets);
     expect(find.textContaining('OpenStreetMap'), findsOneWidget);
+    final viewer = tester.widget<InteractiveViewer>(
+      find.descendant(of: find.byKey(const Key('harita_map')), matching: find.byType(InteractiveViewer)),
+    );
+    expect(viewer.minScale, 1.0);
+    expect(viewer.maxScale, inInclusiveRange(280, 305));
     await tester.tap(find.byKey(const Key('map_reset')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('map_zoom_in')));
@@ -1193,6 +1198,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('map_locate')));
     await tester.pumpAndSettle();
+    for (var i = 0; i < 9; i++) {
+      await tester.tap(find.byKey(const Key('map_zoom_in')));
+      await tester.pumpAndSettle();
+    }
     expect(tester.takeException(), isNull);
   });
 
