@@ -88,6 +88,9 @@ class _OsHomeScreenState extends ConsumerState<OsHomeScreen> {
     final time = s.time;
     final layout = s.phone.layout;
     final pages = layout.pageCount;
+    final speed = ref.watch(timeSpeedProvider);
+    final traveling = time.activeActionId?.startsWith('travel:') ?? false;
+    final actionSpeedLabel = timeSpeedLabel(traveling ? 60 : speed);
 
     return WallpaperView(
       wallpaperId: s.phone.wallpaperId,
@@ -123,7 +126,7 @@ class _OsHomeScreenState extends ConsumerState<OsHomeScreen> {
                               borderRadius: BorderRadius.circular(99),
                             ),
                             child: Text(
-                              '${timeSpeedLabel(time.timeMode == 'normal' ? 1 : 60)} · ${time.actionLabel}',
+                              '$actionSpeedLabel · ${time.actionLabel}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppColors.text.withValues(alpha: 0.82)),

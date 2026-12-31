@@ -7,6 +7,9 @@ import 'package:is_simulasyonu/application/session/providers.dart';
 import 'package:is_simulasyonu/domain/commands/banking_commands.dart';
 import 'package:is_simulasyonu/domain/commands/card_commands.dart';
 import 'package:is_simulasyonu/domain/entities/finance.dart';
+import 'package:is_simulasyonu/domain/commands/map_commands.dart';
+import 'package:is_simulasyonu/domain/commands/os_commands.dart';
+import 'package:is_simulasyonu/domain/engine/new_game_factory.dart';
 import 'package:is_simulasyonu/domain/map/map_travel.dart';
 
 import 'support/fakes.dart';
@@ -956,6 +959,71 @@ void main() {
     expect(usedCredit.debtKurus, MapTravelMath.abonmanPriceKurus);
     expect(usedCredit.availableLimitKurus, credit.availableLimitKurus - MapTravelMath.abonmanPriceKurus);
     expect(after.banking.demandOf('bank_tarim'), demandBefore - 5000);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('harita navigasyonu hedefe akıcı ulaşır; Vardın kartı onay bekler', (tester) async {
+    final content = loadTestContent();
+    var initial = NewGameFactory.create(content: content, seed: 42, individualStart: true, legacyAllApps: false);
+    initial = OsCommands.installApp(base: initial, content: content, appId: 'harita').state;
+    final repo = MemoryGameRepository(legacyHome: false);
+    await repo.createSlot(slotId: 1, name: 'Harita', initialState: initial);
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Devam Et').first);
+    await tester.pumpAndSettle();
+
+    final icon = find.byKey(const Key('app_icon_harita'));
+    for (var page = 0; page < 2 && icon.evaluate().isEmpty; page++) {
+      final dot = find.byKey(Key('home_page_dot_$page'));
+      if (dot.evaluate().isNotEmpty) {
+        await tester.tap(dot);
+        await tester.pumpAndSettle();
+      }
+    }
+    await tester.ensureVisible(icon);
+    await tester.pumpAndSettle();
+    await tester.tap(icon);
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2500)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('harita_map')), findsOneWidget);
+
+    final scrollable = find.descendant(of: find.byKey(const Key('map_places_menu')), matching: find.byType(Scrollable));
+    final place = find.byKey(const Key('map_place_property_prop_merkez'));
+    await tester.scrollUntilVisible(place, 60, scrollable: scrollable);
+    await tester.pumpAndSettle();
+    await tester.tap(place);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('map_route_card')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('map_travel_button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final container = ProviderScope.containerOf(tester.element(find.byType(IsletmeApp)));
+    final started = container.read(gameSessionProvider).value!.state;
+    expect(started.time.activeActionId, startsWith('travel:walk:property_prop_merkez'));
+    expect(started.worldMap.lat, MapCommands.storeLat);
+    expect(started.time.actionRemainingGameSeconds, greaterThanOrEqualTo(4 * 60));
+
+    // Yolculuk bitene kadar birer saniyelik adımlarla ilerle.
+    for (var i = 0; i < 90; i++) {
+      await tester.pump(const Duration(seconds: 1));
+      final current = container.read(gameSessionProvider).value!.state;
+      if (!current.time.isAction) break;
+    }
+    await tester.pumpAndSettle();
+    final arrived = container.read(gameSessionProvider).value!.state;
+    expect(arrived.time.isAction, isFalse);
+    expect(arrived.worldMap.currentPoiId, 'property_prop_merkez');
+    expect(arrived.phone.notifications.any((n) => n.title == 'Vardın'), isTrue);
+    expect(find.byKey(const Key('map_arrived_card')), findsOneWidget);
+    expect(find.textContaining('hedefine ulaştın'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('map_arrived_ok')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('map_arrived_card')), findsNothing);
+    expect(find.byKey(const Key('map_route_card')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

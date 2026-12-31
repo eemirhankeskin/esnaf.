@@ -28,6 +28,7 @@ import '../../domain/commands/tube_commands.dart';
 import '../../domain/commands/vehicle_commands.dart';
 import '../../domain/content/content_models.dart';
 import '../../domain/engine/daily_simulation.dart';
+import 'time_flow.dart';
 import '../../domain/engine/new_game_factory.dart';
 import '../../domain/entities/game_state.dart';
 import '../../domain/entities/operations.dart';
@@ -56,7 +57,7 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
   }
 
   void _resetTimeSpeed() {
-    ref.read(timeSpeedProvider.notifier).state = 1;
+    ref.read(timeSpeedProvider.notifier).state = defaultTimeSpeed;
   }
 
   @override
@@ -260,6 +261,12 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
               wm.currentPoiId = null;
             }
             wm.discover(route.targetId);
+            PhoneOps.pushNotification(
+              gameState,
+              appId: 'harita',
+              title: 'Vardın',
+              body: '${route.targetName} hedefine ulaştın.',
+            );
           }
           gameState.worldMap.activeRoute = null;
           travelFinishedInTick = true;

@@ -692,6 +692,7 @@ void main() {
     final repo = MemoryGameRepository();
     await pumpApp(tester, repo);
     await newGame(tester);
+    ProviderScope.containerOf(tester.element(find.byType(IsletmeApp))).read(timeSpeedProvider.notifier).state = 1;
 
     expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '1 Ocak · 09:00');
 
@@ -714,15 +715,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('boşta oyun saati 1:1 akar ve durum çubuğunda dakika olarak görünür', (tester) async {
+  testWidgets('boşta oyun saati x1 (60×) hızıyla akar ve durum çubuğunda dakika olarak görünür', (tester) async {
     final repo = MemoryGameRepository();
     await pumpApp(tester, repo);
     await newGame(tester);
-    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '1 Ocak · 09:00');
+    final container = ProviderScope.containerOf(tester.element(find.byType(IsletmeApp)));
+    container.read(timeSpeedProvider.notifier).state = 60;
+    final before = container.read(gameSessionProvider).value!.state.time.absoluteGameMinutes;
+    final label = tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data!;
 
-    await tester.pump(const Duration(seconds: 61));
+    await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, '1 Ocak · 09:01');
+    final after = container.read(gameSessionProvider).value!.state.time.absoluteGameMinutes;
+    expect(after, greaterThan(before));
+    expect(tester.widget<Text>(find.byKey(const Key('status_bar_clock'))).data, isNot(label));
     expect(tester.takeException(), isNull);
   });
 
@@ -1284,8 +1290,8 @@ void main() {
     await tester.tap(work);
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.time.activeActionId, 'work_shift');
-    // 8 saat 30 dk vardiya: 510 oyun dakikası = 510 gerçek saniye (60× eylem).
-    await tester.pump(const Duration(seconds: 515));
+    // 8 saat 30 dk vardiya: x1 eylem hızında (3600×) ~8,5 gerçek saniye sürer.
+    await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
     final state = repo.slots[1]!.state;
     expect(state.time.activeActionId, isNull);

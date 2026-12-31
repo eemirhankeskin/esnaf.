@@ -42,6 +42,8 @@ abstract final class MapTravelMath {
   static const int transitSingleFareKurus = 4000;
   static const int abonmanPriceKurus = 120000;
   static const int abonmanDays = 30;
+  /// Yürüme hızı (km/sa): araçlardan belirgin biçimde yavaştır.
+  static const double walkSpeedKmh = 2.5;
   static const int taxiOpeningKurus = 8000;
   static const int taxiPerKmKurus = 3500;
   static const int taxiWaitMinutes = 4;
@@ -85,7 +87,7 @@ abstract final class MapTravelMath {
       default:
         return TravelQuote(
           mode: 'walk',
-          minutes: math.max(2, (km / 5 * 60).round()),
+          minutes: math.max(4, (km / walkSpeedKmh * 60).round()),
           costKurus: 0,
           distanceKm: km,
         );

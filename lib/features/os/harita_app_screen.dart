@@ -928,6 +928,9 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
   String? _travelAnimKey;
   MapRouteState? _travelRoute;
   RoutePath? _travelPath;
+  bool _arrived = false;
+  String? _arrivedName;
+  bool _finishScheduled = false;
   bool _travelViewApplied = false;
   MapOpenTarget? _pendingMapTarget;
   AnimationController? _zoomAnim;
@@ -980,15 +983,10 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
       final action = session.state.time.activeActionId;
       final wasTraveling = _lastActionId?.startsWith('travel:') ?? false;
       _lastActionId = action;
-      final route = session.state.worldMap.activeRoute;
-      // Yolculuk tamamlanınca rota kartı ve çizgi kapanır.
-      if (wasTraveling && action == null && route == null && mounted) {
-        setState(() {
-          _routeTarget = null;
-          _route = null;
-          _transitBoard = null;
-          _transitAlight = null;
-        });
+      // Yolculuk bitişi _finishTravelAnimation ile karşılanır: animasyon
+      // hedefe ulaştıktan sonra "Vardın" kartı gösterilir ve onay beklenir.
+      if (wasTraveling && action != null && mounted) {
+        // Yolculuk sürerken rota kartı açık kalır.
       }
     });
     _load();
@@ -1271,6 +1269,38 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
       _transform.value = m;
     }
     _travelRepaint.value++;
+    if (_travelRemainingSeconds <= 0) {
+      _travelTicker.stop();
+      final session = ref.read(gameSessionProvider).valueOrNull ?? widget.session;
+      final stillTraveling = session.state.worldMap.activeRoute != null &&
+          (session.state.time.activeActionId?.startsWith('travel:') ?? false);
+      if (!stillTraveling) _finishTravelAnimation();
+    }
+  }
+
+  /// Yolculuk animasyonu hedefe ulaştıktan sonra "Vardın" kartını gösterir.
+  void _finishTravelAnimation() {
+    if (_finishScheduled) return;
+    _finishScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _finishScheduled = false;
+      if (!mounted || _travelRoute == null) return;
+      final name = _travelRoute!.targetName;
+      setState(() {
+        _travelTicker.stop();
+        _travelRoute = null;
+        _travelPath = null;
+        _travelAnimKey = null;
+        _travelViewApplied = false;
+        _route = null;
+        _transitBoard = null;
+        _transitAlight = null;
+        if (_routeTarget != null && _routeTarget!.name == name) {
+          _arrived = true;
+          _arrivedName = name;
+        }
+      });
+    });
   }
 
   void _resetView() {
@@ -1421,6 +1451,8 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
       _selectedOsm = null;
       _travelMode = 'walk';
       _paymentMethod = MapCommands.payCash;
+      _arrived = false;
+      _arrivedName = null;
       _transitBoard = board == null ? null : '${board.name} (${_transitLineLabel(board)})';
       _transitAlight = alight == null ? null : '${alight.name} (${_transitLineLabel(alight)})';
       _route = _routeGraph?.findRoute(
@@ -1992,7 +2024,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
           children: [
             Text(poi.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1F2A21))),
             const SizedBox(height: 4),
-            const Text('Menü · Sipariş ~15 dk içinde hazır olur (x2 hız)', style: TextStyle(fontSize: 11.5, color: Color(0xFF6E7B6E))),
+            const Text('Menü · Sipariş ~15 dk içinde hazır olur', style: TextStyle(fontSize: 11.5, color: Color(0xFF6E7B6E))),
             const SizedBox(height: 10),
             for (final item in items)
               Padding(
@@ -2414,10 +2446,16 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
         final actual = time.actionRemainingGameSeconds.toDouble();
         if ((_travelRemainingSeconds - actual).abs() > 120) _travelRemainingSeconds = actual;
       }
+    } else if (_travelRoute != null) {
+      // Eylem bitti ama görsel animasyon hedefe henüz ulaşmadıysa sonda
+      // ışınlanmak yerine kalan yolu akıcı biçimde tamamla.
+      if (_travelRemainingSeconds <= 0.01) {
+        if (_travelTicker.isActive) _travelTicker.stop();
+        _finishTravelAnimation();
+      }
     } else {
       if (_travelTicker.isActive) _travelTicker.stop();
       _travelAnimKey = null;
-      _travelRoute = null;
       _travelPath = null;
       _travelViewApplied = false;
     }
@@ -2495,14 +2533,16 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
                               builder: (context, _) {
                                 var playerLat = wm.lat;
                                 var playerLon = wm.lon;
-                                if (traveling) {
-                                  final totalSeconds = activeRoute.durationMinutes * 60;
+                                final visualRoute = _travelRoute ?? (traveling ? activeRoute : null);
+                                final visualPath = _travelPath ?? (traveling ? activePath : null);
+                                if (visualRoute != null && visualPath != null) {
+                                  final totalSeconds = visualRoute.durationMinutes * 60;
                                   if (totalSeconds > 0) {
                                     final remaining = _travelAnimKey != null
                                         ? _travelRemainingSeconds
                                         : time.actionRemainingGameSeconds.toDouble();
                                     final progress = (1 - remaining / totalSeconds).clamp(0.0, 1.0);
-                                    final pos = _pointAlongRoute(activeRoute, activePath, progress);
+                                    final pos = _pointAlongRoute(visualRoute, visualPath, progress);
                                     playerLat = pos.$1;
                                     playerLon = pos.$2;
                                   }
@@ -2582,6 +2622,62 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
               bottom: 12,
               child: Builder(builder: (context) {
                 final b = _routeTarget!;
+                if (_arrived) {
+                  return Container(
+                    key: const Key('map_arrived_card'),
+                    padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFBFE3D2)),
+                      boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 14, offset: Offset(0, 6))],
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: const BoxDecoration(color: Color(0xFFDFF3E8), shape: BoxShape.circle),
+                          child: const Icon(Icons.check_rounded, color: Color(0xFF1C8F62), size: 23),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Vardın', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF1F2A21))),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${_arrivedName ?? b.name} hedefine ulaştın.',
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF5E6B62)),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          key: const Key('map_arrived_ok'),
+                          onPressed: () => setState(() {
+                            _arrived = false;
+                            _arrivedName = null;
+                            _routeTarget = null;
+                            _route = null;
+                          }),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF1C8F7A),
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(0, 42),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: const Text('Tamam', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                        ),
+                      ],
+                    ),
+                  );
+                }
                 final wm = session.state.worldMap;
                 final quote = MapTravelMath.quote(_travelMode, wm.lat, wm.lon, b.lat, b.lon);
                 final paymentMode = _travelMode == 'walk' ? MapCommands.payCash : _paymentMethod;
@@ -2617,6 +2713,8 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
                               onPressed: () => setState(() {
                                 _routeTarget = null;
                                 _route = null;
+                                _arrived = false;
+                                _arrivedName = null;
                               }),
                               icon: const Icon(Icons.close_rounded, size: 18),
                             ),
@@ -2767,7 +2865,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
                                     showAppSnack(context, result.message, error: !result.ok);
                                   },
                             style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1C8F7A), foregroundColor: Colors.white, disabledBackgroundColor: const Color(0xFFB7C7C0), minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 14)),
-                            child: Text(inAction ? 'x2 yolda' : 'Yola Çık', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                            child: Text(inAction ? 'x1 yolda' : 'Yola Çık', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
                           ),
                         ],
                       ),

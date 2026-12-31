@@ -37,6 +37,9 @@ class PhoneAppFrame extends ConsumerWidget {
     final timeLabel = session?.state.dateTimeLabel ?? '1 Ocak · 09:00';
     final time = session?.state.time;
     final inAction = time != null && time.isAction;
+    final speed = ref.watch(timeSpeedProvider);
+    final traveling = time?.activeActionId?.startsWith('travel:') ?? false;
+    final actionSpeedLabel = timeSpeedLabel(traveling ? TimeCommands.actionSpeed : speed);
     void goBack() {
       if (onBack != null) {
         onBack!();
@@ -69,7 +72,7 @@ class PhoneAppFrame extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: Text(
-                    '${timeSpeedLabel(time.timeMode == 'normal' ? 1 : TimeCommands.actionSpeed)} · ${time.actionLabel} · ${time.remainingActionMinutes} dk',
+                    '$actionSpeedLabel · ${time.actionLabel} · ${time.remainingActionMinutes} dk',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: headerForeground.withValues(alpha: 0.95)),

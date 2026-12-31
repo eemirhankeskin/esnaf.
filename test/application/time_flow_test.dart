@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:is_simulasyonu/application/session/providers.dart';
+import 'package:is_simulasyonu/application/session/time_flow.dart';
+import 'package:is_simulasyonu/domain/commands/map_commands.dart';
+import 'package:is_simulasyonu/domain/map/map_travel.dart';
 import 'package:is_simulasyonu/domain/entities/game_time.dart';
 
 import '../support/fakes.dart';
@@ -22,15 +25,17 @@ void main() {
     return container;
   }
 
-  test('controller: boşta zaman 1:1 ilerler (60 gerçek saniye = 1 oyun dakikası)', () async {
+  test('controller: boşta varsayılan x1 hızı (60×) 1 gerçek saniyede 1 oyun dakikası ilerletir', () async {
     final container = await started();
     final controller = container.read(gameSessionProvider.notifier);
     final start = container.read(gameSessionProvider).value!.state.time.absoluteGameMinutes;
     expect(start, 9 * 60);
+    expect(container.read(timeSpeedProvider), defaultTimeSpeed);
+    expect(timeSpeedOptions, [60, 600]);
+    expect(timeSpeedLabel(60), 'x1');
+    expect(timeSpeedLabel(600), 'x2');
 
-    for (var i = 0; i < 60; i++) {
-      controller.tickTime(const Duration(seconds: 1));
-    }
+    controller.tickTime(const Duration(seconds: 1));
     final session = container.read(gameSessionProvider).value!;
     expect(session.state.time.absoluteGameMinutes, start + 1);
     expect(session.state.timeLabel, '09:01');
@@ -42,9 +47,7 @@ void main() {
     addTearDown(container.dispose);
     final controller = container.read(gameSessionProvider.notifier);
     await controller.newGame(1, seed: 42);
-    for (var i = 0; i < 60; i++) {
-      controller.tickTime(const Duration(seconds: 1));
-    }
+    controller.tickTime(const Duration(seconds: 1));
     await controller.flushClock();
     final saved = repo.slots[1]!.state;
     expect(saved.time.absoluteGameMinutes, 9 * 60 + 1);
@@ -114,7 +117,7 @@ void main() {
     expect(after.reports.last.day, 1);
     expect(repo.slots[1]!.state.day, 1);
     expect(repo.slots[1]!.state.time.absoluteGameMinutes, 24 * 60);
-    expect(container.read(timeSpeedProvider), 1, reason: 'gün dönümünden sonra normal hıza döner');
+    expect(container.read(timeSpeedProvider), defaultTimeSpeed, reason: 'gün dönümünden sonra x1 hızına döner');
   });
 
   test('controller: uyku eylemi gece yarısını otomatik aşar ve 07:00da uyandırır', () async {
@@ -184,13 +187,11 @@ void main() {
     expect(startState.time.actionRemainingGameSeconds, 15 * 60);
     final startMinute = startState.time.absoluteGameMinutes;
 
-    for (var i = 0; i < 15; i++) {
-      controller.tickTime(const Duration(seconds: 1));
-      await Future<void>.delayed(const Duration(milliseconds: 2));
-    }
+    controller.tickTime(const Duration(seconds: 1));
+    await Future<void>.delayed(const Duration(milliseconds: 2));
     final after = container.read(gameSessionProvider).value!.state;
     expect(after.time.isAction, isFalse);
-    expect(after.time.absoluteGameMinutes, startMinute + 15, reason: '60× = 15 oyun dakikası');
+    expect(after.time.absoluteGameMinutes, startMinute + 15, reason: 'x1 eylem hızıyla 15 oyun dakikası tamamlanır');
     expect(after.phone.notifications.any((n) => n.title == 'Siparişin hazır'), isTrue);
   });
 
@@ -206,8 +207,15 @@ void main() {
   test('controller: mesai başlangıcında işte olmayan azar işitir; zamanında varan işitmez', () async {
     final content = loadTestContent();
     final job = content.job('job_market_cashier');
+    final walkMinutes = MapTravelMath.quote(
+      'walk',
+      MapCommands.storeLat,
+      MapCommands.storeLon,
+      job.workplaceLat,
+      job.workplaceLon,
+    ).minutes;
 
-    // Geç kalkış: 08:57'de evden çıkıp 5 dakikalık yolu 09:02'de bitirir.
+    // Geç kalkış: 09:00'a 2 dakika kala yola çıkıp işe geç varır.
     final repo = MemoryGameRepository(legacyHome: false);
     final container = makeContainer(repo);
     addTearDown(container.dispose);
@@ -215,7 +223,7 @@ void main() {
     await controller.newGame(1, seed: 42);
     final state = container.read(gameSessionProvider).value!.state;
     state.career.employedJobId = job.id;
-    state.time.absoluteGameMinutes = 8 * 60 + 57;
+    state.time.absoluteGameMinutes = job.workStartMinute - walkMinutes + 2;
     final weekday = state.clock.dateForUpcoming(0).weekday;
     state.career.weeklyLeaveDay = weekday == 7 ? 1 : 7;
     final started = await controller.startTravelToPoint(
@@ -226,8 +234,9 @@ void main() {
       mode: 'walk',
     );
     expect(started.ok, isTrue);
-    for (var i = 0; i < 5; i++) {
+    for (var i = 0; i < walkMinutes + 2; i++) {
       controller.tickTime(const Duration(seconds: 1));
+      await Future<void>.delayed(const Duration(milliseconds: 2));
     }
     final late = container.read(gameSessionProvider).value!.state;
     expect(late.worldMap.lat, job.workplaceLat);
@@ -237,7 +246,7 @@ void main() {
     expect(late.inbox.any((m) => m.title == 'Azar işittin'), isTrue);
     expect(late.phone.notifications.any((n) => n.appId == 'isim' && n.title == 'İşe geç kaldın'), isTrue);
 
-    // Zamanında kalkış: 08:53'te çıkıp 08:58'de iş yerinde; 09:00'da azar yok.
+    // Zamanında kalkış: işe 1 dakika önce varıp 09:00'da iş yerinde olur.
     final repo2 = MemoryGameRepository(legacyHome: false);
     final container2 = makeContainer(repo2);
     addTearDown(container2.dispose);
@@ -245,7 +254,7 @@ void main() {
     await controller2.newGame(1, seed: 42);
     final state2 = container2.read(gameSessionProvider).value!.state;
     state2.career.employedJobId = job.id;
-    state2.time.absoluteGameMinutes = 8 * 60 + 53;
+    state2.time.absoluteGameMinutes = job.workStartMinute - walkMinutes - 1;
     final weekday2 = state2.clock.dateForUpcoming(0).weekday;
     state2.career.weeklyLeaveDay = weekday2 == 7 ? 1 : 7;
     expect((await controller2.startTravelToPoint(
@@ -255,12 +264,11 @@ void main() {
       lon: job.workplaceLon,
       mode: 'walk',
     )).ok, isTrue);
-    for (var i = 0; i < 5; i++) {
+    for (var i = 0; i < walkMinutes; i++) {
       controller2.tickTime(const Duration(seconds: 1));
+      await Future<void>.delayed(const Duration(milliseconds: 2));
     }
-    await Future<void>.delayed(const Duration(milliseconds: 15));
-    container2.read(timeSpeedProvider.notifier).state = 60;
-    controller2.tickTime(const Duration(seconds: 1));
+    // İşe varıştan sonra normal x1 hızında 1 dakika ilerleyip 09:00 olur.
     controller2.tickTime(const Duration(seconds: 1));
     final onTime = container2.read(gameSessionProvider).value!.state;
     expect(onTime.time.minuteOfDay, job.workStartMinute);

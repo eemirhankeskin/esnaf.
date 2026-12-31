@@ -400,15 +400,22 @@ void main() {
     );
   });
 
-  test('taksi toplu taşımadan daha hızlı ama km başına daha pahalıdır', () {
+  test('taksi toplu taşımadan daha hızlı ama km başına daha pahalıdır; yürüme ekstra yavaştır', () {
     final base = fundedTestGame(content);
     final transit = MapCommands.quoteFor(base: base, content: content, targetId: 'b_kadikoy_02', mode: 'transit');
     final taxi = MapCommands.quoteFor(base: base, content: content, targetId: 'b_kadikoy_02', mode: 'taxi');
+    final walk = MapCommands.quoteFor(base: base, content: content, targetId: 'b_kadikoy_02', mode: 'walk');
+    expect(MapTravelMath.walkSpeedKmh, 2.5);
+    expect(walk.minutes, greaterThan(taxi.minutes));
+    expect(walk.minutes, greaterThan(transit.minutes));
     expect(taxi.minutes, lessThan(transit.minutes));
     expect(taxi.costKurus, greaterThan(transit.costKurus));
     // Uzun mesafede taksi farkı daha da açılır.
     final longTaxi = MapTravelMath.quote('taxi', 40.99, 29.03, 41.08, 29.08);
     final longTransit = MapTravelMath.quote('transit', 40.99, 29.03, 41.08, 29.08);
+    final longWalk = MapTravelMath.quote('walk', 40.99, 29.03, 41.08, 29.08);
+    expect(longWalk.minutes, greaterThan(longTaxi.minutes));
+    expect(longWalk.minutes, greaterThan(longTransit.minutes));
     expect(longTaxi.minutes, lessThan(longTransit.minutes));
     expect(longTaxi.costKurus, greaterThan(longTransit.costKurus));
   });
