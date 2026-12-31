@@ -150,8 +150,8 @@ class PhoneAppFrame extends ConsumerWidget {
               height: 26,
               child: Center(
                 child: Container(
-                  width: 130,
-                  height: 5,
+                  width: 132,
+                  height: 7,
                   decoration: BoxDecoration(color: AppColors.text.withValues(alpha: 0.32), borderRadius: BorderRadius.circular(99)),
                 ),
               ),

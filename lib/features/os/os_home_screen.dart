@@ -214,8 +214,8 @@ class _OsHomeScreenState extends ConsumerState<OsHomeScreen> {
                 behavior: HitTestBehavior.opaque,
                 onTap: () => Navigator.of(context).popUntil((r) => r.isFirst),
                 child: Container(
-                  width: 130,
-                  height: 5,
+                  width: 132,
+                  height: 7,
                   decoration: BoxDecoration(color: AppColors.text.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(99)),
                 ),
               ),
