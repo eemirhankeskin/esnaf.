@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/session/providers.dart';
@@ -6,6 +7,21 @@ import '../../core/money.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/entities/payment_cards.dart';
 import '../shared/soft_widgets.dart';
+
+Future<void> _copyToClipboard(BuildContext context, String text, String message) async {
+  await Clipboard.setData(ClipboardData(text: text));
+  if (!context.mounted) return;
+  showAppSnack(context, message);
+}
+
+String _cardInfoText(PaymentCard card, String bankName) {
+  return '${card.typeLabel} (${card.network})\n'
+      'Banka: $bankName\n'
+      'Kart Sahibi: ${card.holderName}\n'
+      'Kart No: ${card.formattedNumber}\n'
+      'Son Kullanma: ${card.expiryLabel}\n'
+      'CVV: ${card.cvv}';
+}
 
 /// Banka uygulamalarının ortak Kartlarım bölümü: banka kartı ve kredi kartı
 /// başvurusu, kart bilgileri, dondurma/iptal ve kredi kartı borç ödeme.
@@ -152,6 +168,7 @@ class BankCardsSection extends ConsumerWidget {
               onPayFull: card.isCredit && card.debtKurus > 0
                   ? () => _run(context, ref, () => controller.payCreditCard(card.id, card.debtKurus))
                   : null,
+              onCopyInfo: () => _copyToClipboard(context, _cardInfoText(card, bank.name), 'Kart bilgileri kopyalandı.'),
             ),
             const SizedBox(height: 12),
           ],
@@ -249,10 +266,25 @@ class _CardVisual extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(card.formattedNumber, key: Key('card_number_${card.id}'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: 1.1)),
+            Row(
+              children: [
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(card.formattedNumber, key: Key('card_number_${card.id}'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: 1.1)),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                IconButton(
+                  key: Key('card_copy_number_${card.id}'),
+                  tooltip: 'Kart numarasını kopyala',
+                  onPressed: () => _copyToClipboard(context, card.formattedNumber, 'Kart numarası kopyalandı.'),
+                  icon: const Icon(Icons.copy_rounded, size: 15, color: Colors.white70),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+                ),
+              ],
             ),
             const SizedBox(height: 10),
             Row(
@@ -324,18 +356,29 @@ class _CardActions extends StatelessWidget {
     required this.onCancel,
     required this.onPayMin,
     required this.onPayFull,
+    required this.onCopyInfo,
   });
   final PaymentCard card;
   final VoidCallback? onFreeze;
   final VoidCallback? onCancel;
   final VoidCallback? onPayMin;
   final VoidCallback? onPayFull;
+  final VoidCallback onCopyInfo;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        SoftButton(
+          key: Key('card_copy_${card.id}'),
+          label: 'Kart Bilgilerini Kopyala',
+          icon: Icons.copy_all_rounded,
+          dense: true,
+          variant: SoftButtonVariant.secondary,
+          onPressed: onCopyInfo,
+        ),
+        const SizedBox(height: 6),
         if (card.isCredit && card.debtKurus > 0)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),

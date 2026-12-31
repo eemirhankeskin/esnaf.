@@ -9,6 +9,7 @@ import '../map/map_travel.dart';
 import '../map/osm_building.dart';
 import 'card_commands.dart';
 import 'command_outcome.dart';
+import 'purchase_commands.dart';
 
 /// Harita komutları: bina satın alma, seyahat, taksi/İstanbulkart ödemeleri.
 abstract final class MapCommands {
@@ -94,63 +95,63 @@ abstract final class MapCommands {
     );
   }
 
-  /// İstanbulkart bakiyesi yükler (nakit/kasadan düşer).
+  /// İstanbulkart bakiyesi yükler. [cardId] verilirse seçili banka/kredi
+  /// kartından, verilmezse nakit/kasadan tahsil edilir (`PurchaseCommands`).
   static CommandOutcome topUpTransitCard({
     required GameState base,
     required GameContent content,
     required int amountKurus,
+    String? cardId,
   }) {
     if (amountKurus <= 0) throw const GameException('Yükleme tutarı sıfırdan büyük olmalı.');
-    final state = nextRevisionState(base);
-    final ledger = LedgerWriter(
-      state,
-      txDay: state.currentDayNumber,
-      maxRecentTransactions: content.balance.maxRecentTransactions,
+    final purchase = PurchaseCommands.pay(
+      base: base,
+      content: content,
+      amountKurus: amountKurus,
+      debitAccount: Accounts.other,
+      description: 'İstanbulkart yükleme',
+      cardId: cardId,
+      txType: 'transit_topup',
     );
-    if (!ledger.canAfford(amountKurus)) {
-      throw GameException('Yeterli likit yok. Gereken: ${formatMoney(amountKurus, whole: true)}.');
-    }
-    ledger.post('transit_topup', 'İstanbulkart yükleme', (tx) {
-      tx.debit(Accounts.other, amountKurus);
-      tx.credit(Accounts.cash, amountKurus);
-    });
+    final state = purchase.state;
     state.worldMap.istanbulKartKurus += amountKurus;
     LedgerMath.assertBalanced(state);
+    final via = cardId == null ? 'nakit' : 'kartla';
     return CommandOutcome(
       state: state,
-      journal: List.unmodifiable(ledger.journal),
-      message: 'İstanbulkart’a ${formatMoney(amountKurus, whole: true)} yüklendi. Bakiye: ${formatMoney(state.worldMap.istanbulKartKurus, whole: true)}.',
+      journal: purchase.journal,
+      message: 'İstanbulkart’a ${formatMoney(amountKurus, whole: true)} $via yüklendi. Bakiye: ${formatMoney(state.worldMap.istanbulKartKurus, whole: true)}.',
     );
   }
 
   /// İstanbulkart abonmanı satın alır (30 gün boyunca toplu taşıma ücretsiz).
+  /// [cardId] verilirse karttan, verilmezse nakit/kasadan ödenir.
   static CommandOutcome buyAbonman({
     required GameState base,
     required GameContent content,
+    String? cardId,
   }) {
     const price = MapTravelMath.abonmanPriceKurus;
-    final state = nextRevisionState(base);
-    final ledger = LedgerWriter(
-      state,
-      txDay: state.currentDayNumber,
-      maxRecentTransactions: content.balance.maxRecentTransactions,
+    final today = base.currentDayNumber;
+    final startDay = base.worldMap.hasAbonmanOn(today) ? base.worldMap.abonmanUntilDay + 1 : today;
+    final purchase = PurchaseCommands.pay(
+      base: base,
+      content: content,
+      amountKurus: price,
+      debitAccount: Accounts.other,
+      description: 'İstanbulkart abonman',
+      cardId: cardId,
+      txType: 'abonman_purchase',
     );
-    if (!ledger.canAfford(price)) {
-      throw GameException('Yeterli likit yok. Gereken: ${formatMoney(price, whole: true)}.');
-    }
-    final today = state.currentDayNumber;
+    final state = purchase.state;
     final wm = state.worldMap;
-    final startDay = wm.hasAbonmanOn(today) ? wm.abonmanUntilDay + 1 : today;
-    ledger.post('abonman_purchase', 'İstanbulkart abonman', (tx) {
-      tx.debit(Accounts.other, price);
-      tx.credit(Accounts.cash, price);
-    });
     wm.abonmanUntilDay = startDay + MapTravelMath.abonmanDays - 1;
     LedgerMath.assertBalanced(state);
+    final via = cardId == null ? '' : ' · kartla';
     return CommandOutcome(
       state: state,
-      journal: List.unmodifiable(ledger.journal),
-      message: 'İstanbulkart abonmanı alındı · ${wm.abonmanUntilDay - today + 1} gün geçerli (${formatMoney(price, whole: true)}).',
+      journal: purchase.journal,
+      message: 'İstanbulkart abonmanı alındı · ${wm.abonmanUntilDay - today + 1} gün geçerli (${formatMoney(price, whole: true)}$via).',
     );
   }
 

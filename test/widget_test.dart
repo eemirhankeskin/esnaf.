@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:is_simulasyonu/app/app.dart';
 import 'package:is_simulasyonu/application/session/providers.dart';
+import 'package:is_simulasyonu/domain/commands/banking_commands.dart';
+import 'package:is_simulasyonu/domain/commands/card_commands.dart';
 import 'package:is_simulasyonu/domain/entities/finance.dart';
+import 'package:is_simulasyonu/domain/map/map_travel.dart';
 
 import 'support/fakes.dart';
 import 'test_helpers.dart';
@@ -810,12 +814,18 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const Key('istanbulkart_abonman_status'))).data, 'Abonman yok');
     await tester.tap(find.byKey(const Key('istanbulkart_topup_100')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('purchase_sheet')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('purchase_option_cash')));
+    await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.worldMap.istanbulKartKurus, 10000);
 
     final abonman = find.byKey(const Key('istanbulkart_abonman_buy'));
     await tester.ensureVisible(abonman);
     await tester.pumpAndSettle();
     await tester.tap(abonman);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('purchase_sheet')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('purchase_option_cash')));
     await tester.pumpAndSettle();
     final afterAbonman = repo.slots[1]!.state;
     expect(afterAbonman.worldMap.hasAbonmanOn(afterAbonman.currentDayNumber), isTrue);
@@ -858,6 +868,96 @@ void main() {
     expect(ride.time.activeActionId, startsWith('travel:taxi:poi_kozyatagi'));
     expect(ride.worldMap.activeRoute?.mode, 'taxi');
     expect(ride.finance.accounts[Accounts.cash], lessThan(cashBefore));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('kart bilgileri kopyalanır; İstanbulkart yükleme ve abonman kartla ödenir', (tester) async {
+    final content = loadTestContent();
+    var initial = fundedTestGame(content, seed: 42);
+    initial = BankingCommands.openDemandAccount(base: initial, content: content, bankId: 'bank_tarim').state;
+    initial = BankingCommands.depositToDemand(base: initial, content: content, bankId: 'bank_tarim', amountKurus: 5000000).state;
+    initial = CardCommands.applyDebitCard(base: initial, content: content, bankId: 'bank_tarim').state;
+    initial = CardCommands.applyCreditCard(base: initial, content: content, bankId: 'bank_tarim').state;
+    final debit = initial.banking.cards.firstWhere((c) => c.isDebit);
+    final credit = initial.banking.cards.firstWhere((c) => c.isCredit);
+    final repo = MemoryGameRepository();
+    await repo.createSlot(slotId: 1, name: 'Kart', initialState: initial);
+
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        final args = Map<String, dynamic>.from(call.arguments as Map);
+        copied.add(args['text'] as String);
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Devam Et').first);
+    await tester.pumpAndSettle();
+
+    // Banka Kartlar sekmesinde tek dokunuşla kart numarası ve tüm kart bilgileri kopyalanır.
+    await openApp(tester, 'bank');
+    await tester.tap(find.text('Kartlar'));
+    await tester.pumpAndSettle();
+    final copyNumber = find.byKey(Key('card_copy_number_${debit.id}'));
+    await tester.ensureVisible(copyNumber);
+    await tester.pumpAndSettle();
+    await tester.tap(copyNumber);
+    await tester.pumpAndSettle();
+    expect(copied.last, debit.formattedNumber);
+
+    final copyInfo = find.byKey(Key('card_copy_${debit.id}'));
+    await tester.ensureVisible(copyInfo);
+    await tester.pumpAndSettle();
+    await tester.tap(copyInfo);
+    await tester.pumpAndSettle();
+    expect(copied.last, contains(debit.formattedNumber));
+    expect(copied.last, contains(debit.expiryLabel));
+    expect(copied.last, contains(debit.cvv));
+    expect(copied.last, contains('Tarım Bankası'));
+
+    final copyCredit = find.byKey(Key('card_copy_${credit.id}'));
+    await tester.ensureVisible(copyCredit);
+    await tester.pumpAndSettle();
+    await tester.tap(copyCredit);
+    await tester.pumpAndSettle();
+    expect(copied.last, contains(credit.formattedNumber));
+    expect(copied.last, contains('Kredi Kartı'));
+
+    // İstanbulkart yükleme: banka kartı seçilince vadesiz hesaptan düşer.
+    await tester.tap(find.byKey(const Key('phone_home_button')));
+    await tester.pumpAndSettle();
+    await openApp(tester, 'istanbulkart');
+    final demandBefore = repo.slots[1]!.state.banking.demandOf('bank_tarim');
+    final cashBefore = repo.slots[1]!.state.finance.accounts[Accounts.cash]!;
+    await tester.tap(find.byKey(const Key('istanbulkart_topup_50')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('purchase_sheet')), findsOneWidget);
+    expect(find.byKey(Key('purchase_option_card_${debit.id}')), findsOneWidget);
+    expect(find.byKey(Key('purchase_option_card_${credit.id}')), findsOneWidget);
+    await tester.tap(find.byKey(Key('purchase_option_card_${debit.id}')));
+    await tester.pumpAndSettle();
+    var after = repo.slots[1]!.state;
+    expect(after.worldMap.istanbulKartKurus, 5000);
+    expect(after.banking.demandOf('bank_tarim'), demandBefore - 5000);
+    expect(after.finance.accounts[Accounts.cash], cashBefore - 5000);
+
+    // Abonman: kredi kartıyla ödenince borç ve limit güncellenir, nakit değişmez.
+    final abonman = find.byKey(const Key('istanbulkart_abonman_buy'));
+    await tester.ensureVisible(abonman);
+    await tester.pumpAndSettle();
+    await tester.tap(abonman);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('purchase_option_card_${credit.id}')));
+    await tester.pumpAndSettle();
+    after = repo.slots[1]!.state;
+    expect(after.worldMap.hasAbonmanOn(after.currentDayNumber), isTrue);
+    final usedCredit = after.banking.cards.firstWhere((c) => c.id == credit.id);
+    expect(usedCredit.debtKurus, MapTravelMath.abonmanPriceKurus);
+    expect(usedCredit.availableLimitKurus, credit.availableLimitKurus - MapTravelMath.abonmanPriceKurus);
+    expect(after.banking.demandOf('bank_tarim'), demandBefore - 5000);
     expect(tester.takeException(), isNull);
   });
 }

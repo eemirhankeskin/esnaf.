@@ -6,6 +6,7 @@ import '../../application/session/providers.dart';
 import '../../core/money.dart';
 import '../../domain/commands/map_commands.dart';
 import '../../domain/map/map_travel.dart';
+import '../shared/purchase_sheet.dart';
 import '../shared/soft_widgets.dart';
 import 'travel_destinations.dart';
 
@@ -39,9 +40,33 @@ class _IstanbulkartAppScreenState extends ConsumerState<IstanbulkartAppScreen> {
     showAppSnack(context, result.message, error: !result.ok);
   }
 
-  void _topUp(int kurus) => _run(() => ref.read(gameSessionProvider.notifier).topUpTransitCard(kurus));
+  Future<void> _topUp(int kurus) async {
+    final session = ref.read(gameSessionProvider).valueOrNull ?? widget.session;
+    final choice = await showPurchaseSheet(
+      context: context,
+      title: 'İstanbulkart Yükleme',
+      subtitle: '${kurus ~/ 100} TL bakiye yükle',
+      amountKurus: kurus,
+      state: session.state,
+      content: session.content,
+    );
+    if (choice == null || !mounted) return;
+    await _run(() => ref.read(gameSessionProvider.notifier).topUpTransitCard(kurus, cardId: choice.cardId));
+  }
 
-  void _buyAbonman() => _run(() => ref.read(gameSessionProvider.notifier).buyAbonman());
+  Future<void> _buyAbonman() async {
+    final session = ref.read(gameSessionProvider).valueOrNull ?? widget.session;
+    final choice = await showPurchaseSheet(
+      context: context,
+      title: 'İstanbulkart Abonman',
+      subtitle: '${MapTravelMath.abonmanDays} gün boyunca toplu taşıma ücretsiz',
+      amountKurus: MapTravelMath.abonmanPriceKurus,
+      state: session.state,
+      content: session.content,
+    );
+    if (choice == null || !mounted) return;
+    await _run(() => ref.read(gameSessionProvider.notifier).buyAbonman(cardId: choice.cardId));
+  }
 
   void _go(TravelDestination dest, bool abonmanActive) {
     _run(

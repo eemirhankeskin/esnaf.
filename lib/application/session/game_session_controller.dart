@@ -626,12 +626,12 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
     };
   }
 
-  Future<CommandResult> topUpTransitCard(int amountKurus) => _mutate(
-        (s, c, _) => MapCommands.topUpTransitCard(base: s, content: c, amountKurus: amountKurus),
+  Future<CommandResult> topUpTransitCard(int amountKurus, {String? cardId}) => _mutate(
+        (s, c, _) => MapCommands.topUpTransitCard(base: s, content: c, amountKurus: amountKurus, cardId: cardId),
       );
 
-  Future<CommandResult> buyAbonman() => _mutate(
-        (s, c, _) => MapCommands.buyAbonman(base: s, content: c),
+  Future<CommandResult> buyAbonman({String? cardId}) => _mutate(
+        (s, c, _) => MapCommands.buyAbonman(base: s, content: c, cardId: cardId),
       );
 
   Future<CommandResult> startTravel({

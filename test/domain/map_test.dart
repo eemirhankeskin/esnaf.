@@ -412,4 +412,49 @@ void main() {
     expect(longTaxi.minutes, lessThan(longTransit.minutes));
     expect(longTaxi.costKurus, greaterThan(longTransit.costKurus));
   });
+
+  test('İstanbulkart yükleme ve abonman kartla ödenir; kart yoksa veya limit yetmezse reddedilir', () {
+    var state = fundedTestGame(content);
+    state = BankingCommands.openDemandAccount(base: state, content: content, bankId: 'bank_tarim').state;
+    state = BankingCommands.depositToDemand(base: state, content: content, bankId: 'bank_tarim', amountKurus: 5000000).state;
+    state = CardCommands.applyDebitCard(base: state, content: content, bankId: 'bank_tarim').state;
+    state = CardCommands.applyCreditCard(base: state, content: content, bankId: 'bank_tarim').state;
+    final debit = state.banking.cards.firstWhere((c) => c.isDebit);
+    final credit = state.banking.cards.firstWhere((c) => c.isCredit);
+
+    // Banka kartıyla yükleme: vadesiz hesaptan düşer, kart borcu oluşmaz.
+    final demandBefore = state.banking.demandOf('bank_tarim');
+    final topped = MapCommands.topUpTransitCard(base: state, content: content, amountKurus: 10000, cardId: debit.id);
+    expect(topped.message, contains('kartla'));
+    expect(topped.state.worldMap.istanbulKartKurus, 10000);
+    expect(topped.state.banking.demandOf('bank_tarim'), demandBefore - 10000);
+    expect(topped.state.finance.balance(Accounts.creditCard), 0);
+    expect(() => LedgerMath.assertBalanced(topped.state), returnsNormally);
+
+    // Kredi kartıyla abonman: borç artar, limit düşer, nakit değişmez.
+    final cashBefore = topped.state.finance.accounts[Accounts.cash]!;
+    final abonman = MapCommands.buyAbonman(base: topped.state, content: content, cardId: credit.id);
+    final usedCredit = abonman.state.banking.cards.firstWhere((c) => c.id == credit.id);
+    expect(usedCredit.debtKurus, MapTravelMath.abonmanPriceKurus);
+    expect(usedCredit.availableLimitKurus, credit.availableLimitKurus - MapTravelMath.abonmanPriceKurus);
+    expect(abonman.state.worldMap.hasAbonmanOn(abonman.state.currentDayNumber), isTrue);
+    expect(abonman.state.finance.accounts[Accounts.cash], cashBefore);
+    expect(() => LedgerMath.assertBalanced(abonman.state), returnsNormally);
+
+    // Bilinmeyen/dondurulmuş kart reddedilir.
+    final frozen = CardCommands.toggleFreeze(base: state, content: content, cardId: debit.id).state;
+    expect(
+      () => MapCommands.topUpTransitCard(base: frozen, content: content, amountKurus: 5000, cardId: debit.id),
+      throwsA(isA<GameException>()),
+    );
+    expect(
+      () => MapCommands.topUpTransitCard(base: state, content: content, amountKurus: 5000, cardId: 'card_yok'),
+      throwsA(isA<GameException>()),
+    );
+    // Limitin üstündeki harcama reddedilir.
+    expect(
+      () => MapCommands.buyAbonman(base: state.deepCopy()..banking.cards.firstWhere((c) => c.id == credit.id).availableLimitKurus = 10, content: content, cardId: credit.id),
+      throwsA(isA<GameException>()),
+    );
+  });
 }
