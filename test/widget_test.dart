@@ -849,7 +849,7 @@ void main() {
     expect(ride.worldMap.istanbulKartKurus, balanceBefore);
 
     // Yolculuk tamamlanınca ana ekrana dön ve TaksiGO'yu aç.
-    await tester.pump(const Duration(seconds: 40));
+    await tester.pump(const Duration(seconds: 80));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('phone_home_button')));
     await tester.pumpAndSettle();

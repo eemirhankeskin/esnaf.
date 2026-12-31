@@ -15,9 +15,13 @@ abstract final class TimeCommands {
   /// Hiçbir şey yapılmazken 1:1 (timeSpeedProvider çarpanıyla çarpılır).
   static const int normalSpeed = 1;
 
-  /// Eylem (yolculuk, uyku, vardiya, bekleme) sırasında 60×:
+  /// Eylem (uyku, vardiya, bekleme) sırasında 60×:
   /// 1 gerçek saniye = 1 oyun dakikası.
   static const int actionSpeed = 60;
+
+  /// Yolculukta zaman akışı: bilgi 10 oyun dakikası gösteriyorsa gerçekte
+  /// 1 dakika sürer (1 gerçek saniye = 10 oyun saniyesi).
+  static const int travelSpeed = 10;
 
   /// Sabah uyanma penceresi: 06:05 – 06:40 arasında değişir.
   static const int wakeEarliestMinute = 6 * 60 + 5;

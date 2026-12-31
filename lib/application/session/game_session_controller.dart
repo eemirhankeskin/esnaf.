@@ -213,15 +213,16 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
     if (current == null || _busy) return;
     final gameState = current.state;
     final multiplier = ref.read(timeSpeedProvider);
-    // Yolculuk eylemi her zaman 60× (1 gerçek saniye = 1 oyun dakikası) akar;
-    // 60× saat hızıyla çarpılıp 3600×'e fırlamaz. Böylece "3 dk" yazan yol
-    // gerçekte ~3 saniyede, haritada akıcı biçimde tamamlanır.
+    // Yolculukta bilgi süresi 10 oyun dakikası ise gerçekte 1 dakika geçer
+    // (1 gerçek saniye = 10 oyun saniyesi); saat hızı çarpanı uygulanmaz.
     final traveling = gameState.time.isAction && (gameState.time.activeActionId?.startsWith('travel:') ?? false);
-    final gameSeconds = TimeCommands.gameSecondsFor(
-      realDelta,
-      timeMode: gameState.time.timeMode,
-      speedMultiplier: traveling ? 1 : multiplier,
-    );
+    final gameSeconds = traveling
+        ? realDelta.inMilliseconds * TimeCommands.travelSpeed ~/ 1000
+        : TimeCommands.gameSecondsFor(
+            realDelta,
+            timeMode: gameState.time.timeMode,
+            speedMultiplier: multiplier,
+          );
     if (gameSeconds <= 0) return;
     final fromAbs = gameState.time.absoluteGameMinutes;
     final beforeLat = gameState.worldMap.lat;

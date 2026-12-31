@@ -15,6 +15,7 @@ import '../../core/game_clock.dart';
 import '../../core/money.dart';
 import '../../domain/commands/food_commands.dart';
 import '../../domain/commands/map_commands.dart';
+import '../../domain/commands/time_commands.dart';
 import '../../domain/content/content_models.dart';
 import '../../domain/entities/world_map.dart';
 import '../../domain/map/map_travel.dart';
@@ -1250,7 +1251,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
     final dt = (elapsed - _lastTravelElapsed).inMicroseconds / 1e6;
     _lastTravelElapsed = elapsed;
     if (dt <= 0) return;
-    _travelRemainingSeconds = math.max(0.0, _travelRemainingSeconds - dt * 60.0);
+    _travelRemainingSeconds = math.max(0.0, _travelRemainingSeconds - dt * TimeCommands.travelSpeed);
     final path = _travelPath;
     final bounds = _bounds;
     if (path != null && bounds != null && _mapSize != Size.zero && !(_zoomAnim?.isAnimating ?? false)) {

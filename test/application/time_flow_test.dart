@@ -56,7 +56,7 @@ void main() {
     expect(saved.time.lastRealSyncMillis, greaterThan(0));
   });
 
-  test('controller: yolculuk eylemi 60× ilerler, eylem kayda yazılır ve süre bitince biter', () async {
+  test('controller: yolculukta bilgi 10 dk ise gerçek 1 dk sürer (10×), eylem kayda yazılır ve bitince biter', () async {
     final repo = MemoryGameRepository(legacyHome: false);
     final container = makeContainer(repo);
     addTearDown(container.dispose);
@@ -79,13 +79,15 @@ void main() {
     final startMinutes = actionState.time.absoluteGameMinutes;
     controller.tickTime(const Duration(seconds: 1));
     final afterOne = container.read(gameSessionProvider).value!.state;
-    expect(afterOne.time.absoluteGameMinutes, startMinutes + 1, reason: '60× = 1 oyun dakikası');
-    expect(afterOne.time.actionRemainingGameSeconds, remaining - 60);
+    expect(afterOne.time.absoluteGameMinutes, startMinutes, reason: '10× = 1 gerçek saniyede 10 oyun saniyesi');
+    expect(afterOne.time.actionRemainingGameSeconds, remaining - 10);
 
     final totalSeconds = remaining ~/ 60;
-    for (var i = 0; i < totalSeconds - 1; i++) {
+    final ticks = (remaining / TimeCommands.travelSpeed).ceil();
+    for (var i = 0; i < ticks + 1; i++) {
       controller.tickTime(const Duration(seconds: 1));
       await Future<void>.delayed(const Duration(milliseconds: 2));
+      if (!container.read(gameSessionProvider).value!.state.time.isAction) break;
     }
     final endState = container.read(gameSessionProvider).value!.state;
     expect(endState.time.isAction, isFalse);
@@ -258,7 +260,7 @@ void main() {
       mode: 'walk',
     );
     expect(started.ok, isTrue);
-    for (var i = 0; i < walkMinutes + 2; i++) {
+    for (var i = 0; i < (walkMinutes + 2) * 6; i++) {
       controller.tickTime(const Duration(seconds: 1));
       await Future<void>.delayed(const Duration(milliseconds: 2));
     }
@@ -288,7 +290,7 @@ void main() {
       lon: job.workplaceLon,
       mode: 'walk',
     )).ok, isTrue);
-    for (var i = 0; i < walkMinutes; i++) {
+    for (var i = 0; i < walkMinutes * 6; i++) {
       controller2.tickTime(const Duration(seconds: 1));
       await Future<void>.delayed(const Duration(milliseconds: 2));
     }
@@ -299,7 +301,7 @@ void main() {
     expect(onTime.career.lateCount, 0);
   });
 
-  test('controller: 60× saat hızında yolculuk 3600× olmaz, 1 oyun dakikası/sn akar', () async {
+  test('controller: 60× saat hızında yolculuk 3600× olmaz, 10× (10 oyun saniyesi/sn) akar', () async {
     final repo = MemoryGameRepository(legacyHome: false);
     final container = makeContainer(repo);
     addTearDown(container.dispose);
@@ -313,9 +315,15 @@ void main() {
     expect(remaining, greaterThan(60));
     controller.tickTime(const Duration(seconds: 1));
     final after = container.read(gameSessionProvider).value!.state;
-    expect(after.time.isAction, isTrue, reason: '60× saat hızı yolculuğu tek tickte bitirmemeli');
-    expect(after.time.actionRemainingGameSeconds, remaining - 60);
-    expect(after.time.absoluteGameMinutes, startMinute + 1);
+    expect(after.time.isAction, isTrue, reason: 'saat hızı yolculuğu tek tickte bitirmemeli');
+    expect(after.time.actionRemainingGameSeconds, remaining - 10);
+    expect(after.time.absoluteGameMinutes, startMinute);
+    for (var i = 0; i < 5; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      controller.tickTime(const Duration(seconds: 1));
+    }
+    final afterSix = container.read(gameSessionProvider).value!.state;
+    expect(afterSix.time.absoluteGameMinutes, startMinute + 1);
   });
 
   test('controller: completeDay günü gece yarısına taşır, günlük simülasyonu çalıştırır; eylem sürerken reddeder', () async {
