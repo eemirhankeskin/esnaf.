@@ -100,6 +100,13 @@ class CareerState {
     this.weeklyLeaveDay = 7,
     this.lateCount = 0,
     this.lastLateDay = -1,
+    this.overtimeOfferDay = -1,
+    this.overtimeOfferMinutes = 0,
+    this.overtimeOfferPayKurus = 0,
+    this.overtimeOfferJobId,
+    this.overtimeAccepted = false,
+    this.overtimeShiftsWorked = 0,
+    this.overtimeEarnedKurus = 0,
     List<JobApplication>? applications,
     List<WorkHistoryEntry>? history,
   })  : skills = skills ?? {},
@@ -138,6 +145,15 @@ class CareerState {
   int lateCount;
   int lastLateDay;
 
+  /// Aktif ek mesai teklifi (teklif günü state.day ile eşleşir; -1 yok).
+  int overtimeOfferDay;
+  int overtimeOfferMinutes;
+  int overtimeOfferPayKurus;
+  String? overtimeOfferJobId;
+  bool overtimeAccepted;
+  int overtimeShiftsWorked;
+  int overtimeEarnedKurus;
+
   List<JobApplication> applications;
   List<WorkHistoryEntry> history;
 
@@ -162,6 +178,13 @@ class CareerState {
         'weeklyLeaveDay': weeklyLeaveDay,
         'lateCount': lateCount,
         'lastLateDay': lastLateDay,
+        'overtimeOfferDay': overtimeOfferDay,
+        'overtimeOfferMinutes': overtimeOfferMinutes,
+        'overtimeOfferPayKurus': overtimeOfferPayKurus,
+        'overtimeOfferJobId': overtimeOfferJobId,
+        'overtimeAccepted': overtimeAccepted,
+        'overtimeShiftsWorked': overtimeShiftsWorked,
+        'overtimeEarnedKurus': overtimeEarnedKurus,
         'applications': applications.map((e) => e.toJson()).toList(),
         'history': history.map((e) => e.toJson()).toList(),
       };
@@ -186,6 +209,13 @@ class CareerState {
       weeklyLeaveDay: _ci(j, 'weeklyLeaveDay', 7),
       lateCount: _ci(j, 'lateCount'),
       lastLateDay: _ci(j, 'lastLateDay', -1),
+      overtimeOfferDay: _ci(j, 'overtimeOfferDay', -1),
+      overtimeOfferMinutes: _ci(j, 'overtimeOfferMinutes'),
+      overtimeOfferPayKurus: _ci(j, 'overtimeOfferPayKurus'),
+      overtimeOfferJobId: j['overtimeOfferJobId'] as String?,
+      overtimeAccepted: j['overtimeAccepted'] as bool? ?? false,
+      overtimeShiftsWorked: _ci(j, 'overtimeShiftsWorked'),
+      overtimeEarnedKurus: _ci(j, 'overtimeEarnedKurus'),
       applications: ((j['applications'] as List?) ?? const [])
           .map((e) => JobApplication.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),

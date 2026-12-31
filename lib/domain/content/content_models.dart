@@ -450,7 +450,8 @@ class JobDef {
         workplaceLat = (j['workplaceLat'] as num?)?.toDouble() ?? 40.99,
         workplaceLon = (j['workplaceLon'] as num?)?.toDouble() ?? 29.03,
         workStartMinute = _i(j, 'workStartMinute', 9 * 60),
-        workEndMinute = _i(j, 'workEndMinute', 18 * 60);
+        workEndMinute = _i(j, 'workEndMinute', 18 * 60),
+        overtimeEligible = j['overtimeEligible'] as bool? ?? false;
 
   final String id;
   final String title;
@@ -477,6 +478,16 @@ class JobDef {
   /// Çalışma saatleri (gün içi dakika; 09:00 = 540).
   final int workStartMinute;
   final int workEndMinute;
+
+  /// Bu işte ek mesai teklifi yapılabilir mi?
+  final bool overtimeEligible;
+
+  /// Ek mesai ücreti: normal saat ücretinin 1,5 katı (baz puan 15000).
+  int overtimePayKurus(int raiseBps, int minutes) {
+    if (minutes <= 0 || shiftMinutes <= 0) return 0;
+    final normal = dailyWageWithRaiseBps(raiseBps) * minutes ~/ shiftMinutes;
+    return (normal * 15000) ~/ 10000;
+  }
 
   int get dailyWageKurus => monthlySalaryKurus ~/ 30;
 

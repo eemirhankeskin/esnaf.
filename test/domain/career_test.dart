@@ -4,6 +4,7 @@ import 'package:is_simulasyonu/domain/commands/banking_commands.dart';
 import 'package:is_simulasyonu/domain/commands/career_commands.dart';
 import 'package:is_simulasyonu/domain/career/career_attendance.dart';
 import 'package:is_simulasyonu/domain/content/content_models.dart';
+import 'package:is_simulasyonu/domain/engine/career_engine.dart';
 import 'package:is_simulasyonu/domain/engine/new_game_factory.dart';
 import 'package:is_simulasyonu/domain/entities/finance.dart';
 import 'package:is_simulasyonu/domain/entities/game_state.dart';
@@ -265,6 +266,74 @@ void main() {
     expect(worked.career.experienceDays, 1);
     expect(() => LedgerMath.assertBalanced(worked), returnsNormally);
   });
+  test('bazı işlerde ek mesai teklifi gelir; kabul edilince ek ücret ödenir, reddedilebilir', () {
+    final base = _employedCashier(content).deepCopy();
+    final job = content.job('job_market_cashier');
+    expect(job.overtimeEligible, isTrue);
+    expect(content.job('job_software_developer').overtimeEligible, isFalse);
+    base.seed = 42;
+    var offerDay = -1;
+    for (var day = 2; day <= 20; day++) {
+      CareerEngine.run(state: base, content: content, targetDay: day);
+      if (base.career.overtimeOfferDay >= 0) {
+        offerDay = base.career.overtimeOfferDay;
+        break;
+      }
+    }
+    expect(offerDay, greaterThanOrEqualTo(2));
+    expect(base.career.overtimeOfferJobId, job.id);
+    expect(base.career.overtimeOfferMinutes, anyOf(120, 180));
+    expect(base.career.overtimeOfferPayKurus, greaterThan(0));
+    expect(base.phone.notifications.any((n) => n.appId == 'isim' && n.title == 'Ek mesai teklifi'), isTrue);
+    expect(base.inbox.any((m) => m.title == 'Ek mesai teklifi'), isTrue);
+    base.day = offerDay;
+
+    // İş yeri dışında kabul edilemez.
+    expect(
+      () => CareerCommands.acceptOvertime(base: base, content: content),
+      throwsA(isA<GameException>()),
+    );
+
+    // Reddetmek teklifi temizler.
+    final rejected = CareerCommands.rejectOvertime(base: base, content: content).state;
+    expect(rejected.career.overtimeOfferDay, -1);
+    expect(rejected.career.overtimeOfferJobId, isNull);
+
+    // İş yerinde ve maaş hesabıyla kabul edilip tamamlanınca ek ücret yatar.
+    var ready = BankingCommands.openDemandAccount(base: base, content: content, bankId: 'bank_emek').state;
+    ready = CareerCommands.setSalaryBank(base: ready, content: content, bankId: 'bank_emek').state;
+    ready.worldMap.lat = job.workplaceLat;
+    ready.worldMap.lon = job.workplaceLon;
+    final accepted = CareerCommands.acceptOvertime(base: ready, content: content).state;
+    expect(accepted.career.overtimeAccepted, isTrue);
+    expect(accepted.time.activeActionId, 'work_overtime');
+    expect(accepted.time.actionRemainingGameSeconds, base.career.overtimeOfferMinutes * 60);
+    final pay = base.career.overtimeOfferPayKurus;
+    final done = CareerCommands.completeOvertime(base: accepted, content: content).state;
+    expect(done.banking.demandOf('bank_emek'), pay);
+    expect(done.finance.balance(Accounts.salaryIncome), -pay);
+    expect(done.career.overtimeShiftsWorked, 1);
+    expect(done.career.overtimeEarnedKurus, pay);
+    expect(done.career.overtimeOfferDay, -1);
+    expect(done.career.overtimeAccepted, isFalse);
+    expect(() => LedgerMath.assertBalanced(done), returnsNormally);
+    expect(
+      () => CareerCommands.completeOvertime(base: done, content: content),
+      throwsA(isA<GameException>()),
+    );
+  });
+
+  test('ek mesai verilmeyen işte teklif oluşmaz', () {
+    final base = _employedCashier(content).deepCopy();
+    base.career.employedJobId = 'job_software_developer';
+    final before = base.career.overtimeOfferDay;
+    for (var day = 2; day <= 20; day++) {
+      CareerEngine.run(state: base, content: content, targetDay: day);
+    }
+    expect(base.career.overtimeOfferDay, before);
+    expect(base.career.overtimeOfferDay, -1);
+  });
+
 }
 
 GameState _employedCashier(GameContent content) {

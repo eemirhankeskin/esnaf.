@@ -104,6 +104,11 @@ class _MyJobScreenState extends ConsumerState<MyJobScreen> {
     final shiftReason = CareerAttendance.shiftBlockReason(state, content);
     final raiseReason = CareerAttendance.raiseBlockReason(state);
     final workAction = state.time.activeActionId == 'work_shift';
+    final overtimeAction = state.time.activeActionId == 'work_overtime';
+    final hasOvertimeOffer = career.overtimeOfferDay >= 0 &&
+        career.overtimeOfferJobId == job.id &&
+        !career.overtimeAccepted;
+    final overtimeReason = hasOvertimeOffer ? CareerAttendance.overtimeBlockReason(state, content) : null;
     final monthly = job.monthlySalaryWithRaiseBps(career.salaryRaiseBps);
     final daily = job.dailyWageWithRaiseBps(career.salaryRaiseBps);
     final raisePct = career.salaryRaiseBps ~/ 100;
@@ -118,7 +123,9 @@ class _MyJobScreenState extends ConsumerState<MyJobScreen> {
     final sleepPct = sleepBps ~/ 100;
 
     String workStatus;
-    if (workAction) {
+    if (overtimeAction) {
+      workStatus = 'Ek mesai sürüyor · kalan ${state.time.remainingActionMinutes} dk';
+    } else if (workAction) {
       workStatus = 'Vardiya sürüyor · kalan ${state.time.remainingActionMinutes} dk';
     } else if (onLeave) {
       workStatus = 'Bugün haftalık izin günün · $leaveLabel';
@@ -186,6 +193,56 @@ class _MyJobScreenState extends ConsumerState<MyJobScreen> {
               ],
             ),
           ),
+          if (hasOvertimeOffer) ...[
+            const SizedBox(height: 10),
+            _Card(
+              title: 'Ek Mesai Teklifi',
+              icon: Icons.more_time_rounded,
+              children: [
+                Text(
+                  '${job.employer} bugün ${career.overtimeOfferMinutes} dk ek mesai teklif ediyor. '
+                  'Ek ücret (1,5× mesai): ${formatMoney(career.overtimeOfferPayKurus, whole: true)}. İstersen kabul edebilirsin.',
+                  style: const TextStyle(fontSize: 11.5, height: 1.4, color: _jobDark),
+                ),
+                if (overtimeReason != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    overtimeReason,
+                    key: const Key('myjob_overtime_reason'),
+                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFFB26B00), height: 1.35),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        key: const Key('myjob_overtime_accept'),
+                        onPressed: session.busy || overtimeReason != null
+                            ? null
+                            : () => _run(() => ref.read(gameSessionProvider.notifier).acceptOvertime()),
+                        icon: const Icon(Icons.check_rounded, size: 17),
+                        label: const Text('Kabul Et', style: TextStyle(fontWeight: FontWeight.w800)),
+                        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0F766E), foregroundColor: Colors.white, minimumSize: const Size(0, 42)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: const Key('myjob_overtime_reject'),
+                        onPressed: session.busy || state.time.isAction
+                            ? null
+                            : () => _run(() => ref.read(gameSessionProvider.notifier).rejectOvertime()),
+                        icon: const Icon(Icons.close_rounded, size: 17),
+                        label: const Text('Reddet', style: TextStyle(fontWeight: FontWeight.w800)),
+                        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 10),
           _Card(
             title: 'Maaş ve Ödeme',
@@ -405,6 +462,8 @@ class _MyJobScreenState extends ConsumerState<MyJobScreen> {
             icon: Icons.fact_check_rounded,
             children: [
               _InfoRow(label: 'Çalışılan vardiya', value: '${career.shiftsWorked}'),
+              if (career.overtimeShiftsWorked > 0)
+                _InfoRow(label: 'Ek mesai', value: '${career.overtimeShiftsWorked} · ${formatMoney(career.overtimeEarnedKurus, whole: true)}'),
               _InfoRow(label: 'İşe geç kalma (azar)', value: '${career.lateCount}', valueKey: const Key('myjob_late_count')),
               _InfoRow(
                 label: 'Son azar',

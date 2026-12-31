@@ -326,6 +326,87 @@ abstract final class CareerCommands {
     );
   }
 
+  /// Ek mesai teklifini kabul eder ve 60× ek mesai eylemini başlatır.
+  static CommandOutcome acceptOvertime({
+    required GameState base,
+    required GameContent content,
+  }) {
+    final reason = CareerAttendance.overtimeBlockReason(base, content);
+    if (reason != null) throw GameException(reason);
+    final job = content.jobsById[base.career.employedJobId]!;
+    final state = nextRevisionState(base);
+    state.career.overtimeAccepted = true;
+    state.time.beginAction(
+      id: 'work_overtime',
+      label: 'Ek mesai yapıyorsun',
+      durationGameSeconds: state.career.overtimeOfferMinutes * 60,
+    );
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(
+      state: state,
+      journal: const [],
+      message: '${job.title} ek mesaisi başladı (${state.career.overtimeOfferMinutes} dk); süre bitince ek ücret hesabına yatacak.',
+    );
+  }
+
+  /// Ek mesai teklifini reddeder.
+  static CommandOutcome rejectOvertime({
+    required GameState base,
+    required GameContent content,
+  }) {
+    final career = base.career;
+    if (career.overtimeOfferDay < 0 || career.overtimeAccepted) {
+      throw const GameException('Reddedilecek bir ek mesai teklifi yok.');
+    }
+    final state = nextRevisionState(base);
+    CareerAttendance.clearOvertimeOffer(state);
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(state: state, journal: const [], message: 'Ek mesai teklifi reddedildi.');
+  }
+
+  /// Ek mesai eylemi tamamlanınca ek ücreti öder ve kaydı kapatır.
+  static CommandOutcome completeOvertime({
+    required GameState base,
+    required GameContent content,
+  }) {
+    if (!base.career.overtimeAccepted) throw const GameException('Kabul edilmiş ek mesai yok.');
+    final jobId = base.career.overtimeOfferJobId ?? base.career.employedJobId;
+    final job = jobId == null ? null : content.jobsById[jobId];
+    if (job == null) throw const GameException('Ek mesai yapılan iş bulunamadı.');
+    final bankId = base.career.salaryBankId;
+    final bank = bankId == null ? null : content.banksById[bankId];
+    if (bankId == null || bank == null || !base.banking.hasAccount(bankId)) {
+      throw const GameException('Ek mesai ücreti için maaş hesabı bulunamadı.');
+    }
+    final minutes = base.career.overtimeOfferMinutes;
+    final pay = base.career.overtimeOfferPayKurus;
+    if (minutes <= 0 || pay <= 0) throw const GameException('Ek mesai bilgisi eksik.');
+    final state = nextRevisionState(base);
+    final ledger = LedgerWriter(
+      state,
+      txDay: state.currentDayNumber,
+      maxRecentTransactions: content.balance.maxRecentTransactions,
+    );
+    ledger.post('overtime_payment', '${job.employer} ek mesai ödemesi', (tx) {
+      tx.debit(Accounts.cash, pay);
+      tx.credit(Accounts.salaryIncome, pay);
+    });
+    BankingOps.creditDemand(state, bankId, pay);
+    state.career.overtimeShiftsWorked += 1;
+    state.career.overtimeEarnedKurus += pay;
+    state.career.experienceDays += 1;
+    state.career.skills[job.skillKey] = (state.career.skillOf(job.skillKey) + 1).clamp(0, 100);
+    final p = state.social.player;
+    p.energy = (p.energy - CareerAttendance.overtimeEnergyCost).clamp(0, 100);
+    CareerAttendance.clearOvertimeOffer(state);
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(
+      state: state,
+      journal: List.unmodifiable(ledger.journal),
+      message: '${job.title} ek mesaisi tamamlandı ($minutes dk): ${formatMoney(pay, whole: true)} ${bank.name} hesabına yatırıldı.',
+    );
+  }
+
   static String suitabilityLabel(JobDef job, CareerState career) {
     if (CareerRules.meets(job, career)) return 'Şartları karşılıyorsun';
     return CareerRules.rejectionReason(job, career);

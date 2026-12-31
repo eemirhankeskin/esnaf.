@@ -221,6 +221,8 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         if (finishedActionId == 'work_shift') {
           // Vardiya tamamlandı: ücret ve etkiler ayrı komutla işlenir.
           scheduleMicrotask(() => unawaited(_settleWorkShift()));
+        } else if (finishedActionId == 'work_overtime') {
+          scheduleMicrotask(() => unawaited(_settleOvertime()));
         } else if (finishedActionId != null && finishedActionId.startsWith('food_wait:')) {
           PhoneOps.pushNotification(
             gameState,
@@ -742,6 +744,22 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
       if (_session == null) return;
     }
     await _mutate((s, c, _) => CareerCommands.completeWorkShift(base: s, content: c));
+  }
+
+  Future<CommandResult> acceptOvertime() => _mutate(
+        (s, c, _) => CareerCommands.acceptOvertime(base: s, content: c),
+      );
+
+  Future<CommandResult> rejectOvertime() => _mutate(
+        (s, c, _) => CareerCommands.rejectOvertime(base: s, content: c),
+      );
+
+  Future<void> _settleOvertime() async {
+    if (_locked) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      if (_session == null) return;
+    }
+    await _mutate((s, c, _) => CareerCommands.completeOvertime(base: s, content: c));
   }
 
   Future<CommandResult> applyDebitCard(String bankId) => _mutate(

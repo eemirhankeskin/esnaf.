@@ -16,6 +16,42 @@ abstract final class CareerAttendance {
   static const int raiseStepBps = 1000;
   static const int raiseMaxBps = 10000;
 
+  /// Ek mesai enerji maliyeti.
+  static const int overtimeEnergyCost = 6;
+
+  /// Bekleyen/kabul edilmiş ek mesai teklifini temizler.
+  static void clearOvertimeOffer(GameState state) {
+    final c = state.career;
+    c.overtimeOfferDay = -1;
+    c.overtimeOfferMinutes = 0;
+    c.overtimeOfferPayKurus = 0;
+    c.overtimeOfferJobId = null;
+    c.overtimeAccepted = false;
+  }
+
+  /// Ek mesaiyi kabul etmenin önündeki engel; yoksa null.
+  static String? overtimeBlockReason(GameState state, GameContent content) {
+    final jobId = state.career.employedJobId;
+    if (jobId == null) return 'Şu an çalıştığın bir iş yok.';
+    final job = content.jobsById[jobId];
+    if (job == null) return 'Çalıştığın iş ilanı bulunamadı.';
+    final career = state.career;
+    if (career.overtimeAccepted) return 'Ek mesai zaten kabul edildi.';
+    if (career.overtimeOfferDay < 0 || career.overtimeOfferJobId != job.id) return 'Şu an ek mesai teklifi yok.';
+    if (state.day != career.overtimeOfferDay) return 'Ek mesai teklifinin süresi doldu.';
+    if (state.time.isAction) return 'Zaten bir eylem sürüyor.';
+    if (!isAtWorkplace(state, job)) return 'Ek mesai için iş yerinde olmalısın.';
+    if (state.social.player.energy < overtimeEnergyCost) {
+      return 'Ek mesai için enerjin yetersiz (gereken $overtimeEnergyCost).';
+    }
+    final bankId = career.salaryBankId;
+    final bank = bankId == null ? null : content.banksById[bankId];
+    if (bankId == null || bank == null || !state.banking.hasAccount(bankId)) {
+      return 'Ek mesai ücretini alabilmek için önce bir bankada vadesiz hesap açıp İşim uygulamasından maaş hesabını seçmelisin.';
+    }
+    return null;
+  }
+
   static bool isAtWorkplace(GameState state, JobDef job, {double? lat, double? lon}) {
     final d = MapTravelMath.distanceKm(
       lat ?? state.worldMap.lat,

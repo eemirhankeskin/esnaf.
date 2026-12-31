@@ -19,7 +19,8 @@
       "workplaceLat": 40.9908,
       "workplaceLon": 29.0345,
       "workStartMinute": 540,
-      "workEndMinute": 1080
+      "workEndMinute": 1080,
+      "overtimeEligible": true
     },
     {
       "id": "job_courier",
@@ -40,7 +41,8 @@
       "workplaceLat": 40.98,
       "workplaceLon": 29.04,
       "workStartMinute": 600,
-      "workEndMinute": 1140
+      "workEndMinute": 1140,
+      "overtimeEligible": true
     },
     {
       "id": "job_call_center",
@@ -61,7 +63,8 @@
       "workplaceLat": 40.999,
       "workplaceLon": 29.05,
       "workStartMinute": 540,
-      "workEndMinute": 1080
+      "workEndMinute": 1080,
+      "overtimeEligible": true
     },
     {
       "id": "job_warehouse",
@@ -82,7 +85,8 @@
       "workplaceLat": 40.978,
       "workplaceLon": 29.02,
       "workStartMinute": 480,
-      "workEndMinute": 1020
+      "workEndMinute": 1020,
+      "overtimeEligible": true
     },
     {
       "id": "job_driver",
@@ -103,7 +107,8 @@
       "workplaceLat": 40.999,
       "workplaceLon": 29.018,
       "workStartMinute": 480,
-      "workEndMinute": 1020
+      "workEndMinute": 1020,
+      "overtimeEligible": true
     },
     {
       "id": "job_sales_consultant",
@@ -124,7 +129,8 @@
       "workplaceLat": 40.988,
       "workplaceLon": 29.015,
       "workStartMinute": 600,
-      "workEndMinute": 1140
+      "workEndMinute": 1140,
+      "overtimeEligible": true
     },
     {
       "id": "job_accounting_assistant",
@@ -145,7 +151,8 @@
       "workplaceLat": 40.98,
       "workplaceLon": 29.06,
       "workStartMinute": 540,
-      "workEndMinute": 1080
+      "workEndMinute": 1080,
+      "overtimeEligible": false
     },
     {
       "id": "job_graphic_designer",
@@ -166,7 +173,8 @@
       "workplaceLat": 41.0,
       "workplaceLon": 29.04,
       "workStartMinute": 600,
-      "workEndMinute": 1140
+      "workEndMinute": 1140,
+      "overtimeEligible": false
     },
     {
       "id": "job_store_manager",
@@ -187,7 +195,8 @@
       "workplaceLat": 40.985,
       "workplaceLon": 29.045,
       "workStartMinute": 540,
-      "workEndMinute": 1080
+      "workEndMinute": 1080,
+      "overtimeEligible": true
     },
     {
       "id": "job_software_developer",
@@ -208,7 +217,8 @@
       "workplaceLat": 40.975,
       "workplaceLon": 29.04,
       "workStartMinute": 540,
-      "workEndMinute": 1080
+      "workEndMinute": 1080,
+      "overtimeEligible": false
     }
   ]
 }

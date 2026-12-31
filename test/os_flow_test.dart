@@ -1294,6 +1294,52 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('İşim ekranında ek mesai teklifi kabul edilir ve ek ücret yatırılır', (tester) async {
+    final content = loadTestContent();
+    final job = content.job('job_market_cashier');
+    var initial = NewGameFactory.create(content: content, seed: 42, individualStart: true, legacyAllApps: true);
+    initial = BankingCommands.openDemandAccount(base: initial, content: content, bankId: 'bank_emek').state;
+    initial.career.employedJobId = job.id;
+    initial.career.employedSinceDay = 1;
+    initial.career.salaryBankId = 'bank_emek';
+    initial.career.overtimeOfferDay = initial.day;
+    initial.career.overtimeOfferMinutes = 120;
+    initial.career.overtimeOfferPayKurus = job.overtimePayKurus(0, 120);
+    initial.career.overtimeOfferJobId = job.id;
+    initial.career.overtimeAccepted = false;
+    initial.banking.demandBalances['bank_emek'] = 0;
+    initial.worldMap.lat = job.workplaceLat;
+    initial.worldMap.lon = job.workplaceLon;
+    initial.time.absoluteGameMinutes = job.workStartMinute;
+    final repo = MemoryGameRepository(legacyHome: false);
+    await repo.createSlot(slotId: 1, name: 'Mesai', initialState: initial);
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Devam Et').first);
+    await tester.pumpAndSettle();
+    final isimIcon = find.byKey(const Key('app_icon_isim'));
+    if (isimIcon.evaluate().isEmpty) {
+      await tester.drag(find.byType(PageView).first, const Offset(-320, 0));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(const Key('app_icon_isim')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ek Mesai Teklifi'), findsOneWidget);
+    final accept = find.byKey(const Key('myjob_overtime_accept'));
+    expect(tester.widget<ButtonStyleButton>(accept).onPressed, isNotNull);
+    await tester.tap(accept);
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.time.activeActionId, 'work_overtime');
+    expect(repo.slots[1]!.state.career.overtimeAccepted, isTrue);
+    await tester.pump(const Duration(seconds: 125));
+    await tester.pumpAndSettle();
+    final state = repo.slots[1]!.state;
+    expect(state.time.activeActionId, isNull);
+    expect(state.career.overtimeShiftsWorked, 1);
+    expect(state.career.overtimeOfferDay, -1);
+    expect(state.banking.demandOf('bank_emek'), job.overtimePayKurus(0, 120));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Sağlık uygulamasında Uyu düğmesi uyku eylemini başlatır', (tester) async {
     final repo = MemoryGameRepository();
     await pumpApp(tester, repo);

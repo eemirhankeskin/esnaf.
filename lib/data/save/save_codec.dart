@@ -7,7 +7,7 @@ import '../../domain/repositories/game_repositories.dart';
 
 /// Kayıt başlıklarını kodlar, kontrol toplamını doğrular ve sürüm migrasyonlarını yönetir.
 abstract final class SaveCodec {
-  static const int currentFormatVersion = 23;
+  static const int currentFormatVersion = 24;
 
   static const Map<String, String> _legacyBankIds = {
     'bank_guven': 'bank_tarim',
@@ -38,6 +38,7 @@ abstract final class SaveCodec {
         21: _migrateV20ToV21,
         22: _migrateV21ToV22,
         23: _migrateV22ToV23,
+        24: _migrateV23ToV24,
       };
 
   static Map<int, Map<String, dynamic> Function(Map<String, dynamic>)> _migrations = _builtInMigrations();
@@ -597,6 +598,21 @@ abstract final class SaveCodec {
     player.putIfAbsent('lastSleepMinutes', () => 480);
     social['player'] = player;
     state['social'] = social;
+    return {...head, 'state': state};
+  }
+
+  static Map<String, dynamic> _migrateV23ToV24(Map<String, dynamic> head) {
+    final state = Map<String, dynamic>.from(head['state'] as Map);
+    state['stateVersion'] = 24;
+    final career = Map<String, dynamic>.from((state['career'] as Map?) ?? const {});
+    career.putIfAbsent('overtimeOfferDay', () => -1);
+    career.putIfAbsent('overtimeOfferMinutes', () => 0);
+    career.putIfAbsent('overtimeOfferPayKurus', () => 0);
+    career.putIfAbsent('overtimeOfferJobId', () => null);
+    career.putIfAbsent('overtimeAccepted', () => false);
+    career.putIfAbsent('overtimeShiftsWorked', () => 0);
+    career.putIfAbsent('overtimeEarnedKurus', () => 0);
+    state['career'] = career;
     return {...head, 'state': state};
   }
 
