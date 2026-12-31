@@ -8,6 +8,7 @@ import 'package:is_simulasyonu/domain/engine/new_game_factory.dart';
 import 'package:is_simulasyonu/domain/entities/finance.dart';
 import 'package:is_simulasyonu/domain/entities/game_state.dart';
 import 'package:is_simulasyonu/domain/finance/ledger.dart';
+import 'package:is_simulasyonu/domain/health/sleep_math.dart';
 
 import '../test_helpers.dart';
 
@@ -240,6 +241,26 @@ void main() {
       throwsA(isA<GameException>()),
     );
   });
+
+  test('az uyku iş verimini ve vardiya ücretini düşürür', () {
+    final accepted = _employedCashier(content);
+    final job = content.job('job_market_cashier');
+    final withBank = BankingCommands.openDemandAccount(base: accepted, content: content, bankId: 'bank_emek').state;
+    final withSalary = CareerCommands.setSalaryBank(base: withBank, content: content, bankId: 'bank_emek').state;
+    final ready = withSalary.deepCopy();
+    ready.worldMap.lat = job.workplaceLat;
+    ready.worldMap.lon = job.workplaceLon;
+    ready.time.absoluteGameMinutes = job.workStartMinute;
+    ready.social.player.lastSleepMinutes = 210; // 3.5 saat: verim %50
+    expect(SleepMath.efficiencyBpsFor(210), 5000);
+    expect(SleepMath.efficiencyBpsFor(420), 10000);
+    expect(SleepMath.efficiencyBpsFor(60), SleepMath.minEfficiencyBps);
+    final worked = CareerCommands.workShift(base: ready, content: content).state;
+    expect(worked.banking.demandOf('bank_emek'), job.dailyWageKurus ~/ 2);
+    expect(worked.career.shiftsWorked, 1);
+    expect(worked.career.experienceDays, 1);
+    expect(() => LedgerMath.assertBalanced(worked), returnsNormally);
+  });
 }
 
 GameState _employedCashier(GameContent content) {
@@ -253,3 +274,4 @@ GameState _employedCashier(GameContent content) {
   ).state;
   return state;
 }
+

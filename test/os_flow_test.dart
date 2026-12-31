@@ -56,11 +56,13 @@ void main() {
       }
     }
     final container = ProviderScope.containerOf(tester.element(find.byType(IsletmeApp)));
+    final startDay = container.read(gameSessionProvider).valueOrNull?.state.day ?? 0;
     container.read(timeSpeedProvider.notifier).state = 3600;
-    for (var i = 0; i < 25; i++) {
+    for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(seconds: 1));
       await tester.pump();
-      if (find.textContaining('tamamlandı').evaluate().isNotEmpty) break;
+      final day = container.read(gameSessionProvider).valueOrNull?.state.day ?? 0;
+      if (day > startDay) break;
     }
     await tester.pumpAndSettle();
   }
@@ -197,8 +199,6 @@ void main() {
     final before = repo.slots[1]!.state.deepCopy();
 
     await advanceOneDay(tester);
-    await tester.tap(find.text('Tamam'));
-    await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.day, 1);
     expect(find.byKey(const Key('time_widget')), findsOneWidget);
     expect(find.byKey(const Key('os_banner')), findsNothing, reason: 'Gün ilerleyince bildirimler hemen düşmez');
@@ -234,8 +234,6 @@ void main() {
 
     for (var i = 0; i < 3; i++) {
       await advanceOneDay(tester);
-      await tester.tap(find.text('Tamam'));
-      await tester.pumpAndSettle();
       final reject = find.byKey(const Key('incoming_call_reject'));
       if (reject.evaluate().isNotEmpty) {
         expect(find.byKey(const Key('incoming_call_accept')), findsOneWidget);
@@ -734,8 +732,6 @@ void main() {
 
     for (var day = 0; day < 3; day++) {
       await advanceOneDay(tester);
-      await tester.tap(find.text('Tamam'));
-      await tester.pumpAndSettle();
       if (day < 2) {
         expect(find.byKey(const Key('incoming_call_status')), findsNothing);
       }
@@ -763,8 +759,6 @@ void main() {
 
     for (var day = 0; day < 3; day++) {
       await advanceOneDay(tester);
-      await tester.tap(find.text('Tamam'));
-      await tester.pumpAndSettle();
     }
     expect(find.byKey(const Key('incoming_call_status')), findsOneWidget);
     await tester.tap(find.byKey(const Key('incoming_call_accept')));
@@ -1195,8 +1189,6 @@ void main() {
     await tester.tap(find.byKey(const Key('phone_home_button')));
     await tester.pumpAndSettle();
     await advanceOneDay(tester);
-    await tester.tap(find.text('Tamam'));
-    await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.career.applications.single.status, 'accepted');
 
     await tester.tap(find.byKey(const Key('app_icon_network')));
@@ -1298,6 +1290,24 @@ void main() {
     expect(state.career.shiftsWorked, 6);
     expect(state.banking.demandOf('bank_tarim'), job.dailyWageWithRaiseBps(1000));
     expect(state.social.player.timeSlotsLeft, 3);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Sağlık uygulamasında Uyu düğmesi uyku eylemini başlatır', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await newGame(tester);
+    await tester.tap(find.byKey(const Key('app_icon_saglik')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('health_sleep_button')), findsOneWidget);
+    expect(find.byKey(const Key('health_sleep_efficiency')), findsOneWidget);
+    expect(find.textContaining('Sağlık'), findsWidgets);
+    await tester.tap(find.byKey(const Key('health_sleep_button')));
+    await tester.pumpAndSettle();
+    final state = repo.slots[1]!.state;
+    expect(state.time.activeActionId, 'sleep');
+    expect(state.social.player.lastSleepMinutes, greaterThanOrEqualTo(420));
+    expect(find.textContaining('Uyuyorsun'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 

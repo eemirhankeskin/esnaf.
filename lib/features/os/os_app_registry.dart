@@ -49,7 +49,7 @@ const osCatalogApps = <OsAppDef>[
   OsAppDef(id: 'takvim', title: 'Takvim', icon: Icons.calendar_today_rounded, foreground: Color(0xFFD93025), background: Color(0xFFFFE7E5), system: true, category: 'Sistem', description: 'Ödeme günleri, taksitler, doğum günleri ve notlar.'),
   OsAppDef(id: 'notlar', title: 'Notlar', icon: Icons.sticky_note_2_rounded, foreground: Color(0xFF9A7400), background: Color(0xFFFFF4CC), system: true, category: 'Sistem', description: 'Alışveriş listeleri ve hatırlatmalar.'),
   OsAppDef(id: 'borsa', title: 'Borsa', icon: Icons.show_chart_rounded, foreground: Color(0xFF1C1C1E), background: Color(0xFFEDEFF3), system: true, category: 'Finans', description: 'Hisse senetleri, portföy, temettü ve piyasa.'),
-  OsAppDef(id: 'saglik', title: 'Sağlık', icon: Icons.favorite_rounded, foreground: Color(0xFFD64569), background: Color(0xFFFFE5EC), system: true, category: 'Sistem', description: 'Sağlık ve yaşam takibi — yakında geliştirilecek.'),
+  OsAppDef(id: 'saglik', title: 'Sağlık', icon: Icons.favorite_rounded, foreground: Color(0xFFD64569), background: Color(0xFFFFE5EC), system: true, category: 'Sistem', description: 'Uyku ve dinlenme; diğer sağlık özellikleri yakında.'),
   // İndirilebilir uygulamalar
   OsAppDef(id: 'network', title: 'NetWork.', icon: Icons.work_rounded, foreground: Color(0xFF0A66C2), background: Color(0xFFE1EEFA), category: 'İş & Kariyer', description: 'Profil oluştur, iş ilanlarını keşfet ve başvur.'),
   OsAppDef(id: 'whatsapp', title: 'WhattApp', icon: Icons.chat_bubble_rounded, foreground: Color(0xFF159A57), background: Color(0xFFDDF6E8), badge: OsBadgeKind.whatsapp, category: 'Sosyal', description: 'Aile, arkadaş, banka ve tedarikçilerle mesajlaş.'),

@@ -48,6 +48,7 @@ abstract final class TimeCommands {
     state.worldMap.currentBuildingId = 'store';
     state.worldMap.currentPoiId = null;
     state.worldMap.activeRoute = null;
+    state.social.player.lastSleepMinutes = durationMinutes;
     state.time.beginAction(
       id: 'sleep',
       label: 'Uyuyorsun',

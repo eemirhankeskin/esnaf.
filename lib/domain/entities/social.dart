@@ -165,6 +165,7 @@ class PlayerState {
     required this.morale,
     required this.socialNeed,
     required this.timeSlotsLeft,
+    this.lastSleepMinutes = 480,
   });
 
   static const int maxTimeSlots = 4;
@@ -181,12 +182,16 @@ class PlayerState {
   /// Bugün kalan serbest zaman bloğu (en fazla 4).
   int timeSlotsLeft;
 
+  /// Son uykunun süresi (dakika). 420 dk (7 sa) altı işte verimi düşürür.
+  int lastSleepMinutes;
+
   Map<String, dynamic> toJson() => {
         'name': name,
         'energy': energy,
         'morale': morale,
         'socialNeed': socialNeed,
         'timeSlotsLeft': timeSlotsLeft,
+        'lastSleepMinutes': lastSleepMinutes,
       };
 
   factory PlayerState.fromJson(Map<String, dynamic>? j) {
@@ -197,6 +202,7 @@ class PlayerState {
       morale: _i(j, 'morale', 70),
       socialNeed: _i(j, 'socialNeed', 60),
       timeSlotsLeft: _i(j, 'timeSlotsLeft', maxTimeSlots),
+      lastSleepMinutes: _i(j, 'lastSleepMinutes', 480),
     );
   }
 }

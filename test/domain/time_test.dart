@@ -95,6 +95,11 @@ void main() {
     late.time.absoluteGameMinutes = 23 * 60 + 50;
     final slept = TimeCommands.sleep(base: late).state;
     expect(slept.time.actionRemainingGameSeconds, (7 * 60 + 10) * 60);
+    expect(slept.social.player.lastSleepMinutes, 7 * 60 + 10);
+    final early = newTestGame(content);
+    early.time.absoluteGameMinutes = 4 * 60;
+    final shortSleep = TimeCommands.sleep(base: early).state;
+    expect(shortSleep.social.player.lastSleepMinutes, 3 * 60);
     final woke = TimeCommands.wakeUp(base: slept, content: content).state;
     expect(woke.time.isAction, isFalse);
     expect(woke.time.timeMode, GameTimeState.normalMode);

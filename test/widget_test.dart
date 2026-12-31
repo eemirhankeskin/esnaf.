@@ -68,11 +68,13 @@ void main() {
       }
     }
     final container = ProviderScope.containerOf(tester.element(find.byType(IsletmeApp)));
+    final startDay = container.read(gameSessionProvider).valueOrNull?.state.day ?? 0;
     container.read(timeSpeedProvider.notifier).state = 3600;
-    for (var i = 0; i < 25; i++) {
+    for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(seconds: 1));
       await tester.pump();
-      if (find.textContaining('tamamlandı').evaluate().isNotEmpty) break;
+      final day = container.read(gameSessionProvider).valueOrNull?.state.day ?? 0;
+      if (day > startDay) break;
     }
     await tester.pumpAndSettle();
   }
@@ -187,9 +189,7 @@ void main() {
     // Gece 00:00'a ulaşınca gün otomatik kapanır -> günlük rapor kartı
     await goHome(tester);
     await advanceOneDay(tester);
-    expect(find.text('1 Ocak 2026 tamamlandı'), findsOneWidget);
-    await tester.tap(find.text('Tamam'));
-    await tester.pumpAndSettle();
+    expect(find.text('1 Ocak 2026 tamamlandı'), findsNothing);
     await drainDayDelivery(tester);
     expect(repo.slots[1]!.state.day, 1);
     expect(repo.slots[1]!.state.social.player.timeSlotsLeft, 4, reason: 'Yeni günde zaman blokları yenilenir');
@@ -511,8 +511,6 @@ void main() {
     // Üç gün ilerlet: aile üyeleri vakit istemek için kendiliğinden yazar.
     for (var day = 0; day < 3; day++) {
       await advanceOneDay(tester);
-      await tester.tap(find.text('Tamam'));
-      await tester.pumpAndSettle();
       // 3. günde gelen arama ekranı açılır; bu senaryoda reddedilir.
       final reject = find.byKey(const Key('incoming_call_reject'));
       if (reject.evaluate().isNotEmpty) {

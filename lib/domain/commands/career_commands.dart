@@ -11,6 +11,7 @@ import '../entities/finance.dart';
 import '../entities/game_state.dart';
 import '../finance/banking_ops.dart';
 import '../finance/ledger.dart';
+import '../health/sleep_math.dart';
 import 'command_outcome.dart';
 
 /// NetWork. kariyer komutları: profil, başvuru, iş kabulü, maaş hesabı ve vardiya.
@@ -292,7 +293,10 @@ abstract final class CareerCommands {
     final bank = content.banksById[bankId]!;
     final state = nextRevisionState(base);
     final day = state.currentDayNumber;
-    final wage = job.dailyWageWithRaiseBps(base.career.salaryRaiseBps);
+    // Az uyku iş verimini ve dolayısıyla vardiya ücretini düşürür.
+    final efficiencyBps = SleepMath.efficiencyBpsFor(base.social.player.lastSleepMinutes);
+    final fullWage = job.dailyWageWithRaiseBps(base.career.salaryRaiseBps);
+    final wage = (fullWage * efficiencyBps) ~/ 10000;
     final ledger = LedgerWriter(
       state,
       txDay: day,
@@ -313,10 +317,12 @@ abstract final class CareerCommands {
     p.energy = (p.energy - job.energyCost).clamp(0, 100);
     p.morale = (p.morale + 1).clamp(0, 100);
     LedgerMath.assertBalanced(state);
+    final efficiencyPct = efficiencyBps ~/ 100;
     return CommandOutcome(
       state: state,
       journal: List.unmodifiable(ledger.journal),
-      message: '${job.title} vardiyası tamamlandı: ${formatMoney(wage, whole: true)} ${bank.name} hesabına yatırıldı.',
+      message: '${job.title} vardiyası tamamlandı: ${formatMoney(wage, whole: true)} ${bank.name} hesabına yatırıldı.'
+          '${efficiencyBps < 10000 ? ' (uyku verimi %$efficiencyPct)' : ''}',
     );
   }
 

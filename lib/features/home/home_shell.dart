@@ -47,7 +47,6 @@ import '../os/settings_app_screen.dart';
 import '../os/tube_app_screen.dart';
 import '../phone/edevlet_screen.dart';
 import '../shared/soft_widgets.dart';
-import 'daily_report_sheet.dart';
 
 /// Yeni nesil telefon OS kabuğu: iOS tarzı ana ekran, sayfalar arası yatay kaydırma,
 /// sabit dock, bildirim merkezi ve her biri tam ekran açılan uygulamalar.
@@ -184,29 +183,6 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
     openNotificationCenter(context, session: widget.session, onOpenApp: _openTarget);
   }
 
-  bool _autoReportShowing = false;
-
-  /// Gece 00:00'da otomatik kapanan günün raporunu gösterir.
-  void _scheduleAutoReport(GameSession before, GameSession after) {
-    WidgetsBinding.instance.addPostFrameCallback((_) => _showAutoReport(before, after));
-  }
-
-  Future<void> _showAutoReport(GameSession before, GameSession after) async {
-    if (!mounted || _autoReportShowing) return;
-    final report = after.state.lastReport;
-    if (report == null) return;
-    _autoReportShowing = true;
-    try {
-      final goInbox = await showDailyReportSheet(context, session: after, report: report);
-      if (!mounted) return;
-      final incoming = _newIncomingCall(before.state, after.state);
-      if (incoming != null) _showIncomingCall(after, incoming);
-      if (goInbox == true && mounted) _openMail(mode: 0);
-    } finally {
-      _autoReportShowing = false;
-    }
-  }
-
   PhoneCall? _newIncomingCall(GameState before, GameState after) {
     for (final call in after.phone.calls) {
       if (call.outgoing || call.day != after.day) continue;
@@ -273,7 +249,12 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
     if (next.state.day > previous.state.day) {
       final notices = collectNewDayNotices(before: previous.state, after: next.state, content: next.content);
       _delivery.scheduleAll(notices);
-      _scheduleAutoReport(previous, next);
+      final incoming = _newIncomingCall(previous.state, next.state);
+      if (incoming != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _showIncomingCall(next, incoming);
+        });
+      }
       return;
     }
     final prevNotifs = previous.state.phone.notifications;
@@ -431,7 +412,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
           headerColor: const Color(0xFF120E16),
           backgroundColor: const Color(0xFF120E16),
           onOpenNotifications: _openNotifications,
-          body: const HealthAppScreen(),
+          body: HealthAppScreen(session: s),
         );
       case 'network':
         return PhoneAppFrame(

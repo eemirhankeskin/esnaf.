@@ -7,6 +7,7 @@ import '../../core/game_clock.dart';
 import '../../core/money.dart';
 import '../../domain/career/career_attendance.dart';
 import '../../domain/content/content_models.dart';
+import '../../domain/health/sleep_math.dart';
 import '../shared/soft_widgets.dart';
 import 'os_router.dart';
 
@@ -113,6 +114,8 @@ class _MyJobScreenState extends ConsumerState<MyJobScreen> {
     final startLabel = GameClock.formatMinuteOfDay(job.workStartMinute);
     final endLabel = GameClock.formatMinuteOfDay(job.workEndMinute);
     final leaveLabel = GameClock.weekdayNames[career.weeklyLeaveDay.clamp(1, 7) - 1];
+    final sleepBps = SleepMath.efficiencyBpsFor(state.social.player.lastSleepMinutes);
+    final sleepPct = sleepBps ~/ 100;
 
     String workStatus;
     if (workAction) {
@@ -258,6 +261,11 @@ class _MyJobScreenState extends ConsumerState<MyJobScreen> {
                 label: 'Çıkış son saati',
                 value: GameClock.formatMinuteOfDay(leaveByMinute),
                 valueKey: const Key('myjob_leave_by'),
+              ),
+              _InfoRow(
+                label: 'Uyku verimi',
+                value: '%$sleepPct · ${SleepMath.durationLabel(state.social.player.lastSleepMinutes)}',
+                valueKey: const Key('myjob_sleep_efficiency'),
               ),
               const SizedBox(height: 6),
               Container(
