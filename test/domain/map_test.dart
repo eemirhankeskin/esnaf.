@@ -405,7 +405,7 @@ void main() {
     final transit = MapCommands.quoteFor(base: base, content: content, targetId: 'b_kadikoy_02', mode: 'transit');
     final taxi = MapCommands.quoteFor(base: base, content: content, targetId: 'b_kadikoy_02', mode: 'taxi');
     final walk = MapCommands.quoteFor(base: base, content: content, targetId: 'b_kadikoy_02', mode: 'walk');
-    expect(MapTravelMath.walkSpeedKmh, 2.5);
+    expect(MapTravelMath.walkSpeedKmh, 2.0);
     expect(walk.minutes, greaterThan(taxi.minutes));
     expect(walk.minutes, greaterThan(transit.minutes));
     expect(taxi.minutes, lessThan(transit.minutes));
@@ -463,5 +463,37 @@ void main() {
       () => MapCommands.buyAbonman(base: state.deepCopy()..banking.cards.firstWhere((c) => c.id == credit.id).availableLimitKurus = 10, content: content, cardId: credit.id),
       throwsA(isA<GameException>()),
     );
+  });
+
+  test('ev kirala veya satın al: ev atanır, kira/peşin bedel kasadan düşer, defter dengelenir', () {
+    final base = fundedTestGame(content);
+    final home = content.buildingsById['b_kadikoy_05']!;
+    expect(home.kind, 'daire');
+    expect(base.worldMap.homeBuildingId, isNull);
+    final beforeCash = base.finance.accounts[Accounts.cash]!;
+    final rented = MapCommands.rentHome(base: base, content: content, buildingId: home.id);
+    expect(rented.state.worldMap.homeBuildingId, home.id);
+    expect(rented.state.worldMap.owns(home.id), isFalse);
+    expect(rented.state.finance.accounts[Accounts.cash], beforeCash - home.effectiveMonthlyRentKurus);
+    expect(rented.state.finance.accounts[Accounts.rent], home.effectiveMonthlyRentKurus);
+    expect(rented.message, contains('kiralandı'));
+    expect(() => LedgerMath.assertBalanced(rented.state), returnsNormally);
+    expect(
+      () => MapCommands.rentHome(base: rented.state, content: content, buildingId: home.id),
+      throwsA(isA<GameException>()),
+    );
+    // Dükkân ev olarak kiralanamaz.
+    expect(
+      () => MapCommands.rentHome(base: base, content: content, buildingId: 'prop_merkez'),
+      throwsA(isA<GameException>()),
+    );
+    // Ev satın alınınca da ev olarak atanır.
+    final rich = base.deepCopy();
+    rich.finance.accounts[Accounts.cash] = 90000000;
+    rich.finance.accounts[Accounts.capital] = -90000000;
+    final boughtState = MapCommands.buyBuilding(base: rich, content: content, buildingId: 'b_kadikoy_01').state;
+    expect(boughtState.worldMap.homeBuildingId, 'b_kadikoy_01');
+    expect(boughtState.worldMap.owns('b_kadikoy_01'), isTrue);
+    expect(() => LedgerMath.assertBalanced(boughtState), returnsNormally);
   });
 }

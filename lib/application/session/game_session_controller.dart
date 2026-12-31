@@ -28,6 +28,7 @@ import '../../domain/commands/tube_commands.dart';
 import '../../domain/commands/vehicle_commands.dart';
 import '../../domain/content/content_models.dart';
 import '../../domain/engine/daily_simulation.dart';
+import '../../domain/entities/game_time.dart';
 import 'time_flow.dart';
 import '../../domain/engine/new_game_factory.dart';
 import '../../domain/entities/game_state.dart';
@@ -386,8 +387,36 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
   }
 
   Future<CommandResult> startSleep() => _mutate(
-        (s, c, _) => TimeCommands.sleep(base: s),
+        (s, c, _) => TimeCommands.sleep(base: s, content: c),
       );
+
+  /// Günü tamamla: süren eylem yoksa saati gece yarısına taşır ve günlük
+  /// simülasyonu (gün dönümü) çalıştırır.
+  Future<CommandResult> completeDay() async {
+    final current = _session;
+    if (current == null) return const CommandResult(false, 'Aktif oturum yok.');
+    if (_locked) return const CommandResult(false, 'İşlem sürüyor.');
+    final gs = current.state;
+    if (gs.time.isAction) {
+      return const CommandResult(false, 'Süren bir eylem varken gün tamamlanamaz.');
+    }
+    final beforeDay = gs.day;
+    if (!(gs.time.dayIndex > gs.day && gs.time.minuteOfDay == 0)) {
+      final nextMidnight = (gs.time.dayIndex + 1) * GameTimeState.minutesPerDay;
+      gs.time.absoluteGameMinutes = nextMidnight;
+      gs.time.endAction();
+      _clockCarrySeconds = 0;
+      final next = current.copyWith(state: gs);
+      _session = next;
+      state = AsyncData(next);
+    }
+    await _autoRollover();
+    final afterDay = _session?.state.day ?? beforeDay;
+    if (afterDay <= beforeDay) {
+      return const CommandResult(false, 'Gün kapanamadı (işletme iflas etmiş olabilir).');
+    }
+    return CommandResult(true, 'Gün tamamlandı.');
+  }
 
   Future<CommandResult> orderFood({
     required String poiId,
@@ -600,6 +629,10 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
 
   Future<CommandResult> buyBuilding(String buildingId) => _mutate(
         (s, c, _) => MapCommands.buyBuilding(base: s, content: c, buildingId: buildingId),
+      );
+
+  Future<CommandResult> rentHome(String buildingId) => _mutate(
+        (s, c, _) => MapCommands.rentHome(base: s, content: c, buildingId: buildingId),
       );
 
   Future<CommandResult> buyOsmBuilding({

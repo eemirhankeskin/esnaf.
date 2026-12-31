@@ -160,7 +160,7 @@ class _LifeScreenState extends ConsumerState<LifeScreen> {
                     const SizedBox(height: 8),
                     SoftButton(
                       key: const Key('sleep_button'),
-                      label: s.time.isAction ? 'Eylem sürüyor…' : 'Uyu · sabaha kadar (07:00)',
+                      label: s.time.isAction ? 'Eylem sürüyor…' : 'Uyu · sabaha kadar',
                       icon: Icons.bedtime_outlined,
                       variant: SoftButtonVariant.secondary,
                       expand: true,

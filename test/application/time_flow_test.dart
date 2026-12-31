@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:is_simulasyonu/application/session/providers.dart';
 import 'package:is_simulasyonu/application/session/time_flow.dart';
 import 'package:is_simulasyonu/domain/commands/map_commands.dart';
+import 'package:is_simulasyonu/domain/commands/time_commands.dart';
 import 'package:is_simulasyonu/domain/map/map_travel.dart';
 import 'package:is_simulasyonu/domain/entities/game_time.dart';
 
@@ -120,13 +121,21 @@ void main() {
     expect(container.read(timeSpeedProvider), defaultTimeSpeed, reason: 'gün dönümünden sonra x1 hızına döner');
   });
 
-  test('controller: uyku eylemi gece yarısını otomatik aşar ve 07:00da uyandırır', () async {
+  test('controller: uyku eylemi gece yarısını aşar ve değişken sabah saatinde (06:05-06:40) uyandırır', () async {
     final repo = MemoryGameRepository(legacyHome: false);
     final container = makeContainer(repo);
     addTearDown(container.dispose);
     final controller = container.read(gameSessionProvider.notifier);
     await controller.newGame(1, seed: 42);
-    container.read(gameSessionProvider).value!.state.time.absoluteGameMinutes = 23 * 60 + 50;
+    final content = loadTestContent();
+    final home = content.buildingsById['b_kadikoy_02']!;
+    final state = container.read(gameSessionProvider).value!.state;
+    giveHome(state);
+    state.worldMap.lat = home.lat;
+    state.worldMap.lon = home.lon;
+    state.time.absoluteGameMinutes = 23 * 60 + 50;
+    final wakeMinute = TimeCommands.wakeMinuteFor(state);
+    expect(wakeMinute, inInclusiveRange(TimeCommands.wakeEarliestMinute, TimeCommands.wakeLatestMinute));
     final slept = await controller.startSleep();
     expect(slept.ok, isTrue);
     final startedState = container.read(gameSessionProvider).value!.state;
@@ -134,7 +143,7 @@ void main() {
     expect(startedState.time.activeActionId, 'sleep');
     container.read(timeSpeedProvider.notifier).state = 60;
 
-    for (var i = 0; i < 15; i++) {
+    for (var i = 0; i < 25; i++) {
       if (container.read(timeSpeedProvider) != 60) {
         container.read(timeSpeedProvider.notifier).state = 60;
       }
@@ -145,11 +154,26 @@ void main() {
     final after = container.read(gameSessionProvider).value!.state;
     expect(after.day, 1);
     expect(after.time.dayIndex, 1);
-    expect(after.timeLabel, '07:00');
-    expect(after.dateTimeLabel, '2 Ocak · 07:00');
+    expect(after.time.minuteOfDay, wakeMinute);
     expect(after.time.isAction, isFalse);
     expect(after.time.timeMode, GameTimeState.normalMode);
     expect(after.reports, isNotEmpty);
+  });
+
+  test('controller: evi olmayan oyuncu uyuyamaz; ev kiralanınca veya alınınca uyuyabilir', () async {
+    final container = await started();
+    final controller = container.read(gameSessionProvider.notifier);
+    final denied = await controller.startSleep();
+    expect(denied.ok, isFalse);
+    expect(denied.message, contains('evin olmalı'));
+    final content = loadTestContent();
+    final home = content.buildingsById['b_kadikoy_02']!;
+    final state = container.read(gameSessionProvider).value!.state;
+    state.worldMap.homeBuildingId = home.id; // kiralık ev
+    state.worldMap.lat = home.lat;
+    state.worldMap.lon = home.lon;
+    final allowed = await controller.startSleep();
+    expect(allowed.ok, isTrue);
   });
 
   test('controller: gece yarısını aşan komut da günlük simülasyonu otomatik tetikler', () async {
@@ -292,5 +316,26 @@ void main() {
     expect(after.time.isAction, isTrue, reason: '60× saat hızı yolculuğu tek tickte bitirmemeli');
     expect(after.time.actionRemainingGameSeconds, remaining - 60);
     expect(after.time.absoluteGameMinutes, startMinute + 1);
+  });
+
+  test('controller: completeDay günü gece yarısına taşır, günlük simülasyonu çalıştırır; eylem sürerken reddeder', () async {
+    final repo = MemoryGameRepository(legacyHome: false);
+    final container = makeContainer(repo);
+    addTearDown(container.dispose);
+    final controller = container.read(gameSessionProvider.notifier);
+    await controller.newGame(1, seed: 42);
+    final done = await controller.completeDay();
+    expect(done.ok, isTrue);
+    final after = container.read(gameSessionProvider).value!.state;
+    expect(after.day, 1);
+    expect(after.time.dayIndex, 1);
+    expect(after.reports, isNotEmpty);
+    expect(container.read(timeSpeedProvider), defaultTimeSpeed);
+
+    // Eylem sürerken gün tamamlanamaz.
+    await controller.startTravel(targetId: 'b_kadikoy_02', mode: 'walk');
+    final denied = await controller.completeDay();
+    expect(denied.ok, isFalse);
+    expect(denied.message, contains('eylem'));
   });
 }

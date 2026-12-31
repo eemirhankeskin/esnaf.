@@ -78,7 +78,7 @@ class HealthAppScreen extends ConsumerWidget {
                 const SizedBox(height: 14),
                 Text(
                   sleepAction
-                      ? 'Uyuyorsun · kalan ${time.remainingActionMinutes} dk'
+                      ? 'Uyuyorsun · kalan ${time.remainingActionLabel}'
                       : (rested ? 'İyi uyudun · işte tam verimle çalışırsın' : 'Az uyudun · işte verimin %$efficiencyPct’e düştü'),
                   key: const Key('health_sleep_status'),
                   style: TextStyle(
@@ -91,7 +91,7 @@ class HealthAppScreen extends ConsumerWidget {
                 const SizedBox(height: 6),
                 Text(
                   sleepAction
-                      ? 'Sabah 07:00’da uyanacaksın. Uyku süresi boyunca saat hızla ilerler.'
+                      ? 'Sabah 06:05–06:40 arasında uyanacaksın. Uyku süresi boyunca saat hızla ilerler.'
                       : rested
                           ? 'Günde en az ${SleepMath.fullSleepMinutes ~/ 60} saat uyku tam verim için yeterli.'
                           : 'Tam verim için en az ${SleepMath.fullSleepMinutes ~/ 60} saat uyumalısın. Uyku verimi işteki günlük kazancını da etkiler.',
@@ -124,7 +124,7 @@ class HealthAppScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Uyu’ya bastığında karakter sabaha (07:00) kadar uyur. Erken saatte uyursan süre kısalır, uyku verimin düşer.',
+                  'Uyu’ya bastığında karakter sabaha (06:05–06:40 arası değişken) kadar uyur. Uyumak için bir evin olmalı; haritadan ev kirala ya da satın al.',
                   style: TextStyle(fontSize: 11, height: 1.4, color: Color(0xFFB8B0C2)),
                 ),
                 const SizedBox(height: 12),
@@ -133,7 +133,7 @@ class HealthAppScreen extends ConsumerWidget {
                   onPressed: s.busy || time.isAction ? null : () => _sleep(context, ref),
                   icon: Icon(sleepAction ? Icons.bedtime_rounded : Icons.nightlight_round, size: 18),
                   label: Text(
-                    sleepAction ? 'Uyuyorsun…' : 'Uyu · sabaha kadar (07:00)',
+                    sleepAction ? 'Uyuyorsun…' : 'Uyu · sabaha kadar',
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   style: FilledButton.styleFrom(

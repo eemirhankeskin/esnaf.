@@ -43,7 +43,7 @@ abstract final class MapTravelMath {
   static const int abonmanPriceKurus = 120000;
   static const int abonmanDays = 30;
   /// Yürüme hızı (km/sa): araçlardan belirgin biçimde yavaştır.
-  static const double walkSpeedKmh = 2.5;
+  static const double walkSpeedKmh = 2.0;
   static const int taxiOpeningKurus = 8000;
   static const int taxiPerKmKurus = 3500;
   static const int taxiWaitMinutes = 4;

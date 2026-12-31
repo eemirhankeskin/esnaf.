@@ -1348,9 +1348,16 @@ void main() {
   });
 
   testWidgets('Sağlık uygulamasında Uyu düğmesi uyku eylemini başlatır', (tester) async {
-    final repo = MemoryGameRepository();
+    final content = loadTestContent();
+    final initial = giveHome(NewGameFactory.create(content: content, seed: 42, individualStart: true, legacyAllApps: true));
+    final home = content.buildingsById['b_kadikoy_02']!;
+    initial.worldMap.lat = home.lat;
+    initial.worldMap.lon = home.lon;
+    final repo = MemoryGameRepository(legacyHome: false);
+    await repo.createSlot(slotId: 1, name: 'Uyku', initialState: initial);
     await pumpApp(tester, repo);
-    await newGame(tester);
+    await tester.tap(find.text('Devam Et').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('app_icon_saglik')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('health_sleep_button')), findsOneWidget);
@@ -1360,7 +1367,6 @@ void main() {
     await tester.pumpAndSettle();
     final state = repo.slots[1]!.state;
     expect(state.time.activeActionId, 'sleep');
-    expect(state.social.player.lastSleepMinutes, greaterThanOrEqualTo(420));
     expect(find.textContaining('Uyuyorsun'), findsWidgets);
     expect(tester.takeException(), isNull);
   });

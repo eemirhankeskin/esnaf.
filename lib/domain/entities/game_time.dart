@@ -1,5 +1,15 @@
 import '../../core/game_clock.dart';
 
+/// Dakika cinsinden süreyi "3 saat 34 dakika" biçiminde yazar.
+String formatGameMinutes(int totalMinutes) {
+  if (totalMinutes <= 0) return '0 dakika';
+  final hours = totalMinutes ~/ 60;
+  final minutes = totalMinutes % 60;
+  if (hours == 0) return '$minutes dakika';
+  if (minutes == 0) return '$hours saat';
+  return '$hours saat $minutes dakika';
+}
+
 /// Sürekli oyun zamanı. Gün dönümü 00:00'dır; [absoluteGameMinutes] oyun
 /// başlangıcından (1. gün 00:00) itibaren toplam oyun dakikasıdır.
 class GameTimeState {
@@ -53,6 +63,9 @@ class GameTimeState {
   String get label => GameClock.formatMinuteOfDay(minuteOfDay);
 
   int get remainingActionMinutes => (actionRemainingGameSeconds + 59) ~/ 60;
+
+  /// Kalan eylem süresinin okunaklı etiketi (ör. "3 saat 34 dakika").
+  String get remainingActionLabel => formatGameMinutes(remainingActionMinutes);
 
   void advanceMinutes(int minutes) {
     if (minutes <= 0) return;

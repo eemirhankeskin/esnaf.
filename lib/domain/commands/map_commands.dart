@@ -45,11 +45,45 @@ abstract final class MapCommands {
       tx.credit(Accounts.cash, def.priceKurus);
     }, relatedId: buildingId);
     state.worldMap.ownedBuildingIds.add(buildingId);
+    if (def.kind == 'ev' || def.kind == 'daire') state.worldMap.homeBuildingId = buildingId;
     LedgerMath.assertBalanced(state);
     return CommandOutcome(
       state: state,
       journal: List.unmodifiable(ledger.journal),
-      message: '${def.name} satın alındı (${formatMoney(def.priceKurus, whole: true)}).',
+      message: '${def.name} satın alındı (${formatMoney(def.priceKurus, whole: true)}).'
+          '${def.kind == 'ev' || def.kind == 'daire' ? ' Artık evin.' : ''}',
+    );
+  }
+
+  /// Ev veya daire kiralar: ilk ay kirası peşin ödenir, bina ev olarak atanır.
+  static CommandOutcome rentHome({
+    required GameState base,
+    required GameContent content,
+    required String buildingId,
+  }) {
+    final def = content.buildingsById[buildingId];
+    if (def == null) throw const GameException('Bina bulunamadı.');
+    if (def.kind != 'ev' && def.kind != 'daire') {
+      throw const GameException('Yalnızca ev veya daire kiralanabilir.');
+    }
+    if (base.worldMap.owns(buildingId)) throw const GameException('Bu ev zaten senin.');
+    if (base.worldMap.homeBuildingId == buildingId) throw const GameException('Bu evi zaten kiralıyorsun.');
+    final rent = def.effectiveMonthlyRentKurus;
+    final purchase = PurchaseCommands.pay(
+      base: base,
+      content: content,
+      amountKurus: rent,
+      debitAccount: Accounts.rent,
+      description: '${def.name} ev kirası (ilk ay)',
+      txType: 'home_rent',
+    );
+    final state = purchase.state;
+    state.worldMap.homeBuildingId = buildingId;
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(
+      state: state,
+      journal: purchase.journal,
+      message: '${def.name} kiralandı. İlk ay kirası ${formatMoney(rent, whole: true)} ödendi.',
     );
   }
 

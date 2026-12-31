@@ -432,13 +432,46 @@ class _TimeWidget extends ConsumerWidget {
                   style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.text.withValues(alpha: 0.66)),
                 ),
                 const SizedBox(height: 5),
-                Text(
-                  inAction
-                      ? '${time.actionLabel} · ${time.remainingActionMinutes} dk'
-                      : 'Zaman otomatik akıyor',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.text.withValues(alpha: 0.52)),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        inAction
+                            ? '${time.actionLabel} · ${time.remainingActionLabel}'
+                            : 'Zaman otomatik akıyor',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.text.withValues(alpha: 0.52)),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    GestureDetector(
+                      key: const Key('time_complete_day_button'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: busy || inAction
+                          ? null
+                          : () async {
+                              final result = await ref.read(gameSessionProvider.notifier).completeDay();
+                              if (!context.mounted) return;
+                              showAppSnack(context, result.message, error: !result.ok);
+                            },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: busy || inAction ? AppColors.surfaceMuted : AppColors.primarySoft,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          'Günü Tamamla',
+                          style: TextStyle(
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w800,
+                            color: busy || inAction ? AppColors.textMuted : AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

@@ -117,6 +117,15 @@ GameState takeLoanForTest(GameContent content, GameState state, {int amount = 30
 
 String pretty(GameState s) => const JsonEncoder.withIndent('  ').convert(s.toJson());
 
+/// Test için ev verir: [owned] true ise sahip olunan ev, değilse kiralık ev.
+GameState giveHome(GameState state, {String buildingId = 'b_kadikoy_02', bool owned = true}) {
+  state.worldMap.homeBuildingId = buildingId;
+  if (owned && !state.worldMap.ownedBuildingIds.contains(buildingId)) {
+    state.worldMap.ownedBuildingIds.add(buildingId);
+  }
+  return state;
+}
+
 /// Yeni oyun kimlik formunu doldurup gönderir (test yardımcısı).
 Future<void> completeStartProfile(
   WidgetTester tester, {

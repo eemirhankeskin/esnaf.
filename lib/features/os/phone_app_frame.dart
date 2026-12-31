@@ -72,7 +72,7 @@ class PhoneAppFrame extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: Text(
-                    '$actionSpeedLabel · ${time.actionLabel} · ${time.remainingActionMinutes} dk',
+                    '$actionSpeedLabel · ${time.actionLabel} · ${time.remainingActionLabel}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: headerForeground.withValues(alpha: 0.95)),

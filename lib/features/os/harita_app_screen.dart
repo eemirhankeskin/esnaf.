@@ -2171,7 +2171,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
                   showAppSnack(context, result.message, error: !result.ok);
                 },
                 icon: const Icon(Icons.bedtime_outlined, size: 18),
-                label: const Text('Uyu · sabaha kadar (07:00)', style: TextStyle(fontWeight: FontWeight.w800)),
+                label: const Text('Uyu · sabaha kadar', style: TextStyle(fontWeight: FontWeight.w800)),
                 style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
               ),
             ],
@@ -2190,6 +2190,10 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
       builder: (ctx) {
         final session = ref.watch(gameSessionProvider).valueOrNull ?? widget.session;
         final owned = session.state.worldMap.owns(b.id);
+        final isHome = b.kind == 'ev' || b.kind == 'daire';
+        final rented = !owned && session.state.worldMap.homeBuildingId == b.id;
+        final isMyHome = owned || rented;
+        final rent = b.effectiveMonthlyRentKurus;
         return Container(
           key: const Key('map_building_sheet'),
           decoration: const BoxDecoration(
@@ -2211,21 +2215,24 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
                 child: Column(
                   children: [
                     _InfoRow(label: 'Satış fiyatı', value: formatMoney(b.priceKurus, whole: true)),
-                    if (b.monthlyRentKurus > 0) _InfoRow(label: 'Aylık kira', value: formatMoney(b.monthlyRentKurus, whole: true)),
+                    if (b.monthlyRentKurus > 0 || isHome) _InfoRow(label: 'Aylık kira', value: formatMoney(rent, whole: true)),
                     _InfoRow(label: 'Konum', value: '${b.lat.toStringAsFixed(4)}, ${b.lon.toStringAsFixed(4)}'),
                   ],
                 ),
               ),
-              if (owned) ...[
+              if (isMyHome) ...[
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                   decoration: BoxDecoration(color: const Color(0xFFE3F4E8), borderRadius: BorderRadius.circular(12)),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Icon(Icons.verified_rounded, size: 17, color: Color(0xFF1C8F62)),
-                      SizedBox(width: 6),
-                      Text('Bu bina senin', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF1C8F62))),
+                      const Icon(Icons.verified_rounded, size: 17, color: Color(0xFF1C8F62)),
+                      const SizedBox(width: 6),
+                      Text(
+                        owned ? 'Bu bina senin' : 'Bu evi kiraladın',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF1C8F62)),
+                      ),
                     ],
                   ),
                 ),
@@ -2254,6 +2261,21 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
                   label: Text('Satın Al · ${formatMoney(b.priceKurus, whole: true)}', style: const TextStyle(fontWeight: FontWeight.w800)),
                   style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB85A16), foregroundColor: Colors.white, minimumSize: const Size(0, 44)),
                 ),
+                if (isHome) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const Key('map_rent_button'),
+                    onPressed: () async {
+                      final result = await ref.read(gameSessionProvider.notifier).rentHome(b.id);
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                      if (!mounted) return;
+                      showAppSnack(context, result.message, error: !result.ok);
+                    },
+                    icon: const Icon(Icons.key_rounded, size: 18),
+                    label: Text('Kirala · ${formatMoney(rent, whole: true)} / ay', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                  ),
+                ],
               ],
               const SizedBox(height: 12),
               FilledButton.icon(
@@ -2702,7 +2724,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
                           const SizedBox(width: 7),
                           Expanded(
                             child: Text(
-                              inAction ? '${b.name} yolunda · kalan ${time.remainingActionMinutes} dk' : '${b.name} yolunda',
+                              inAction ? '${b.name} yolunda · kalan ${time.remainingActionLabel}' : '${b.name} yolunda',
                               style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF1F2A21)),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,

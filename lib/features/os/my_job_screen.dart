@@ -124,9 +124,9 @@ class _MyJobScreenState extends ConsumerState<MyJobScreen> {
 
     String workStatus;
     if (overtimeAction) {
-      workStatus = 'Ek mesai sürüyor · kalan ${state.time.remainingActionMinutes} dk';
+      workStatus = 'Ek mesai sürüyor · kalan ${state.time.remainingActionLabel}';
     } else if (workAction) {
-      workStatus = 'Vardiya sürüyor · kalan ${state.time.remainingActionMinutes} dk';
+      workStatus = 'Vardiya sürüyor · kalan ${state.time.remainingActionLabel}';
     } else if (onLeave) {
       workStatus = 'Bugün haftalık izin günün · $leaveLabel';
     } else if (!atWork) {

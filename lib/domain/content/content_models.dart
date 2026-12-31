@@ -531,6 +531,14 @@ class BuildingDef {
   final int priceKurus;
   final int monthlyRentKurus;
   final bool forSale;
+
+  /// Kiralanabilir konutlarda aylık kira: tanımlı değilse fiyatın ~%2,5'i.
+  int get effectiveMonthlyRentKurus {
+    if (monthlyRentKurus > 0) return monthlyRentKurus;
+    final raw = (priceKurus * 250 ~/ 10000);
+    final rounded = ((raw + 999) ~/ 1000) * 1000;
+    return rounded < 100000 ? 100000 : rounded;
+  }
 }
 
 class CompetitorDef {

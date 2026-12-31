@@ -1026,4 +1026,26 @@ void main() {
     expect(find.byKey(const Key('map_route_card')), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('zaman widgetındaki Günü Tamamla düğmesi günü bitirir ve sonraki güne geçirir', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Yeni Oyun').first);
+    await tester.pumpAndSettle();
+    await completeStartProfile(tester);
+    final container = ProviderScope.containerOf(tester.element(find.byType(IsletmeApp)));
+    expect(container.read(gameSessionProvider).value!.state.day, 0);
+    final button = find.byKey(const Key('time_complete_day_button'));
+    expect(button, findsOneWidget);
+    expect(find.text('Günü Tamamla'), findsOneWidget);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    final after = container.read(gameSessionProvider).value!.state;
+    expect(after.day, 1);
+    expect(after.time.dayIndex, 1);
+    expect(after.reports, isNotEmpty);
+    await drainDayDelivery(tester);
+    expect(tester.takeException(), isNull);
+  });
 }

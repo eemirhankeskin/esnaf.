@@ -67,4 +67,5 @@ class RngStreams {
   static const listingMarket = 8;
   static const vehicles = 9;
   static const cards = 10;
+  static const sleep = 11;
 }

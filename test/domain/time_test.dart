@@ -84,25 +84,64 @@ void main() {
     expect(TimeCommands.gameSecondsFor(const Duration(seconds: -2), timeMode: GameTimeState.actionMode), 0);
   });
 
-  test('uyku eylemi sabah 07:00a kadar sürer ve gece yarısını aşabilir', () {
-    final morning = TimeCommands.sleep(base: newTestGame(content)).state;
-    expect(morning.time.timeMode, GameTimeState.sleepMode);
-    expect(morning.time.activeActionId, 'sleep');
-    expect(morning.time.actionRemainingGameSeconds, (22 * 3600));
-    expect(() => TimeCommands.sleep(base: morning), throwsA(isA<GameException>()));
+  test('uyku ev ister; sabah 06:05-06:40 arası değişken saatte uyanır ve gece yarısını aşabilir', () {
+    // Evi olmayan oyuncu uyuyamaz.
+    expect(
+      () => TimeCommands.sleep(base: newTestGame(content), content: content),
+      throwsA(isA<GameException>()),
+    );
 
-    final late = newTestGame(content);
-    late.time.absoluteGameMinutes = 23 * 60 + 50;
-    final slept = TimeCommands.sleep(base: late).state;
-    expect(slept.time.actionRemainingGameSeconds, (7 * 60 + 10) * 60);
-    expect(slept.social.player.lastSleepMinutes, 7 * 60 + 10);
-    final early = newTestGame(content);
+    final home = content.buildingsById['b_kadikoy_02']!;
+    final atHome = giveHome(newTestGame(content));
+    atHome.time.absoluteGameMinutes = 23 * 60 + 50;
+    atHome.worldMap.lat = home.lat;
+    atHome.worldMap.lon = home.lon;
+    final wakeMinute = TimeCommands.wakeMinuteFor(atHome);
+    expect(wakeMinute, inInclusiveRange(TimeCommands.wakeEarliestMinute, TimeCommands.wakeLatestMinute));
+    final slept = TimeCommands.sleep(base: atHome, content: content).state;
+    expect(slept.time.timeMode, GameTimeState.sleepMode);
+    expect(slept.time.activeActionId, 'sleep');
+    final totalMinutes = 24 * 60 + wakeMinute - (23 * 60 + 50);
+    expect(slept.time.actionRemainingGameSeconds, totalMinutes * 60);
+    expect(slept.social.player.lastSleepMinutes, totalMinutes);
+    expect(slept.time.remainingActionLabel, contains('saat'));
+    expect(slept.worldMap.lat, home.lat);
+    expect(slept.worldMap.lon, home.lon);
+    expect(() => TimeCommands.sleep(base: slept, content: content), throwsA(isA<GameException>()));
+
+    // Uyanma saati her gün aynı değildir.
+    final wakeVariants = <int>{
+      for (var day = 0; day < 6; day++) TimeCommands.wakeMinuteFor(atHome, wakeDayIndex: day),
+    };
+    expect(wakeVariants.length, greaterThan(1));
+
+    // Evden uzaktaysa eve yürüyüş süresi de eyleme eklenir.
+    final outside = giveHome(newTestGame(content));
+    outside.time.absoluteGameMinutes = 23 * 60 + 50;
+    final sleptOutside = TimeCommands.sleep(base: outside, content: content);
+    expect(sleptOutside.message, contains('yürüyüp'));
+    expect(sleptOutside.state.worldMap.lat, home.lat);
+    expect(sleptOutside.state.worldMap.homeBuildingId, home.id);
+
+    // Sabaha karşı (06:00 öncesi) kısa uyku aynı gün 06:xx'te biter.
+    final early = giveHome(newTestGame(content));
     early.time.absoluteGameMinutes = 4 * 60;
-    final shortSleep = TimeCommands.sleep(base: early).state;
-    expect(shortSleep.social.player.lastSleepMinutes, 3 * 60);
+    early.worldMap.lat = home.lat;
+    early.worldMap.lon = home.lon;
+    final shortSleep = TimeCommands.sleep(base: early, content: content).state;
+    final earlyWake = TimeCommands.wakeMinuteFor(early);
+    expect(shortSleep.social.player.lastSleepMinutes, earlyWake - 4 * 60);
+
     final woke = TimeCommands.wakeUp(base: slept, content: content).state;
     expect(woke.time.isAction, isFalse);
     expect(woke.time.timeMode, GameTimeState.normalMode);
+  });
+
+  test('kalan süre etiketi saat ve dakika olarak yazılır', () {
+    expect(formatGameMinutes(214), '3 saat 34 dakika');
+    expect(formatGameMinutes(180), '3 saat');
+    expect(formatGameMinutes(45), '45 dakika');
+    expect(formatGameMinutes(0), '0 dakika');
   });
 
   test('günlük simülasyon zamanı sıfırlamaz; gece 00:00 korunur', () {
