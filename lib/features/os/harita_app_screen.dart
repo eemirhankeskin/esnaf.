@@ -60,9 +60,12 @@ class _MapProjection {
 // varsa seçilir ve tek bir nokta olarak çizilir.
 
 const double _mapTileSize = 4.0;
-const double _tilePathZoom = 8.0;
+const double _tilePathZoom = 4.0;
 const double _flatBuildingZoom = 4.0;
 const double _detailed2_5dZoom = 1.3;
+// Düşük yakınlaştırmada tek tek küçük binalar görünmez; yalnızca bu boyutun
+// üzerindeki ayak izleri çizilerek hem görüntü sadeleşir hem çizim hızlanır.
+const double _coarseBuildingMinPx = 0.4;
 
 /// Ham harita verisinin bellekte sıkıştırılmış hali. JSON'daki 19 MB'lık
 /// listeler çözüldükten sonra koordinatlar `Float32List` içine kopyalanır ve
@@ -151,6 +154,9 @@ class _MapGeometry {
     required this.buildingsBase,
     required this.buildingsSide,
     required this.buildingsRoof,
+    required this.coarseBase,
+    required this.coarseSide,
+    required this.coarseRoof,
     required this.roadFills,
     required this.roadCasings,
     required this.bldXY,
@@ -161,13 +167,17 @@ class _MapGeometry {
     required this.roadTiles,
     required this.cols,
     required this.rows,
-  });
+  })  : _buildingPathCache = List<Path?>.filled(buildingTiles.length, null),
+        _roadPathCache = List<List<Path?>?>.filled(roadTiles.length, null);
 
   final List<Path> districtFills;
   final Path districtOutline;
   final Path buildingsBase;
   final Path buildingsSide;
   final Path buildingsRoof;
+  final Path coarseBase;
+  final Path coarseSide;
+  final Path coarseRoof;
   final List<Path> roadFills;
   final List<Path> roadCasings;
 
@@ -179,6 +189,11 @@ class _MapGeometry {
   final List<List<int>?> roadTiles;
   final int cols;
   final int rows;
+
+  // Yüksek zoom'da görünür karoların yolları ilk ziyarette bir kez kurulur;
+  // sonraki her karede yalnızca hazır `Path`'ler birleştirilir.
+  final List<Path?> _buildingPathCache;
+  final List<List<Path?>?> _roadPathCache;
 
   static void _addPoly(Path path, Float32List xy, int start, int end, double dx, double dy) {
     if (end - start < 3) return;
@@ -217,6 +232,9 @@ class _MapGeometry {
     final base = Path();
     final side = Path();
     final roof = Path();
+    final coarseBase = Path();
+    final coarseSide = Path();
+    final coarseRoof = Path();
 
     final nBuildings = src.buildingOffsets.length - 1;
     for (var i = 0; i < nBuildings; i++) {
@@ -239,9 +257,14 @@ class _MapGeometry {
       _addPoly(base, bldXY, start, end, 0, 0);
       final w = maxX - minX;
       final h = maxY - minY;
-      final lift = (w < h ? w : h).clamp(1.0, 4.5) * 0.55;
+      final lift = (w < h ? w : h).clamp(0.35, 4.5) * 0.55;
       _addPoly(side, bldXY, start, end, lift * 0.4, lift);
       _addPoly(roof, bldXY, start, end, -lift * 0.25, -lift * 0.45);
+      if ((w > h ? w : h) >= _coarseBuildingMinPx) {
+        _addPoly(coarseBase, bldXY, start, end, 0, 0);
+        _addPoly(coarseSide, bldXY, start, end, lift * 0.4, lift);
+        _addPoly(coarseRoof, bldXY, start, end, -lift * 0.25, -lift * 0.45);
+      }
       final tx = (((minX + maxX) * 0.5) / _mapTileSize).floor().clamp(0, cols - 1);
       final ty = (((minY + maxY) * 0.5) / _mapTileSize).floor().clamp(0, rows - 1);
       (buildingTiles[ty * cols + tx] ??= <int>[]).add(i);
@@ -299,6 +322,9 @@ class _MapGeometry {
       buildingsBase: base,
       buildingsSide: side,
       buildingsRoof: roof,
+      coarseBase: coarseBase,
+      coarseSide: coarseSide,
+      coarseRoof: coarseRoof,
       roadFills: roadFills,
       roadCasings: roadCasings,
       bldXY: bldXY,
@@ -312,6 +338,38 @@ class _MapGeometry {
     );
   }
 
+  Path _buildingPathAt(int tileIndex) {
+    final cached = _buildingPathCache[tileIndex];
+    if (cached != null) return cached;
+    final path = Path();
+    final list = buildingTiles[tileIndex];
+    if (list != null) {
+      for (final i in list) {
+        _addPoly(path, bldXY, bldOffsets[i], bldOffsets[i + 1], 0, 0);
+      }
+    }
+    _buildingPathCache[tileIndex] = path;
+    return path;
+  }
+
+  List<Path?> _roadPathsAt(int tileIndex) {
+    final cached = _roadPathCache[tileIndex];
+    if (cached != null) return cached;
+    final paths = List<Path?>.filled(6, null);
+    final list = roadTiles[tileIndex];
+    if (list != null) {
+      for (final i in list) {
+        final cls = segClasses[i];
+        final p = paths[cls] ??= Path();
+        final b = i * 4;
+        p.moveTo(segXY[b], segXY[b + 1]);
+        p.lineTo(segXY[b + 2], segXY[b + 3]);
+      }
+    }
+    _roadPathCache[tileIndex] = paths;
+    return paths;
+  }
+
   /// Görünür sahne dikdörtgenine komşu karolardaki binaların birleşik yolu.
   Path visibleBuildingsPath(Rect sceneRect) {
     final path = Path();
@@ -321,11 +379,9 @@ class _MapGeometry {
     final maxTy = ((sceneRect.bottom + _mapTileSize) / _mapTileSize).floor().clamp(0, rows - 1);
     for (var ty = minTy; ty <= maxTy; ty++) {
       for (var tx = minTx; tx <= maxTx; tx++) {
-        final list = buildingTiles[ty * cols + tx];
-        if (list == null) continue;
-        for (final i in list) {
-          _addPoly(path, bldXY, bldOffsets[i], bldOffsets[i + 1], 0, 0);
-        }
+        final idx = ty * cols + tx;
+        if (buildingTiles[idx] == null) continue;
+        path.addPath(_buildingPathAt(idx), Offset.zero);
       }
     }
     return path;
@@ -341,13 +397,12 @@ class _MapGeometry {
     final maxTy = ((sceneRect.bottom + _mapTileSize) / _mapTileSize).floor().clamp(0, rows - 1);
     for (var ty = minTy; ty <= maxTy; ty++) {
       for (var tx = minTx; tx <= maxTx; tx++) {
-        final list = roadTiles[ty * cols + tx];
-        if (list == null) continue;
-        for (final i in list) {
-          final p = paths[segClasses[i]];
-          final b = i * 4;
-          p.moveTo(segXY[b], segXY[b + 1]);
-          p.lineTo(segXY[b + 2], segXY[b + 3]);
+        final idx = ty * cols + tx;
+        if (roadTiles[idx] == null) continue;
+        final tile = _roadPathsAt(idx);
+        for (var cls = 0; cls < 6; cls++) {
+          final p = tile[cls];
+          if (p != null) paths[cls].addPath(p, Offset.zero);
         }
       }
     }
@@ -1933,8 +1988,11 @@ class _InfoRow extends StatelessWidget {
 }
 
 class _RoadStyle {
-  const _RoadStyle(this.width, this.color, this.casing);
-  final double width;
+  const _RoadStyle(this.minWidth, this.maxWidth, this.color, this.casing);
+  // Genişlikler ekran pikseli cinsindendir: 1× genel görünümde ince,
+  // yakınlaştıkça tam genişliğe ulaşır.
+  final double minWidth;
+  final double maxWidth;
   final Color color;
   final Color casing;
 }
@@ -1942,18 +2000,35 @@ class _RoadStyle {
 _RoadStyle _roadStyle(int cls) {
   switch (cls) {
     case 0:
-      return const _RoadStyle(5.4, _mapRoadMajor, Color(0xFFD58A3B));
+      return const _RoadStyle(1.6, 5.4, _mapRoadMajor, Color(0xFFD58A3B));
     case 1:
-      return const _RoadStyle(4.0, _mapRoadPrimary, Color(0xFFD9A94B));
+      return const _RoadStyle(1.3, 4.0, _mapRoadPrimary, Color(0xFFD9A94B));
     case 2:
-      return const _RoadStyle(3.2, Color(0xFFF8D792), Color(0xFFD9BE7F));
+      return const _RoadStyle(1.0, 3.2, Color(0xFFF8D792), Color(0xFFD9BE7F));
     case 3:
-      return const _RoadStyle(2.6, _mapRoadMinor, Color(0xFFD9D2C3));
+      return const _RoadStyle(0.8, 2.6, _mapRoadMinor, Color(0xFFD9D2C3));
     case 4:
-      return const _RoadStyle(2.0, _mapRoadMinor, Color(0xFFDAD4C8));
+      return const _RoadStyle(0.65, 2.0, _mapRoadMinor, Color(0xFFDAD4C8));
     default:
-      return const _RoadStyle(1.3, Color(0xFFF7F2E8), Color(0xFFDCD4C6));
+      return const _RoadStyle(0.5, 1.3, Color(0xFFF7F2E8), Color(0xFFDCD4C6));
   }
+}
+
+/// Yol sınıfının bu yakınlaştırmada görünüp görünmeyeceği: uzaktan bakışta
+/// yalnızca ana arterler kalır, yaklaştıkça ara sokaklar ve patikalar eklenir.
+bool _roadVisible(int cls, double scale) {
+  if (cls == 5) return scale >= 2.5;
+  if (cls == 4) return scale >= 1.25;
+  return true;
+}
+
+/// 1× ile 12× arasında yol genişliğini yumuşakça büyütür (log ölçek).
+double _roadZoomT(double scale) => (math.log(scale) / math.log(12)).clamp(0.0, 1.0);
+
+double _roadScreenWidth(int cls, double t, {required bool casing}) {
+  final style = _roadStyle(cls);
+  final w = style.minWidth + (style.maxWidth - style.minWidth) * t;
+  return casing ? w + 0.45 + 0.65 * t : w;
 }
 
 /// Taban harita: ilçeler, bina ayak izleri ve yollar. Yalnızca statik
@@ -1994,21 +2069,22 @@ class _MapPainter extends CustomPainter {
         ..color = const Color(0xFFBFB49C),
     );
 
-    // Bina ayak izleri: düşük zoom'da 2.5D, yakından gerçek OSM ayak izleri.
+    // Bina ayak izleri: düşük zoom'da yalnızca büyük binalar (2.5D), yakından
+    // görünür karedeki gerçek OSM ayak izleri (düz + ince kontur).
     if (scale < _detailed2_5dZoom) {
-      canvas.drawPath(geometry.buildingsBase, Paint()..color = _mapBuilding);
+      canvas.drawPath(geometry.coarseBase, Paint()..color = _mapBuilding);
     } else if (scale < _flatBuildingZoom) {
-      canvas.drawPath(geometry.buildingsSide, Paint()..color = const Color(0xFFC9BCA6));
-      canvas.drawPath(geometry.buildingsRoof, Paint()..color = _mapBuilding);
+      canvas.drawPath(geometry.coarseSide, Paint()..color = const Color(0xFFC9BCA6));
+      canvas.drawPath(geometry.coarseRoof, Paint()..color = _mapBuilding);
       canvas.drawPath(
-        geometry.buildingsRoof,
+        geometry.coarseRoof,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 0.5 / scale
           ..color = const Color(0xFFBDB29E),
       );
     } else {
-      final path = useTiles ? geometry.visibleBuildingsPath(visible) : geometry.buildingsBase;
+      final path = geometry.visibleBuildingsPath(visible);
       canvas.drawPath(path, Paint()..color = _mapBuilding);
       canvas.drawPath(
         path,
@@ -2022,9 +2098,13 @@ class _MapPainter extends CustomPainter {
 
     // Yollar: dar sokaklardan ana yollara doğru katmanlanır. Genişlikler
     // ekran pikseli cinsindendir; zoom arttıkça şişmemesi için ölçeğe bölünür.
+    // Yüksek zoom'da yalnızca görünür karedeki karo parçaları çizilir.
     final tileRoadPaths = useTiles ? geometry.visibleRoadPaths(visible) : null;
+    final t = _roadZoomT(scale);
+    final cap = tileRoadPaths != null ? StrokeCap.round : StrokeCap.butt;
+    final join = tileRoadPaths != null || scale >= 2.5 ? StrokeJoin.round : StrokeJoin.bevel;
     for (var cls = 5; cls >= 0; cls--) {
-      if (cls == 5 && scale < 1.5) continue;
+      if (!_roadVisible(cls, scale)) continue;
       final style = _roadStyle(cls);
       final fillPath = tileRoadPaths != null ? tileRoadPaths[cls] : geometry.roadFills[cls];
       final casingPath = tileRoadPaths != null ? tileRoadPaths[cls] : geometry.roadCasings[cls];
@@ -2032,18 +2112,18 @@ class _MapPainter extends CustomPainter {
         casingPath,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = (style.width + 1.1) / scale
+          ..strokeCap = cap
+          ..strokeJoin = join
+          ..strokeWidth = _roadScreenWidth(cls, t, casing: true) / scale
           ..color = style.casing,
       );
       canvas.drawPath(
         fillPath,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = style.width / scale
+          ..strokeCap = cap
+          ..strokeJoin = join
+          ..strokeWidth = _roadScreenWidth(cls, t, casing: false) / scale
           ..color = style.color,
       );
     }
