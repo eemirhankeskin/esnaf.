@@ -183,7 +183,7 @@ abstract final class CareerAttendance {
         state,
         appId: 'isim',
         title: 'İşe geç kaldın',
-        body: '${job.employer}: ${job.title} vardiyasına zamanında gelmedin; azar işittin.',
+        body: '${job.employer} · ${job.title}: Vardiyaya zamanında gelmedin; azar işittin.',
       );
       pushMessage(
         state,

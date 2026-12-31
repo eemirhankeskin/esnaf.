@@ -12,7 +12,6 @@ import '../../domain/entities/operations.dart';
 import '../../domain/realestate/contract_math.dart';
 import '../../domain/realestate/property_market.dart';
 import '../chat/chat_screen.dart' show avatarPalette;
-import '../chat/chat_thread_screen.dart';
 import '../shared/soft_widgets.dart';
 import 'lease_sheet.dart';
 import 'property_detail_sheet.dart';
@@ -22,7 +21,8 @@ const sbYellowSoft = Color(0xFFFFF3C4);
 const sbInk = Color(0xFF3A2C00);
 
 /// Sahibinden uygulaması: sarı başlık, arama ve filtre çipleri, ilan kartları,
-/// Favoriler / İlan ver / Mesajlar sekmeleri ve ilan detayına geçiş.
+/// Favoriler / İlan ver sekmeleri ve ilan detayına geçiş. Mesajlaşma yalnızca
+/// WhattApp üzerinden yürür.
 class ContractsScreen extends ConsumerStatefulWidget {
   const ContractsScreen({super.key, this.embedded = false});
 
@@ -34,7 +34,7 @@ class ContractsScreen extends ConsumerStatefulWidget {
 
 class _ContractsScreenState extends ConsumerState<ContractsScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
-  int _tab = 0; // 0 ilanlar, 1 favoriler, 2 ilan ver, 3 mesajlar
+  int _tab = 0; // 0 ilanlar, 1 favoriler, 2 ilan ver
   String _filter = 'all'; // all | rent | sale
   String _sort = 'default'; // default | rent_asc | rent_desc
   String _query = '';
@@ -126,8 +126,6 @@ class _ContractsScreenState extends ConsumerState<ContractsScreen> {
     if (session == null) return const SizedBox.shrink();
     final s = session.state;
     final favorites = s.contracts.favorites;
-    final landlordNpcs = session.content.npcs.where((n) => n.dialogueKind == 'landlord').toList();
-    final unread = landlordNpcs.fold<int>(0, (a, n) => a + s.social.unreadFor(n.id));
 
     return ColoredBox(
       color: const Color(0xFFFFF9E8),
@@ -225,11 +223,10 @@ class _ContractsScreenState extends ConsumerState<ContractsScreen> {
             child: switch (_tab) {
               1 => _listingsTab(session),
               2 => _postTab(session),
-              3 => _messagesTab(session, landlordNpcs),
               _ => _listingsTab(session),
             },
           ),
-          _BottomBar(tab: _tab, favoriteCount: favorites.length, unread: unread, onChanged: (i) => setState(() => _tab = i)),
+          _BottomBar(tab: _tab, favoriteCount: favorites.length, onChanged: (i) => setState(() => _tab = i)),
         ],
       ),
     );
@@ -314,65 +311,6 @@ class _ContractsScreenState extends ConsumerState<ContractsScreen> {
 
   Widget _postTab(GameSession session) => _PostListingTab(session: session);
 
-  Widget _messagesTab(GameSession session, List<NpcDef> landlords) {
-    final s = session.state;
-    if (landlords.isEmpty) {
-      return const Center(child: Padding(padding: EdgeInsets.all(28), child: Text('Mülk sahibi kişi bulunamadı.', style: AppText.meta, textAlign: TextAlign.center)));
-    }
-    return ListView.separated(
-      padding: const EdgeInsets.only(bottom: 22),
-      itemCount: landlords.length,
-      separatorBuilder: (_, _) => const Divider(height: 1, indent: 72, color: Color(0xFFF1E6C4)),
-      itemBuilder: (context, index) {
-        final npc = landlords[index];
-        final palette = avatarPalette(npc.id);
-        final last = s.social.messages.where((m) => m.npcId == npc.id).toList();
-        final lastMsg = last.isEmpty ? null : last.last;
-        final unread = s.social.unreadFor(npc.id);
-        final property = session.content.properties.where((p) => p.id == npc.linkedId).toList();
-        final propertyName = property.isEmpty ? '' : property.first.name;
-        return Material(
-          color: Colors.white,
-          child: InkWell(
-            key: Key('sahibinden_chat_${npc.id}'),
-            onTap: () => openChatThread(context, npc.id),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              child: Row(
-                children: [
-                  InitialsAvatar(name: npc.name, size: 44, background: palette.$1, foreground: palette.$2),
-                  const SizedBox(width: 11),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(child: Text(npc.name, style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                            if (unread > 0)
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                                decoration: BoxDecoration(color: const Color(0xFF2E9E4F), borderRadius: BorderRadius.circular(99)),
-                                child: Text('$unread', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
-                              ),
-                          ],
-                        ),
-                        Text(propertyName.isEmpty ? npc.role : '$propertyName · ${npc.role}', style: AppText.small, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        const SizedBox(height: 2),
-                        Text(lastMsg?.text ?? 'Henüz mesaj yok. WhattApp’tan yazabilirsin.', style: AppText.small.copyWith(color: AppColors.textSecondary), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: Color(0xFF128C4A)),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
 }
 
 class _FilterChip extends StatelessWidget {
@@ -722,25 +660,23 @@ class _TinyTag extends StatelessWidget {
 }
 
 class _BottomBar extends StatelessWidget {
-  const _BottomBar({required this.tab, required this.favoriteCount, required this.unread, required this.onChanged});
+  const _BottomBar({required this.tab, required this.favoriteCount, required this.onChanged});
 
   final int tab;
   final int favoriteCount;
-  final int unread;
   final ValueChanged<int> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final items = [
+    const items = [
       ('İlanlar', Icons.list_alt_rounded, 0),
-      ('Favoriler', Icons.star_rounded, favoriteCount),
+      ('Favoriler', Icons.star_rounded, 0),
       ('İlan ver', Icons.add_box_rounded, 0),
-      ('Mesajlar', Icons.chat_bubble_rounded, unread),
     ];
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFF0E3B8))),
+        border: Border(top: BorderSide(color: Color(0xFFE7E2D6))),
       ),
       child: SafeArea(
         top: false,
@@ -760,17 +696,17 @@ class _BottomBar extends StatelessWidget {
                         Stack(
                           clipBehavior: Clip.none,
                           children: [
-                            Icon(items[i].$2, size: 23, color: tab == i ? sbInk : const Color(0xFFA79B72)),
-                            if (items[i].$3 > 0)
+                            Icon(items[i].$2, size: 23, color: tab == i ? sbInk : const Color(0xFF8E8A7D)),
+                            if (i == 1 && favoriteCount > 0)
                               Positioned(
                                 right: -10,
                                 top: -5,
                                 child: Container(
                                   constraints: const BoxConstraints(minWidth: 16),
                                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                  decoration: BoxDecoration(color: i == 1 ? const Color(0xFFF2A900) : const Color(0xFFE5484D), borderRadius: BorderRadius.circular(99)),
+                                  decoration: BoxDecoration(color: const Color(0xFFF2A900), borderRadius: BorderRadius.circular(99)),
                                   child: Text(
-                                    '${items[i].$3}',
+                                    '$favoriteCount',
                                     textAlign: TextAlign.center,
                                     style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white),
                                   ),
@@ -781,7 +717,7 @@ class _BottomBar extends StatelessWidget {
                         const SizedBox(height: 3),
                         Text(
                           items[i].$1,
-                          style: TextStyle(fontSize: 10.5, fontWeight: tab == i ? FontWeight.w800 : FontWeight.w600, color: tab == i ? sbInk : const Color(0xFFA79B72)),
+                          style: TextStyle(fontSize: 10.5, fontWeight: tab == i ? FontWeight.w800 : FontWeight.w600, color: tab == i ? sbInk : const Color(0xFF8E8A7D)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),

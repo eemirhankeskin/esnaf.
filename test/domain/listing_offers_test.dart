@@ -71,6 +71,11 @@ void main() {
     );
     expect(state.inbox.length, greaterThan(beforeInbox));
     expect(state.inbox.any((m) => m.title == 'İlanına yeni teklif'), isTrue);
+    // Teklif sahibi kiracı/alıcı adayı aynı zamanda WhattApp'tan yazar.
+    expect(
+      state.social.messages.any((m) => m.npcId == offer.npcId && m.proactive && !m.fromPlayer && m.text.contains('teklif')),
+      isTrue,
+    );
   });
 
   test('kabul edilen kira teklifi ilanı kapatır ve her ay kira geliri öder', () {

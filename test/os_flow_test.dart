@@ -173,8 +173,8 @@ void main() {
     // Uygulama içindeyken üstten canlı bildirim balonu düşer.
     expect(find.byKey(const Key('os_banner')), findsOneWidget);
 
-    // Ana ekrana dön, üstten aşağı çekerek bildirim merkezini aç.
-    await tester.pump(const Duration(seconds: 3));
+    // Bildirim balonu kendi süresi dolunca kapanır.
+    await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('os_banner')), findsNothing);
     await tester.tap(find.byKey(const Key('phone_home_button')));
@@ -462,6 +462,9 @@ void main() {
 
     await tester.tap(find.byKey(const Key('app_icon_classifieds')));
     await tester.pumpAndSettle();
+    // Mesajlar sekmesi kaldırıldı; mesajlaşma yalnızca WhattApp'ta.
+    expect(find.byKey(const Key('sahibinden_tab_2')), findsOneWidget);
+    expect(find.byKey(const Key('sahibinden_tab_3')), findsNothing);
     await tester.tap(find.byKey(const Key('sahibinden_tab_2')));
     await tester.pumpAndSettle();
     expect(find.text('İlan Ver'), findsOneWidget);
@@ -1007,6 +1010,9 @@ void main() {
     await tester.pumpAndSettle();
     state = repo.slots[1]!.state;
     expect(state.vehicles.vehicles, isEmpty);
+    // Satış bildirimi balonu kapanana kadar bekle; başlık sekmelerini örtmesin.
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('garage_tab_3')));
     await tester.pumpAndSettle();

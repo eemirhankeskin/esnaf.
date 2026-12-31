@@ -222,7 +222,12 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(def.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(
+                                def.name,
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white, decoration: TextDecoration.none),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                               Text(
                                 '${def.role} · ${npc.lastInteractionDay >= state.day || state.day == 0 ? 'çevrimiçi' : 'son görülme ${clock.shortDateForDayNumber(npc.lastInteractionDay)}'}',
                                 style: const TextStyle(fontSize: 11.5, color: Color(0xFFD6F5E2)),
@@ -394,27 +399,35 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                     ),
                   ),
                 if (options.isNotEmpty)
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final o in options)
-                        GestureDetector(
-                          key: Key('chat_option_${o.id}'),
-                          onTap: busy ? null : () => _send(o.id),
-                          child: Container(
-                            height: 32,
-                            alignment: Alignment.center,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(99),
-                              border: Border.all(color: const Color(0xFFB9DFC5)),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 150),
+                    child: SingleChildScrollView(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final o in options)
+                            GestureDetector(
+                              key: Key('chat_option_${o.id}'),
+                              onTap: busy ? null : () => _send(o.id),
+                              child: Container(
+                                height: 32,
+                                alignment: Alignment.center,
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(99),
+                                  border: Border.all(color: const Color(0xFFB9DFC5)),
+                                ),
+                                child: Text(
+                                  o.label,
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: waGreenDark, decoration: TextDecoration.none),
+                                ),
+                              ),
                             ),
-                            child: Text(o.label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: waGreenDark)),
-                          ),
-                        ),
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
                 if (canType) ...[
                   const SizedBox(height: 6),
@@ -514,13 +527,13 @@ class _MessageBubble extends StatelessWidget {
             children: [
               Align(
                 alignment: Alignment.centerLeft,
-                child: Text(message.text, style: const TextStyle(fontSize: 14, height: 1.32, color: Color(0xFF17251B))),
+                child: Text(message.text, style: const TextStyle(fontSize: 14, height: 1.32, color: Color(0xFF17251B), decoration: TextDecoration.none)),
               ),
               const SizedBox(height: 2),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(messageTimeLabel(message), style: const TextStyle(fontSize: 9.5, color: Color(0xFF8C9A8F))),
+                  Text(messageTimeLabel(message), style: const TextStyle(fontSize: 9.5, color: Color(0xFF8C9A8F), decoration: TextDecoration.none)),
                   if (mine) ...[
                     const SizedBox(width: 3),
                     Icon(message.read ? Icons.done_all_rounded : Icons.done_rounded, size: 13, color: message.read ? const Color(0xFF53BDEB) : const Color(0xFF8C9A8F)),

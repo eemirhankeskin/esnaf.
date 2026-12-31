@@ -169,6 +169,8 @@ class _BankAppScreenState extends ConsumerState<BankAppScreen> {
     final state = session.state;
     final fin = state.finance;
     final netAssets = LedgerMath.netAssets(state);
+    final totalAssets = LedgerMath.totalAssets(state);
+    final totalLiabilities = LedgerMath.totalLiabilities(state);
     final rel = state.banking.relationships[bankId];
 
     return [
@@ -176,11 +178,30 @@ class _BankAppScreenState extends ConsumerState<BankAppScreen> {
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-        child: Row(
+        child: Column(
           children: [
-            Expanded(child: _OverviewCell(label: 'Net varlık', value: formatMoney(netAssets, whole: true))),
-            Expanded(child: _OverviewCell(label: 'Bu bankadaki', value: hasAccount ? formatMoney(balance, whole: true) : '—')),
-            Expanded(child: _OverviewCell(label: 'Kredi notu', value: '${fin.creditScore}')),
+            Row(
+              children: [
+                Expanded(child: _OverviewCell(label: 'Net varlık', value: formatMoney(netAssets, whole: true))),
+                Expanded(child: _OverviewCell(label: 'Bu bankadaki', value: hasAccount ? formatMoney(balance, whole: true) : '—')),
+                Expanded(child: _OverviewCell(label: 'Kredi notu', value: '${fin.creditScore}')),
+              ],
+            ),
+            const SizedBox(height: 8),
+            // Net varlık kırılımı: vadesiz hesaptaki para varlıklar içinde yer alır.
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(color: light, borderRadius: BorderRadius.circular(9)),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Varlıklar ${formatMoney(totalAssets, whole: true)} · Borçlar ${formatMoney(totalLiabilities, whole: true)}',
+                  key: Key('bank_net_breakdown_$bankId'),
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: primary),
+                ),
+              ),
+            ),
           ],
         ),
       ),

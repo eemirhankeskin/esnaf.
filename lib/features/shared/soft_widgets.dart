@@ -653,13 +653,16 @@ void showAppSnack(BuildContext context, String message, {bool error = false}) {
       child: IgnorePointer(
         child: SafeArea(
           top: false,
-          child: _AppToast(
-            message: message,
-            error: error,
-            onDone: () {
-              if (entry.mounted) entry.remove();
-              if (identical(_activeAppToast, entry)) _activeAppToast = null;
-            },
+          child: Material(
+            type: MaterialType.transparency,
+            child: _AppToast(
+              message: message,
+              error: error,
+              onDone: () {
+                if (entry.mounted) entry.remove();
+                if (identical(_activeAppToast, entry)) _activeAppToast = null;
+              },
+            ),
           ),
         ),
       ),
@@ -733,7 +736,7 @@ class _AppToastState extends State<_AppToast> {
               widget.message,
               maxLines: 4,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.3),
+              style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.3, decoration: TextDecoration.none),
             ),
           ),
         ],

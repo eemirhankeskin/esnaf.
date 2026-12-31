@@ -2,8 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+/// Bildirim balonunun ekranda kalma süresi.
+const Duration kOsBannerVisibleDuration = Duration(milliseconds: 5000);
+
 /// Uygulama içindeyken ekranın üstünden kısa süreliğine inen iOS tarzı bildirim
-/// balonu. 2,4 saniye sonra kendiliğinden kapanır; dokununca ilgili uygulamayı açar.
+/// balonu. [kOsBannerVisibleDuration] sonra kendiliğinden kapanır; dokununca
+/// ilgili uygulamayı/sohbeti açar, yukarı itilince hemen kapanır.
 void showOsBanner(
   BuildContext context, {
   required IconData icon,
@@ -16,16 +20,21 @@ void showOsBanner(
   final overlay = Overlay.of(context, rootOverlay: true);
   late final OverlayEntry entry;
   entry = OverlayEntry(
-    builder: (_) => _OsBanner(
-      icon: icon,
-      foreground: foreground,
-      background: background,
-      title: title,
-      body: body,
-      onTap: onTap,
-      onDismiss: () {
-        if (entry.mounted) entry.remove();
-      },
+    // Kök Overlay'de Material atası olmadığından Text varsayılan olarak sarı
+    // alt çizgiyle çizilirdi; şeffaf Material ile normal metin stili sağlanır.
+    builder: (_) => Material(
+      type: MaterialType.transparency,
+      child: _OsBanner(
+        icon: icon,
+        foreground: foreground,
+        background: background,
+        title: title,
+        body: body,
+        onTap: onTap,
+        onDismiss: () {
+          if (entry.mounted) entry.remove();
+        },
+      ),
     ),
   );
   overlay.insert(entry);
@@ -44,21 +53,24 @@ void showIncomingCallBanner(
   final overlay = Overlay.of(context, rootOverlay: true);
   late final OverlayEntry entry;
   entry = OverlayEntry(
-    builder: (_) => _IncomingCallBanner(
-      callerName: callerName,
-      roleLabel: roleLabel,
-      duration: duration,
-      onAccept: () {
-        if (entry.mounted) entry.remove();
-        onAccept();
-      },
-      onReject: () {
-        if (entry.mounted) entry.remove();
-        onReject();
-      },
-      onDismiss: () {
-        if (entry.mounted) entry.remove();
-      },
+    builder: (_) => Material(
+      type: MaterialType.transparency,
+      child: _IncomingCallBanner(
+        callerName: callerName,
+        roleLabel: roleLabel,
+        duration: duration,
+        onAccept: () {
+          if (entry.mounted) entry.remove();
+          onAccept();
+        },
+        onReject: () {
+          if (entry.mounted) entry.remove();
+          onReject();
+        },
+        onDismiss: () {
+          if (entry.mounted) entry.remove();
+        },
+      ),
     ),
   );
   overlay.insert(entry);
@@ -144,7 +156,7 @@ class _IncomingCallBannerState extends State<_IncomingCallBanner> {
                         children: [
                           Text(
                             widget.callerName,
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF14191F)),
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF14191F), decoration: TextDecoration.none),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -152,11 +164,11 @@ class _IncomingCallBannerState extends State<_IncomingCallBanner> {
                           Text(
                             'Gelen arama',
                             key: const Key('incoming_call_status'),
-                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF1E9E43)),
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF1E9E43), decoration: TextDecoration.none),
                           ),
                           Text(
                             widget.roleLabel,
-                            style: const TextStyle(fontSize: 10.5, color: Color(0xFF5F6B7A)),
+                            style: const TextStyle(fontSize: 10.5, color: Color(0xFF5F6B7A), decoration: TextDecoration.none),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -259,7 +271,7 @@ class _OsBannerState extends State<_OsBanner> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 2400), () {
+    _timer = Timer(kOsBannerVisibleDuration, () {
       if (mounted) widget.onDismiss();
     });
   }
@@ -276,9 +288,9 @@ class _OsBannerState extends State<_OsBanner> {
       child: Align(
         alignment: Alignment.topCenter,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 430),
+            constraints: const BoxConstraints(maxWidth: 460),
             child: TweenAnimationBuilder<double>(
               tween: Tween(begin: -0.18, end: 0),
               duration: const Duration(milliseconds: 220),
@@ -287,44 +299,65 @@ class _OsBannerState extends State<_OsBanner> {
                 opacity: (1 + slide / 0.18).clamp(0.0, 1.0),
                 child: Transform.translate(offset: Offset(0, slide * 90), child: child),
               ),
-              child: GestureDetector(
-                key: const Key('os_banner'),
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  widget.onDismiss();
-                  widget.onTap?.call();
-                },
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF9FAFD).withValues(alpha: 0.97),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: Colors.white, width: 1.2),
-                    boxShadow: const [BoxShadow(color: Color(0x2A14213D), blurRadius: 24, offset: Offset(0, 10))],
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(color: widget.background, borderRadius: BorderRadius.circular(12)),
-                        child: Icon(widget.icon, size: 20, color: widget.foreground),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(widget.title, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF14191F)), maxLines: 1, overflow: TextOverflow.ellipsis),
-                            const SizedBox(height: 1),
-                            Text(widget.body, style: const TextStyle(fontSize: 11.5, height: 1.3, color: Color(0xFF5F6B7A)), maxLines: 2, overflow: TextOverflow.ellipsis),
-                          ],
+              child: Dismissible(
+                key: const ValueKey('os_banner_dismissible'),
+                direction: DismissDirection.up,
+                dismissThresholds: const {DismissDirection.up: 0.18},
+                resizeDuration: null,
+                onDismissed: (_) => widget.onDismiss(),
+                child: GestureDetector(
+                  key: const Key('os_banner'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    widget.onDismiss();
+                    widget.onTap?.call();
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF9FAFD).withValues(alpha: 0.97),
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: Colors.white, width: 1.2),
+                      boxShadow: const [BoxShadow(color: Color(0x3314213D), blurRadius: 28, offset: Offset(0, 12))],
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(color: widget.background, borderRadius: BorderRadius.circular(14)),
+                          child: Icon(widget.icon, size: 24, color: widget.foreground),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      const Text('şimdi', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF9AA3B2))),
-                    ],
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                widget.title,
+                                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: Color(0xFF14191F), decoration: TextDecoration.none),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                widget.body,
+                                style: const TextStyle(fontSize: 13, height: 1.3, color: Color(0xFF5F6B7A), decoration: TextDecoration.none),
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'şimdi',
+                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF9AA3B2), decoration: TextDecoration.none),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

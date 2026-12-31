@@ -65,7 +65,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
   final ValueNotifier<int> _companyView = ValueNotifier(0);
   Timer? _clockTimer;
   late final NotificationDelivery _delivery = NotificationDelivery(
-    onNotice: (notice) => _showBannerFor(notice.appId, notice.title, notice.body),
+    onNotice: (notice) => _showBannerFor(notice.appId, notice.title, notice.body, chatNpcId: notice.chatNpcId),
   );
 
   @override
@@ -182,7 +182,17 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
   }
 
   void _openNotifications() {
-    openNotificationCenter(context, session: widget.session, onOpenApp: _openTarget);
+    openNotificationCenter(
+      context,
+      session: widget.session,
+      onOpenApp: (appId, {String? chatNpcId}) {
+        if (chatNpcId != null) {
+          _openApp('whatsapp', chatNpcId: chatNpcId);
+        } else {
+          _openTarget(appId);
+        }
+      },
+    );
   }
 
   PhoneCall? _newIncomingCall(GameState before, GameState after) {
@@ -223,7 +233,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
     if (summary != null) showAppSnack(context, summary, error: !summary.contains('görüşüldü'));
   }
 
-  void _showBannerFor(String appId, String title, String body) {
+  void _showBannerFor(String appId, String title, String body, {String? chatNpcId}) {
     if (!mounted) return;
     final app = osAppById(appId);
     showOsBanner(
@@ -233,7 +243,13 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
       background: app?.background ?? AppColors.surfaceMuted,
       title: title,
       body: body,
-      onTap: () => _openTarget(appId),
+      onTap: () {
+        if (chatNpcId != null) {
+          _openApp('whatsapp', chatNpcId: chatNpcId);
+        } else {
+          _openTarget(appId);
+        }
+      },
     );
   }
 
@@ -271,9 +287,9 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
     if (nextMsgs.length > prevMsgs.length) {
       final m = nextMsgs.last;
       if (!m.fromPlayer && m.proactive && !m.read) {
-        final npc = next.content.npcsById[m.npcId];
+        final npc = next.content.npcOrUniverse(m.npcId);
         if (npc != null) {
-          _showBannerFor('whatsapp', npc.name, m.text);
+          _showBannerFor('whatsapp', npc.name, m.text, chatNpcId: m.npcId);
           return;
         }
       }

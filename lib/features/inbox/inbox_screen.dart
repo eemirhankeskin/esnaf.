@@ -72,7 +72,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      unread == 0 ? 'Bildirimlerini buradan takip et.' : '$unread mesaj seni bekliyor.',
+                      unread == 0 ? 'Bildirimlerini buradan takip et.' : '$unread bildirim seni bekliyor.',
                       style: AppText.meta,
                     ),
                   ),
@@ -108,12 +108,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 SoftCard(
                   child: SoftEmptyState(
                     icon: Icons.mark_email_read_outlined,
-                    title: 'Bu kategoride mesaj yok',
+                    title: 'Bu kategoride bildirim yok',
                     body: 'Yeni gelişmeler olduğunda bildirimler burada görünecek.',
                     action: _filter == 'all'
                         ? null
                         : SoftButton(
-                            label: 'Tüm mesajları göster',
+                            label: 'Tüm bildirimleri göster',
                             dense: true,
                             variant: SoftButtonVariant.secondary,
                             onPressed: () => setState(() => _filter = 'all'),

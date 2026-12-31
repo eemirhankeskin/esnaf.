@@ -73,13 +73,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Widget _chatsTab(GameSession session, GameContent content) {
-    final npcs = SocialOps.visibleNpcs(content, session.state);
+    final state = session.state;
+    final npcs = SocialOps.visibleNpcs(content, state);
     final categories = SocialOps.categoryOrder.where((c) => npcs.any((n) => n.category == c)).toList();
     final visible = _category == 'all' ? npcs : npcs.where((n) => n.category == _category).toList();
+    // Okunmamış ve son mesaj alan sohbetler en üstte görünür; böylece yeni gelen
+    // mesajın hangi kişiden geldiği WhattApp açılır açılmaz bulunur.
+    final lastIndex = <String, int>{};
+    for (var i = 0; i < state.social.messages.length; i++) {
+      lastIndex[state.social.messages[i].npcId] = i;
+    }
     final sorted = [...visible]..sort((a, b) {
-        final ia = SocialOps.categoryOrder.indexOf(a.category);
-        final ib = SocialOps.categoryOrder.indexOf(b.category);
-        return ia == ib ? 0 : ia.compareTo(ib);
+        final ua = state.social.unreadFor(a.id);
+        final ub = state.social.unreadFor(b.id);
+        if ((ua > 0) != (ub > 0)) return ua > 0 ? -1 : 1;
+        final ia = lastIndex[a.id] ?? -1;
+        final ib = lastIndex[b.id] ?? -1;
+        if (ia != ib) return ib.compareTo(ia);
+        final ca = SocialOps.categoryOrder.indexOf(a.category);
+        final cb = SocialOps.categoryOrder.indexOf(b.category);
+        return ca == cb ? 0 : ca.compareTo(cb);
       });
 
     return Column(
@@ -187,7 +200,12 @@ class _ChatRow extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(npc.name, style: AppText.bodyStrong.copyWith(fontSize: 15), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          child: Text(
+                            npc.name,
+                            style: AppText.bodyStrong.copyWith(fontSize: 15, decoration: TextDecoration.none),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                         const SizedBox(width: 6),
                         Text(
@@ -199,14 +217,19 @@ class _ChatRow extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 2),
-                    Text('${npc.role} · ${SocialOps.categoryLabel(npc.category)}', style: const TextStyle(fontSize: 11.5, color: Color(0xFF6E7E70)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(
+                      '${npc.role} · ${SocialOps.categoryLabel(npc.category)}',
+                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF6E7E70), decoration: TextDecoration.none),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     const SizedBox(height: 3),
                     Row(
                       children: [
                         Expanded(
                           child: Text(
                             preview,
-                            style: TextStyle(fontSize: 12.5, color: unread > 0 ? const Color(0xFF203026) : const Color(0xFF7A877C), fontWeight: unread > 0 ? FontWeight.w600 : FontWeight.w400),
+                            style: TextStyle(fontSize: 12.5, color: unread > 0 ? const Color(0xFF203026) : const Color(0xFF7A877C), fontWeight: unread > 0 ? FontWeight.w600 : FontWeight.w400, decoration: TextDecoration.none),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),

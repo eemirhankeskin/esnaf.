@@ -3,14 +3,18 @@ import 'dart:math' as math;
 
 import '../../domain/content/content_models.dart';
 import '../../domain/entities/game_state.dart';
+import 'os_banner.dart' show kOsBannerVisibleDuration;
 
 /// Yeni gün ilerlediğinde oluşan bir bildirimin balon içeriği.
 class BannerNotice {
-  const BannerNotice({required this.appId, required this.title, required this.body});
+  const BannerNotice({required this.appId, required this.title, required this.body, this.chatNpcId});
 
   final String appId;
   final String title;
   final String body;
+
+  /// WhattApp mesaj bildirimiyse açılacak sohbetin NPC kimliği.
+  final String? chatNpcId;
 }
 
 /// Yeni günün tüm mail, banka/para, mesaj ve telefon bildirimlerini
@@ -20,8 +24,8 @@ class NotificationDelivery {
     required this.onNotice,
     this.window = const Duration(minutes: 2),
     this.minDelay = const Duration(seconds: 2),
-    this.gap = const Duration(seconds: 4),
-    this.bannerDuration = const Duration(milliseconds: 2400),
+    this.gap = const Duration(seconds: 6),
+    this.bannerDuration = kOsBannerVisibleDuration,
     math.Random? random,
   }) : _random = random ?? math.Random();
 
@@ -134,9 +138,9 @@ List<BannerNotice> collectNewDayNotices({
   final prevMessageIds = before.social.messages.map((m) => m.id).toSet();
   for (final m in after.social.messages) {
     if (prevMessageIds.contains(m.id) || m.fromPlayer) continue;
-    final npc = content.npcsById[m.npcId];
+    final npc = content.npcOrUniverse(m.npcId);
     if (npc == null) continue;
-    notices.add(BannerNotice(appId: 'whatsapp', title: npc.name, body: m.text));
+    notices.add(BannerNotice(appId: 'whatsapp', title: npc.name, body: m.text, chatNpcId: m.npcId));
   }
 
   final prevInboxIds = before.inbox.map((m) => m.id).toSet();

@@ -103,6 +103,8 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
     final session = ref.watch(gameSessionProvider).valueOrNull ?? widget.session;
     final state = session.state;
     final netAssets = LedgerMath.netAssets(state);
+    final totalAssets = LedgerMath.totalAssets(state);
+    final totalLiabilities = LedgerMath.totalLiabilities(state);
 
     return ColoredBox(
       color: tarimCream,
@@ -149,12 +151,34 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                const Text('Net varlık', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFFFADCDC))),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    const Text('Net varlık', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFFFADCDC))),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      // Net varlık kırılımı: vadesiz hesaptaki para varlıklar içinde yer alır.
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          'Varlıklar ${_tl(totalAssets)} · Borçlar ${_tl(totalLiabilities)}',
+                          key: const Key('tarim_net_assets_breakdown'),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFFADCDC)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 2),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(_tl(netAssets), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white, height: 1.05)),
+                  child: Text(
+                    _tl(netAssets),
+                    key: const Key('tarim_net_assets'),
+                    style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white, height: 1.05),
+                  ),
                 ),
               ],
             ),

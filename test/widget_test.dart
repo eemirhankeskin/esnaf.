@@ -7,11 +7,13 @@ import 'package:is_simulasyonu/application/session/providers.dart';
 import 'package:is_simulasyonu/domain/commands/banking_commands.dart';
 import 'package:is_simulasyonu/domain/commands/card_commands.dart';
 import 'package:is_simulasyonu/domain/entities/finance.dart';
+import 'package:is_simulasyonu/domain/entities/social.dart';
 import 'package:is_simulasyonu/domain/commands/map_commands.dart';
 import 'package:is_simulasyonu/domain/commands/os_commands.dart';
 import 'package:is_simulasyonu/domain/engine/new_game_factory.dart';
 import 'package:is_simulasyonu/domain/map/map_travel.dart';
 import 'package:is_simulasyonu/domain/social/social_ops.dart';
+import 'package:is_simulasyonu/features/os/os_banner.dart';
 
 import 'support/fakes.dart';
 import 'test_helpers.dart';
@@ -1125,6 +1127,12 @@ void main() {
     final balance = find.byKey(const Key('tarim_demand_balance'));
     expect(balance, findsOneWidget);
     expect(tester.widget<Text>(balance).data, '100.000 TL');
+    // Vadesiz hesaptaki kredi tutarı varlıklar içinde görünür; net varlık borç düşülerek 0'dır.
+    expect(tester.widget<Text>(find.byKey(const Key('tarim_net_assets'))).data, '0 TL');
+    expect(
+      tester.widget<Text>(find.byKey(const Key('tarim_net_assets_breakdown'))).data,
+      'Varlıklar 100.000 TL · Borçlar 100.000 TL',
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -1268,6 +1276,116 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(tester.widget<Text>(find.byKey(const Key('map_tilt_label'))).data, '2B Görünüm');
     expect(perspectiveTransforms(), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Bildirim balonu: 5 sn görünür, dokununca açılır, yukarı itilince kapanır, Material atası vardır', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Yeni Oyun').first);
+    await tester.pumpAndSettle();
+    await completeStartProfile(tester);
+
+    final ctx = tester.element(find.byKey(const Key('time_widget')));
+    var tapped = false;
+    void show({VoidCallback? onTap}) => showOsBanner(
+          ctx,
+          icon: Icons.chat_bubble_rounded,
+          foreground: const Color(0xFF159A57),
+          background: const Color(0xFFDDF6E8),
+          title: 'Nermin Hanım',
+          body: 'Bu hafta sonu bir kahve içelim mi? Uzun zamandır görüşemedik.',
+          onTap: onTap,
+        );
+
+    show(onTap: () => tapped = true);
+    await tester.pump();
+    expect(find.byKey(const Key('os_banner')), findsOneWidget);
+    // Kök Overlay'de metnin sarı alt çizgiyle çizilmemesi için Material atası olmalı.
+    expect(
+      find.ancestor(of: find.byKey(const Key('os_banner')), matching: find.byType(Material)),
+      findsWidgets,
+    );
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.byKey(const Key('os_banner')), findsOneWidget, reason: 'Balon 3. saniyede hâlâ görünür olmalı');
+    await tester.tap(find.byKey(const Key('os_banner')));
+    await tester.pumpAndSettle();
+    expect(tapped, isTrue);
+    expect(find.byKey(const Key('os_banner')), findsNothing);
+
+    // Yukarı itince hemen kapanır.
+    show();
+    await tester.pump();
+    expect(find.byKey(const Key('os_banner')), findsOneWidget);
+    await tester.drag(find.byKey(const Key('os_banner')), const Offset(0, -90));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('os_banner')), findsNothing);
+
+    // Kendiliğinden kapanma süresi 5 saniyedir.
+    show();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.byKey(const Key('os_banner')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('os_banner')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('WhattApp sohbet listesi okunmamış ve yeni mesajı en üste alır', (tester) async {
+    final content = loadTestContent();
+    final initial = fundedTestGame(content, seed: 42);
+    final day = initial.currentDayNumber;
+    initial.social.messages
+      ..add(ChatMessage(id: 'm_eski', npcId: 'npc_anne', fromPlayer: false, text: 'Eski mesaj', day: day, read: true, proactive: true))
+      ..add(ChatMessage(id: 'm_yeni', npcId: 'npc_musteri_mehmet', fromPlayer: false, text: 'Yeni mesaj', day: day, read: false, proactive: true));
+    final repo = MemoryGameRepository();
+    await repo.createSlot(slotId: 1, name: 'Sohbet Sırası', initialState: initial);
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Devam Et').first);
+    await tester.pumpAndSettle();
+    await openApp(tester, 'whatsapp');
+    final mehmet = find.byKey(const Key('chat_row_npc_musteri_mehmet'));
+    final anne = find.byKey(const Key('chat_row_npc_anne'));
+    expect(mehmet, findsOneWidget);
+    expect(anne, findsOneWidget);
+    expect(tester.getTopLeft(mehmet).dy, lessThan(tester.getTopLeft(anne).dy));
+    expect(find.text('Yeni mesaj'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('WhattApp mesaj balonuna basınca doğrudan o sohbet açılır', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Yeni Oyun').first);
+    await tester.pumpAndSettle();
+    await completeStartProfile(tester);
+
+    for (var day = 0; day < 3; day++) {
+      await advanceOneDay(tester);
+      final reject = find.byKey(const Key('incoming_call_reject'));
+      if (reject.evaluate().isNotEmpty) {
+        await tester.tap(reject);
+        await tester.pumpAndSettle();
+      }
+    }
+    final incoming = repo.slots[1]!.state.social.messages
+        .firstWhere((m) => m.npcId == 'npc_anne' && m.proactive && !m.read);
+    var found = false;
+    for (var second = 0; second < 120 && !found; second++) {
+      await tester.pump(const Duration(seconds: 1));
+      final banner = find.byKey(const Key('os_banner'));
+      if (banner.evaluate().isEmpty) continue;
+      final hasTitle = find.descendant(of: banner, matching: find.text('Nermin Hanım')).evaluate().isNotEmpty;
+      final hasBody = find.descendant(of: banner, matching: find.text(incoming.text)).evaluate().isNotEmpty;
+      if (hasTitle && hasBody) found = true;
+    }
+    expect(found, isTrue, reason: 'Nermin Hanım mesaj balonu gelmeli');
+    await tester.tap(find.byKey(const Key('os_banner')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Gündem:'), findsOneWidget);
+    expect(find.text(incoming.text), findsOneWidget);
+    expect(repo.slots[1]!.state.social.unreadFor('npc_anne'), 0);
     expect(tester.takeException(), isNull);
   });
 }

@@ -11,7 +11,7 @@ import 'os_app_registry.dart';
 Future<void> openNotificationCenter(
   BuildContext context, {
   required GameSession session,
-  required ValueChanged<String> onOpenApp,
+  required void Function(String appId, {String? chatNpcId}) onOpenApp,
 }) {
   return showGeneralDialog<void>(
     context: context,
@@ -23,9 +23,9 @@ Future<void> openNotificationCenter(
       session: session,
       dateLabel: (day) => session.clock.shortDateForDayNumber(day),
       onClose: () => Navigator.of(dialogContext).pop(),
-      onOpenApp: (appId) {
+      onOpenApp: (appId, {String? chatNpcId}) {
         Navigator.of(dialogContext).pop();
-        onOpenApp(appId);
+        onOpenApp(appId, chatNpcId: chatNpcId);
       },
     ),
     transitionBuilder: (_, animation, _, child) {
@@ -50,6 +50,7 @@ class _NotifEntry {
     required this.read,
     this.inboxId,
     this.notificationId,
+    this.chatNpcId,
     this.rank = 1,
   });
 
@@ -60,6 +61,7 @@ class _NotifEntry {
   final bool read;
   final String? inboxId;
   final String? notificationId;
+  final String? chatNpcId;
   final int rank;
 }
 
@@ -76,7 +78,7 @@ class NotificationCenterOverlay extends ConsumerWidget {
 
   final GameSession session;
   final VoidCallback onClose;
-  final ValueChanged<String> onOpenApp;
+  final void Function(String appId, {String? chatNpcId}) onOpenApp;
   final String Function(int day) dateLabel;
 
   @override
@@ -90,10 +92,11 @@ class NotificationCenterOverlay extends ConsumerWidget {
       for (final m in s.social.messages.where((m) => !m.fromPlayer).toList().reversed.take(12))
         _NotifEntry(
           appId: 'whatsapp',
-          title: session.content.npcsById[m.npcId]?.name ?? 'Mesaj',
+          title: session.content.npcOrUniverse(m.npcId)?.name ?? 'Mesaj',
           body: m.text,
           day: m.day,
           read: m.read || m.fromPlayer,
+          chatNpcId: m.npcId,
           rank: 1,
         ),
     ]..sort((a, b) {
@@ -165,7 +168,7 @@ class NotificationCenterOverlay extends ConsumerWidget {
                                   await ref.read(gameSessionProvider.notifier).markRead(entry.inboxId!);
                                 }
                                 onClose();
-                                onOpenApp(entry.appId);
+                                onOpenApp(entry.appId, chatNpcId: entry.chatNpcId);
                               },
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
@@ -189,7 +192,12 @@ class NotificationCenterOverlay extends ConsumerWidget {
                                           Row(
                                             children: [
                                               Expanded(
-                                                child: Text(entry.title, style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                                child: Text(
+                                                  entry.title,
+                                                  style: AppText.bodyStrong.copyWith(decoration: TextDecoration.none),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
                                               ),
                                               const SizedBox(width: 8),
                                               Text(dateLabel(entry.day == 0 ? 1 : entry.day), style: AppText.small.copyWith(color: AppColors.textMuted)),
@@ -200,7 +208,12 @@ class NotificationCenterOverlay extends ConsumerWidget {
                                             ],
                                           ),
                                           const SizedBox(height: 2),
-                                          Text(entry.body, style: AppText.small.copyWith(height: 1.35), maxLines: 2, overflow: TextOverflow.ellipsis),
+                                          Text(
+                                            entry.body,
+                                            style: AppText.small.copyWith(height: 1.35, decoration: TextDecoration.none),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
                                         ],
                                       ),
                                     ),

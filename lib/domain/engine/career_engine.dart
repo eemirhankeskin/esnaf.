@@ -96,7 +96,7 @@ abstract final class CareerEngine {
       state,
       appId: 'isim',
       title: 'Ek mesai teklifi',
-      body: '${job.employer}: Bugün $minutes dk ek mesaiye çıkar mısın? Ek ücret ${formatMoney(pay, whole: true)}.',
+      body: '${job.employer} · ${job.title}: Bugün $minutes dk ek mesai teklif ediliyor. Ek ücret ${formatMoney(pay, whole: true)}.',
     );
     pushMessage(
       state,

@@ -6,9 +6,11 @@ import '../content/content_models.dart';
 import '../entities/contracts.dart';
 import '../entities/finance.dart';
 import '../entities/game_state.dart';
+import '../entities/social.dart';
 import '../finance/ledger.dart';
 import '../phone/phone_ops.dart';
 import '../realestate/property_market.dart';
+import '../social/social_ops.dart';
 import 'message_sink.dart';
 
 /// Sahibi.com ilan pazarı: oyuncunun yayındaki ilanlarına deterministik
@@ -124,6 +126,23 @@ abstract final class ListingMarketEngine {
         kind: listing.kind,
         amountKurus: offerKurus,
         day: targetDay,
+      ),
+    );
+    // Alıcı/kiracı adayı teklifini WhattApp üzerinden de yazar; kişisel mesaj
+    // trafiği yalnızca WhattApp'ta görünür.
+    SocialOps.ensureNpc(state, npc);
+    SocialOps.appendMessage(
+      state,
+      ChatMessage(
+        id: state.allocateId('chat'),
+        npcId: npc.id,
+        fromPlayer: false,
+        text: listing.kind == 'kira'
+            ? 'Merhaba, ${property.name} ilanınız için aylık ${formatMoney(offerKurus, whole: true)} teklif vermek istiyorum. Uygun olursa anlaşabiliriz.'
+            : 'Merhaba, ${property.name} için ${formatMoney(offerKurus, whole: true)} teklif veriyorum. İlgilenirseniz sevinirim.',
+        day: targetDay,
+        read: false,
+        proactive: true,
       ),
     );
     PhoneOps.pushNotification(
