@@ -984,6 +984,10 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         (s, c, _) => MessageActionCommands.executeChatAction(base: s, content: c, npcId: npcId, messageId: messageId),
       );
 
+  Future<CommandResult> meetNpc(String npcId) => _mutate(
+        (s, c, _) => SocialCommands.meetNpc(base: s, content: c, npcId: npcId),
+      );
+
   Future<CommandResult> sendChatMessage(String npcId, String optionId) => _mutate(
         (s, c, _) => SocialCommands.sendChatMessage(base: s, content: c, npcId: npcId, optionId: optionId),
       );

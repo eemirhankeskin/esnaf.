@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -633,18 +635,111 @@ Future<T?> showSoftSheet<T>({required BuildContext context, required WidgetBuild
   );
 }
 
+OverlayEntry? _activeAppToast;
+
+/// Alt kısımda, dokunuşları engellemeyen, yumuşak gölgeli koyu bilgi balonu.
 void showAppSnack(BuildContext context, String message, {bool error = false}) {
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  if (messenger == null) return;
-  messenger.clearSnackBars();
-  messenger.showSnackBar(
-    SnackBar(
-      backgroundColor: error ? AppColors.danger : AppColors.text,
-      content: Text(message, maxLines: 4, overflow: TextOverflow.ellipsis),
-      duration: Duration(seconds: error ? 3 : 2),
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 172),
+  final overlay = Overlay.maybeOf(context);
+  if (overlay == null) return;
+  final old = _activeAppToast;
+  if (old != null && old.mounted) old.remove();
+  _activeAppToast = null;
+  late OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (ctx) => Positioned(
+      left: 18,
+      right: 18,
+      bottom: 10,
+      child: IgnorePointer(
+        child: SafeArea(
+          top: false,
+          child: _AppToast(
+            message: message,
+            error: error,
+            onDone: () {
+              if (entry.mounted) entry.remove();
+              if (identical(_activeAppToast, entry)) _activeAppToast = null;
+            },
+          ),
+        ),
+      ),
     ),
   );
+  _activeAppToast = entry;
+  overlay.insert(entry);
+}
+
+class _AppToast extends StatefulWidget {
+  const _AppToast({required this.message, required this.error, required this.onDone});
+  final String message;
+  final bool error;
+  final VoidCallback onDone;
+
+  @override
+  State<_AppToast> createState() => _AppToastState();
+}
+
+class _AppToastState extends State<_AppToast> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(Duration(seconds: widget.error ? 3 : 2), () {
+      if (mounted) widget.onDone();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = widget.error ? const Color(0xFFFFB4AE) : const Color(0xFF8FE8BA);
+    final base = widget.error ? const Color(0xFF8E2A25) : const Color(0xFF1B2635);
+    return Container(
+      key: const Key('app_toast'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [base, Color.lerp(base, Colors.black, 0.28)!],
+        ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        boxShadow: const [
+          BoxShadow(color: Color(0x3D0E1B2C), blurRadius: 18, offset: Offset(0, 8)),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(color: accent.withValues(alpha: 0.18), shape: BoxShape.circle),
+            child: Icon(
+              widget.error ? Icons.error_outline_rounded : Icons.check_rounded,
+              color: accent,
+              size: 17,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              widget.message,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.3),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 Future<bool> showConfirmDialog(

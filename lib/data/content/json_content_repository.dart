@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../domain/content/content_models.dart';
 import '../../domain/repositories/game_repositories.dart';
+import 'npc_excel_parser.dart';
 
 /// İçerik JSON dosyalarını paket varlıklarından yükler ve tek seferlik önbelleğe alır.
 class JsonContentRepository implements ContentRepository {
@@ -48,7 +49,18 @@ class JsonContentRepository implements ContentRepository {
       maps[file] = Map<String, dynamic>.from(decoded);
     }
 
+    List<NpcDef> universeNpcs = const [];
+    try {
+      final data = await _bundle.load('assets/data/npc_universe.xlsx');
+      universeNpcs = parseNpcUniverseXlsx(
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+      );
+    } catch (_) {
+      // Excel evreni yoksa/bozuksa çekirdek içerik yine çalışır.
+    }
+
     final content = GameContent.fromMaps(
+      universeNpcs: universeNpcs,
       balance: maps['balance']!,
       categories: maps['categories']!,
       products: maps['products']!,

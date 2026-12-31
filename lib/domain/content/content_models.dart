@@ -570,11 +570,40 @@ class NpcDef {
         bio = j['bio'] as String,
         personality = ((j['personality'] as List?) ?? const []).cast<String>(),
         linkedId = j['linkedId'] as String?,
+        firstName = j['firstName'] as String? ?? '',
+        lastName = j['lastName'] as String? ?? '',
+        phone = j['phone'] as String? ?? '',
+        occupationGroup = j['occupationGroup'] as String? ?? '',
+        brand = j['brand'] as String? ?? '',
         birthdayMonth = _i(j, 'birthdayMonth', 0),
         birthdayDay = _i(j, 'birthdayDay', 0),
         defaultTrust = _i(j, 'defaultTrust', 50),
         defaultRelationship = _i(j, 'defaultRelationship', 50),
         defaultLoyalty = _i(j, 'defaultLoyalty', 50);
+
+  /// Excel'den üretilen evren NPC'si (tanımadığınız bir kişi; tanışınca
+  /// sosyal duruma eklenir).
+  NpcDef.universe({
+    required this.id,
+    required this.firstName,
+    required this.lastName,
+    required String occupation,
+    required this.occupationGroup,
+    required this.brand,
+    required this.phone,
+    required String story,
+  })  : name = '$firstName $lastName'.trim(),
+        category = 'tanidik',
+        dialogueKind = 'tanidik',
+        role = occupation,
+        bio = story,
+        personality = const [],
+        linkedId = null,
+        birthdayMonth = 0,
+        birthdayDay = 0,
+        defaultTrust = 40,
+        defaultRelationship = 35,
+        defaultLoyalty = 30;
 
   final String id;
   final String name;
@@ -584,6 +613,13 @@ class NpcDef {
   final String bio;
   final List<String> personality;
   final String? linkedId;
+
+  /// Excel evreninden gelenlerde ayrı ad/soyad, telefon, meslek grubu ve marka.
+  final String firstName;
+  final String lastName;
+  final String phone;
+  final String occupationGroup;
+  final String brand;
 
   /// Doğum günü (ay 1–12, gün 1–31); 0 ise tanımlı değil.
   final int birthdayMonth;
@@ -695,10 +731,13 @@ class GameContent {
     required this.newGame,
     required this.npcs,
     required this.cars,
+    List<NpcDef>? universeNpcs,
     List<JobDef>? jobs,
     List<BuildingDef>? buildings,
     List<StockDef>? stocks,
-  })  : brands = brands ?? const [],
+  })  : universeNpcs = universeNpcs ?? const [],
+        universeById = {for (final n in (universeNpcs ?? const <NpcDef>[])) n.id: n},
+        brands = brands ?? const [],
         stocks = stocks ?? [],
         jobs = jobs ?? [],
         buildings = buildings ?? [],
@@ -735,6 +774,10 @@ class GameContent {
   final List<String> names;
   final NewGameConfig newGame;
   final List<NpcDef> npcs;
+
+  /// Excel'den yüklenen 5000 kişilik NPC evreni (başta hiçbiriyle tanışık değiliz).
+  final List<NpcDef> universeNpcs;
+  final Map<String, NpcDef> universeById;
   final CarsConfig cars;
   final List<JobDef> jobs;
   final List<BuildingDef> buildings;
@@ -775,6 +818,9 @@ class GameContent {
   SupplierOfferDef offer(String id) => offersById[id]!;
   BankDef bank(String id) => banksById[id]!;
   NpcDef npc(String id) => npcsById[id]!;
+
+  /// Çekirdek NPC'ler veya Excel evreninden NPC arar.
+  NpcDef? npcOrUniverse(String id) => npcsById[id] ?? universeById[id];
   CarDef car(String id) => carsById[id]!;
   JobDef job(String id) => jobsById[id]!;
   LocationDef location(String id) => locationsById[id]!;
@@ -893,6 +939,7 @@ class GameContent {
     Map<String, dynamic>? cars,
     Map<String, dynamic>? jobs,
     Map<String, dynamic>? buildings,
+    List<NpcDef>? universeNpcs,
   }) {
     final balanceConfig = BalanceConfig.fromJson(balance);
     final bakeryConfig = BakeryConfig.fromJson(bakery);
@@ -999,6 +1046,7 @@ class GameContent {
       jobs: jobList,
       buildings: buildingList,
       stocks: stockList,
+      universeNpcs: universeNpcs,
     );
     content.validate();
     return content;

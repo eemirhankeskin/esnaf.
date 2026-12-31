@@ -73,8 +73,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Widget _chatsTab(GameSession session, GameContent content) {
-    final categories = SocialOps.categoryOrder.where((c) => content.npcs.any((n) => n.category == c)).toList();
-    final visible = _category == 'all' ? content.npcs : content.npcs.where((n) => n.category == _category).toList();
+    final npcs = SocialOps.visibleNpcs(content, session.state);
+    final categories = SocialOps.categoryOrder.where((c) => npcs.any((n) => n.category == c)).toList();
+    final visible = _category == 'all' ? npcs : npcs.where((n) => n.category == _category).toList();
     final sorted = [...visible]..sort((a, b) {
         final ia = SocialOps.categoryOrder.indexOf(a.category);
         final ib = SocialOps.categoryOrder.indexOf(b.category);
@@ -323,7 +324,8 @@ class _ContactsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = session.content;
-    final categories = SocialOps.categoryOrder.where((c) => content.npcs.any((n) => n.category == c)).toList();
+    final npcs = SocialOps.visibleNpcs(content, session.state);
+    final categories = SocialOps.categoryOrder.where((c) => npcs.any((n) => n.category == c)).toList();
     return ListView(
       padding: const EdgeInsets.only(bottom: 20),
       children: [
@@ -331,9 +333,9 @@ class _ContactsTab extends StatelessWidget {
           Container(
             color: waBg,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-            child: Text('${SocialOps.categoryLabel(c)} · ${content.npcs.where((n) => n.category == c).length}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: waGreen)),
+            child: Text('${SocialOps.categoryLabel(c)} · ${npcs.where((n) => n.category == c).length}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: waGreen)),
           ),
-          for (final npc in content.npcs.where((n) => n.category == c))
+          for (final npc in npcs.where((n) => n.category == c))
             Builder(builder: (context) {
               final palette = avatarPalette(npc.id);
               return Material(
@@ -352,7 +354,7 @@ class _ContactsTab extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(npc.name, style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
-                              Text(npc.role, style: AppText.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(npc.phone.isEmpty ? npc.role : '${npc.role} · ${npc.phone}', style: AppText.small, maxLines: 1, overflow: TextOverflow.ellipsis),
                             ],
                           ),
                         ),

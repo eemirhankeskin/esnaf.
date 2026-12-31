@@ -94,6 +94,8 @@ abstract final class DialogueEngine {
         return _landlordOptions(state, content, def, day);
       case 'mechanic':
         return _mechanicOptions(state, content, def, day);
+      case 'tanidik':
+        return _acquaintanceOptions(def, day);
       default:
         return [
           DialogueOption(
@@ -105,6 +107,47 @@ abstract final class DialogueEngine {
           ),
         ];
     }
+  }
+
+  static List<DialogueOption> _acquaintanceOptions(NpcDef def, int day) {
+    final job = def.role.isEmpty ? 'İşler' : def.role;
+    return [
+      DialogueOption(
+        id: 'hal',
+        label: 'Nasılsın?',
+        playerText: 'Merhaba, nasılsın?',
+        replyText: _pick([
+          'İyiyim, teşekkür ederim. Sen nasılsın?',
+          'Fena değilim, gün koşturmacayla geçiyor. Sen nasılsın?',
+          'İyiyim, iyi ki sordun. Sen nasılsın?',
+        ], def, day, 21),
+        relationshipDelta: 1,
+      ),
+      DialogueOption(
+        id: 'isler',
+        label: 'İşler nasıl?',
+        playerText: 'İşler nasıl gidiyor?',
+        replyText: _pick([
+          '$job işi güzel gidiyor; bu aralar yoğunum ama seviyorum.',
+          '$job olarak çalışıyorum; fena değil, idare ediyoruz.',
+          '$job işiyle uğraşıyorum işte; bazen yorucu ama alıştım.',
+        ], def, day, 22),
+        relationshipDelta: 2,
+        trustDelta: 1,
+      ),
+      DialogueOption(
+        id: 'hikaye',
+        label: 'Biraz kendinden bahset',
+        playerText: 'Bana biraz kendinden bahseder misin?',
+        replyText: def.bio.isEmpty
+            ? 'Anlatacak çok şey var; tanıştıkça öğrenirsin.'
+            : '${def.bio} Vaktin olursa daha neler anlatırım.',
+        relationshipDelta: 2,
+        trustDelta: 2,
+        cooldownDays: 3,
+        memory: 'Sana hikâyesini anlattı.',
+      ),
+    ];
   }
 
   static String _pick(List<String> options, NpcDef def, int day, int salt) {

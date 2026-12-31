@@ -11,6 +11,7 @@ import 'package:is_simulasyonu/domain/commands/map_commands.dart';
 import 'package:is_simulasyonu/domain/commands/os_commands.dart';
 import 'package:is_simulasyonu/domain/engine/new_game_factory.dart';
 import 'package:is_simulasyonu/domain/map/map_travel.dart';
+import 'package:is_simulasyonu/domain/social/social_ops.dart';
 
 import 'support/fakes.dart';
 import 'test_helpers.dart';
@@ -1046,6 +1047,54 @@ void main() {
     expect(after.time.dayIndex, 1);
     expect(after.reports, isNotEmpty);
     await drainDayDelivery(tester);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Telefonda tanışılan evren NPC’si rehberde ve WhattApp’ta görünür; ondan önce mesaj atılamaz', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Yeni Oyun').first);
+    await tester.pumpAndSettle();
+    await completeStartProfile(tester);
+    final container = ProviderScope.containerOf(tester.element(find.byType(IsletmeApp)));
+    final session = container.read(gameSessionProvider).value!;
+    final stranger = SocialOps.strangers(session.content, session.state).first;
+    expect(container.read(gameSessionProvider).value!.state.social.npcs.containsKey(stranger.id), isFalse);
+
+    await tester.tap(find.byKey(const Key('dock_app_phone')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('phone_tab_contacts')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(Key('contact_${stranger.id}')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('phone_meet_people_button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('meet_people_sheet')), findsOneWidget);
+    expect(find.textContaining(stranger.phone), findsWidgets);
+    await tester.tap(find.byKey(Key('meet_npc_${stranger.id}')));
+    await tester.pumpAndSettle();
+    expect(container.read(gameSessionProvider).value!.state.social.npcs.containsKey(stranger.id), isTrue);
+
+    await tester.tapAt(const Offset(195, 24));
+    await tester.pumpAndSettle();
+    final contact = find.byKey(Key('contact_${stranger.id}'));
+    await tester.scrollUntilVisible(
+      contact,
+      120,
+      scrollable: find.descendant(of: find.byKey(const Key('phone_contacts_list')), matching: find.byType(Scrollable)),
+    );
+    await tester.pumpAndSettle();
+    expect(contact, findsOneWidget);
+    await tester.tap(contact);
+    await tester.pumpAndSettle();
+    expect(find.text(stranger.name), findsWidgets);
+    await tester.tap(find.byKey(Key('whatsapp_from_contact_${stranger.id}')));
+    await tester.pumpAndSettle();
+    expect(find.text(stranger.name), findsWidgets);
+    expect(find.byKey(const Key('chat_option_hal')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('chat_option_hal')));
+    await tester.pumpAndSettle();
+    expect(container.read(gameSessionProvider).value!.state.social.messages.any((m) => m.npcId == stranger.id), isTrue);
     expect(tester.takeException(), isNull);
   });
 }

@@ -138,11 +138,34 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     final session = ref.watch(gameSessionProvider).valueOrNull;
     if (session == null) return const SizedBox.shrink();
     final content = session.content;
-    final def = content.npcsById[widget.npcId];
+    final def = SocialOps.npcDef(content, widget.npcId);
     if (def == null) {
       return const Scaffold(backgroundColor: Colors.white, body: Center(child: Text('Kişi bulunamadı.', style: AppText.meta)));
     }
     final state = session.state;
+    if (!SocialOps.isMet(state, content, def.id)) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFE9F1EA),
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                key: const Key('chat_not_met'),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.lock_outline_rounded, size: 42, color: Colors.grey.shade600),
+                  const SizedBox(height: 10),
+                  Text('${def.name} ile henüz tanışmadın', style: AppText.cardTitle, textAlign: TextAlign.center),
+                  const SizedBox(height: 6),
+                  const Text('Mesaj atabilmek için önce biriyle tanışman gerek.', style: AppText.meta, textAlign: TextAlign.center),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     final clock = session.clock;
     final npc = SocialOps.viewNpc(state, def);
     final messages = state.social.messagesFor(def.id);

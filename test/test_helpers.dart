@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:is_simulasyonu/domain/commands/bank_commands.dart';
 import 'package:is_simulasyonu/domain/commands/contract_commands.dart';
+import 'package:is_simulasyonu/data/content/npc_excel_parser.dart';
 import 'package:is_simulasyonu/domain/commands/market_commands.dart';
 import 'package:is_simulasyonu/domain/content/content_models.dart';
 import 'package:is_simulasyonu/domain/engine/daily_simulation.dart';
@@ -12,6 +13,16 @@ import 'package:is_simulasyonu/domain/engine/new_game_factory.dart';
 import 'package:is_simulasyonu/domain/entities/finance.dart';
 import 'package:is_simulasyonu/domain/entities/game_state.dart';
 import 'package:is_simulasyonu/domain/realestate/property_market.dart';
+
+List<NpcDef>? _testUniverseCache;
+
+List<NpcDef> _loadTestUniverse() {
+  final cached = _testUniverseCache;
+  if (cached != null) return cached;
+  final file = File('assets/data/npc_universe.xlsx');
+  if (!file.existsSync()) return _testUniverseCache = const [];
+  return _testUniverseCache = parseNpcUniverseXlsx(file.readAsBytesSync());
+}
 
 /// Testlerde gerçek JSON içerik dosyalarını doğrudan diskten okur.
 GameContent loadTestContent() {
@@ -21,6 +32,7 @@ GameContent loadTestContent() {
   }
 
   return GameContent.fromMaps(
+    universeNpcs: _loadTestUniverse(),
     balance: read('balance'),
     categories: read('categories'),
     products: read('products'),

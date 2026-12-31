@@ -13,14 +13,43 @@ import 'command_outcome.dart';
 
 /// Sohbet ve yaşam aktiviteleri. Muhasebe etkisi yoktur; yalnızca sosyal durum değişir.
 abstract final class SocialCommands {
+  /// Henüz tanışılmamış evren NPC'siyle tanışır; sosyal durumda kaydını
+  /// oluşturur. Artık mesajlaşılabilir ve kişilerde görünür.
+  static CommandOutcome meetNpc({
+    required GameState base,
+    required GameContent content,
+    required String npcId,
+  }) {
+    final def = content.universeById[npcId];
+    if (def == null) throw const GameException('Kişi bulunamadı.');
+    if (base.social.npcs.containsKey(npcId)) {
+      throw const GameException('Bu kişiyle zaten tanışıyorsun.');
+    }
+    final state = nextRevisionState(base);
+    final npc = SocialOps.ensureNpc(state, def);
+    final day = state.currentDayNumber;
+    npc.lastInteractionDay = day;
+    npc.relationship = (npc.relationship + 2).clamp(0, 100);
+    npc.addMemory(NpcMemory(day: day, text: '${def.name} ile tanıştınız.', kind: 'meet', importance: 45));
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(
+      state: state,
+      journal: const [],
+      message: '${def.name} ile tanıştın. Artık mesaj atabilirsin.',
+    );
+  }
+
   static CommandOutcome sendChatMessage({
     required GameState base,
     required GameContent content,
     required String npcId,
     required String optionId,
   }) {
-    final def = content.npcsById[npcId];
+    final def = SocialOps.npcDef(content, npcId);
     if (def == null) throw const GameException('Kişi bulunamadı.');
+    if (!SocialOps.isMet(base, content, npcId)) {
+      throw const GameException('Bu kişiyle henüz tanışmadın. Önce tanışman gerek.');
+    }
     final option = DialogueEngine.optionById(state: base, content: content, def: def, optionId: optionId);
     if (option == null) {
       throw const GameException('Bu konu şu an uygun değil; biraz zaman geçmesini bekleyebilirsin.');
