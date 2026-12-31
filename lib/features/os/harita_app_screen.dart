@@ -1992,7 +1992,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
           children: [
             Text(poi.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1F2A21))),
             const SizedBox(height: 4),
-            const Text('Menü · Sipariş ~15 dk içinde hazır olur (60× eylem)', style: TextStyle(fontSize: 11.5, color: Color(0xFF6E7B6E))),
+            const Text('Menü · Sipariş ~15 dk içinde hazır olur (x2 hız)', style: TextStyle(fontSize: 11.5, color: Color(0xFF6E7B6E))),
             const SizedBox(height: 10),
             for (final item in items)
               Padding(
@@ -2389,7 +2389,6 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
     final time = session.state.time;
     final wm = session.state.worldMap;
     final inAction = time.isAction;
-    final actionSpeed = time.timeMode == 'normal' ? 1 : 60;
     final activeRoute = wm.activeRoute;
     final activePath = activeRoute != null ? _activePathFor(activeRoute) : null;
     final traveling = activeRoute != null && activePath != null && time.activeActionId?.startsWith('travel:') == true;
@@ -2768,7 +2767,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
                                     showAppSnack(context, result.message, error: !result.ok);
                                   },
                             style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1C8F7A), foregroundColor: Colors.white, disabledBackgroundColor: const Color(0xFFB7C7C0), minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 14)),
-                            child: Text(inAction ? '$actionSpeed× yolda' : 'Yola Çık', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                            child: Text(inAction ? 'x2 yolda' : 'Yola Çık', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
                           ),
                         ],
                       ),

@@ -130,17 +130,15 @@ void main() {
     expect(find.byKey(const Key('dock_app_safari')), findsOneWidget);
     expect(find.byKey(const Key('time_widget')), findsOneWidget);
     expect(find.byKey(const Key('time_speed_button')), findsOneWidget);
-    // Zaman widget'ında 1×, 60× ve 600× hızları x1, x2, x3 olarak yazılır.
+    // Zaman widget'ında en yüksek hız x2'dir; x1 → x2 → x1 döngüsü vardır.
     expect(find.text('x1'), findsOneWidget);
     await tester.tap(find.byKey(const Key('time_speed_button')));
     await tester.pump();
     expect(find.text('x2'), findsOneWidget);
     await tester.tap(find.byKey(const Key('time_speed_button')));
     await tester.pump();
-    expect(find.text('x3'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('time_speed_button')));
-    await tester.pump();
     expect(find.text('x1'), findsOneWidget);
+    expect(find.text('x3'), findsNothing);
     expect(find.byKey(const Key('home_page_dot_1')), findsOneWidget);
     expect(repo.slots.length, 1);
 

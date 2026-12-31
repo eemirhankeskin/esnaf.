@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/session/providers.dart';
+import '../../application/session/time_flow.dart';
 import '../../core/theme/app_theme.dart';
+import '../../domain/commands/time_commands.dart';
 
 /// iOS benzeri uygulama çerçevesi: renkli durum çubuğu + uygulama başlığı, içerik ve
 /// altta ana ekrana dönüş için tutamaç (home indicator).
@@ -67,7 +69,7 @@ class PhoneAppFrame extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: Text(
-                    '${time.timeMode == 'normal' ? 1 : 60}× · ${time.actionLabel} · ${time.remainingActionMinutes} dk',
+                    '${timeSpeedLabel(time.timeMode == 'normal' ? 1 : TimeCommands.actionSpeed)} · ${time.actionLabel} · ${time.remainingActionMinutes} dk',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: headerForeground.withValues(alpha: 0.95)),

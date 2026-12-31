@@ -123,7 +123,7 @@ class _OsHomeScreenState extends ConsumerState<OsHomeScreen> {
                               borderRadius: BorderRadius.circular(99),
                             ),
                             child: Text(
-                              '${time.timeMode == 'normal' ? 1 : 60}× · ${time.actionLabel}',
+                              '${timeSpeedLabel(time.timeMode == 'normal' ? 1 : 60)} · ${time.actionLabel}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: AppColors.text.withValues(alpha: 0.82)),
