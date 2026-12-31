@@ -100,7 +100,7 @@ class _TarimBankAppScreenState extends ConsumerState<TarimBankAppScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final session = widget.session;
+    final session = ref.watch(gameSessionProvider).valueOrNull ?? widget.session;
     final state = session.state;
     final netAssets = LedgerMath.netAssets(state);
 

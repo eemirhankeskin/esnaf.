@@ -85,7 +85,7 @@ class _BankAppScreenState extends ConsumerState<BankAppScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final session = widget.session;
+    final session = ref.watch(gameSessionProvider).valueOrNull ?? widget.session;
     final content = session.content;
     final state = session.state;
     final bank = content.banksById[widget.bankId];

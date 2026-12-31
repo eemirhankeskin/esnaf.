@@ -5,9 +5,11 @@ import '../../application/session/game_session.dart';
 import '../../application/session/providers.dart';
 import '../../core/game_clock.dart';
 import '../../core/theme/app_theme.dart';
+import '../../domain/commands/time_commands.dart';
 import '../../domain/entities/social.dart';
 import '../../domain/social/social_ops.dart';
 import '../chat/chat_thread_screen.dart';
+import '../os/os_router.dart';
 import '../shared/soft_widgets.dart';
 
 /// Yaşam sekmesi: oyuncunun enerjisi, morali, sosyal ihtiyacı, günlük zaman blokları
@@ -34,12 +36,32 @@ class _LifeScreenState extends ConsumerState<LifeScreen> {
     showAppSnack(context, result.message, error: !result.ok);
   }
 
+  void _findHome(GameSession session) {
+    final content = session.content;
+    final candidates = content.buildings.where((b) => b.kind == 'ev' || b.kind == 'daire').toList();
+    if (candidates.isEmpty) return;
+    candidates.sort((a, b) {
+      final da = (a.lat - 40.99).abs() + (a.lon - 29.03).abs();
+      final db = (b.lat - 40.99).abs() + (b.lon - 29.03).abs();
+      return da.compareTo(db);
+    });
+    final home = candidates.first;
+    OsRouter.openMap(MapOpenTarget(
+      id: home.id,
+      name: home.name,
+      lat: home.lat,
+      lon: home.lon,
+      isBuilding: true,
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final session = widget.session;
+    final session = ref.watch(gameSessionProvider).valueOrNull ?? widget.session;
     final s = session.state;
     final content = session.content;
     final clock = session.clock;
+    final home = TimeCommands.homeFor(s, content);
     final player = s.social.player;
     final upcoming = clock.dateForUpcoming(s.day);
     final closeNpcs = content.npcs.where((n) => n.category == 'aile' || n.category == 'sosyal').toList();
@@ -166,6 +188,42 @@ class _LifeScreenState extends ConsumerState<LifeScreen> {
                       expand: true,
                       onPressed: busy || s.time.isAction ? null : _sleep,
                     ),
+                    if (home == null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        key: const Key('home_required_card'),
+                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                        decoration: BoxDecoration(color: AppColors.warningSoft, borderRadius: BorderRadius.circular(14)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(Icons.home_work_outlined, size: 17, color: AppColors.warning),
+                                SizedBox(width: 7),
+                                Expanded(
+                                  child: Text(
+                                    'Evsizsin. Uyuyabilmek için haritadan bir ev kiralamalı ya da satın almalısın.',
+                                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.warning, height: 1.35),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            SoftButton(
+                              key: const Key('open_home_map_button'),
+                              label: 'Ev Kirala / Satın Al',
+                              icon: Icons.map_outlined,
+                              dense: true,
+                              variant: SoftButtonVariant.secondary,
+                              expand: true,
+                              onPressed: () => _findHome(session),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

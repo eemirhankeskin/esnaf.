@@ -151,6 +151,8 @@ void main() {
     expect(find.text('Bugün'), findsOneWidget);
     expect(find.text('Kalan zaman'), findsOneWidget);
     expect(find.text('Yakınların'), findsOneWidget);
+    expect(find.byKey(const Key('home_required_card')), findsOneWidget);
+    expect(find.byKey(const Key('open_home_map_button')), findsOneWidget);
     await tester.tap(find.byKey(const Key('rest_at_home_button')));
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.social.player.timeSlotsLeft, 3);
@@ -1095,6 +1097,34 @@ void main() {
     await tester.tap(find.byKey(const Key('chat_option_hal')));
     await tester.pumpAndSettle();
     expect(container.read(gameSessionProvider).value!.state.social.messages.any((m) => m.npcId == stranger.id), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('bankada kredi çekilince vadesiz hesap bakiyesi ekranda anında güncellenir', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Yeni Oyun').first);
+    await tester.pumpAndSettle();
+    await completeStartProfile(tester);
+
+    await openApp(tester, 'bank');
+    await tester.tap(find.text('Kredi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kredi Al'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kuruluş Kredisi'), findsOneWidget);
+    await tester.ensureVisible(find.text('Krediyi Kullan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Krediyi Kullan'));
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.banking.demandOf('bank_tarim'), 10000000);
+
+    // Sheet kapandıktan sonra ekran yeniden açılmadan bakiye görünmeli.
+    await tester.tap(find.text('Özet'));
+    await tester.pumpAndSettle();
+    final balance = find.byKey(const Key('tarim_demand_balance'));
+    expect(balance, findsOneWidget);
+    expect(tester.widget<Text>(balance).data, '100.000 TL');
     expect(tester.takeException(), isNull);
   });
 }
