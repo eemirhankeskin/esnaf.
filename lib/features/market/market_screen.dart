@@ -9,6 +9,7 @@ import '../../core/money.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/content/content_models.dart';
 import '../../domain/entities/operations.dart';
+import '../shared/brand_badge.dart';
 import '../shared/pixel_illustration.dart';
 import '../shared/soft_widgets.dart';
 import 'product_sheet.dart';
@@ -443,6 +444,7 @@ class _ProductRow extends StatelessWidget {
     final low = ps.stockUnits <= ps.minStock;
     final avg = ps.averageCostKurus;
     final margin = ps.priceKurus > 0 && avg > 0 ? ((ps.priceKurus - avg) / ps.priceKurus) * 100 : null;
+    final brand = session.content.brandFor(product);
 
     return InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -471,7 +473,17 @@ class _ProductRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(product.name, style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(product.name, style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                      if (brand != null) ...[
+                        const SizedBox(width: 6),
+                        BrandBadge(brand: brand),
+                      ],
+                    ],
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     ps.stockUnits == 0

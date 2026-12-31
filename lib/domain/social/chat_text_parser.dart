@@ -47,7 +47,8 @@ abstract final class ChatTextParser {
     ProductDef? best;
     var bestScore = 0;
     for (final product in content.products) {
-      final productNorm = normalize(product.name);
+      final brandName = content.brandName(product.brandId);
+      final productNorm = normalize(brandName.isEmpty ? product.name : '$brandName ${product.name}');
       var score = 0;
       if (norm.contains(productNorm)) {
         score = 100 + productNorm.length;

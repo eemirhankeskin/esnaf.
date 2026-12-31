@@ -1,0 +1,15 @@
+{
+  "brands": [
+    {"id":"brand_sut_a","name":"Günay","sector":"gida","tier":"standart","strength":52,"colorHex":"2F6FB0"},
+    {"id":"brand_sut_b","name":"Ekones","sector":"gida","tier":"ekonomi","strength":40,"colorHex":"3E9B6B"},
+    {"id":"brand_sut_c","name":"Köyceğiz","sector":"gida","tier":"premium","strength":64,"colorHex":"8E5BB5"},
+
+    {"id":"brand_cips_a","name":"Çıtırkeyf","sector":"atistirmalik","tier":"standart","strength":52,"colorHex":"D98A1F"},
+    {"id":"brand_cips_b","name":"Patatino","sector":"atistirmalik","tier":"ekonomi","strength":40,"colorHex":"C75B3A"},
+    {"id":"brand_cips_c","name":"Altınçıtır","sector":"atistirmalik","tier":"premium","strength":64,"colorHex":"A6741E"},
+
+    {"id":"brand_oto_anadolu","name":"Anadolu","sector":"otomotiv","tier":"standart","strength":58,"colorHex":"2F6FB0"},
+    {"id":"brand_oto_marmara","name":"Marmara","sector":"otomotiv","tier":"standart","strength":55,"colorHex":"C0453A"},
+    {"id":"brand_oto_beyazit","name":"Beyazıt","sector":"otomotiv","tier":"premium","strength":72,"colorHex":"2C3E50"}
+  ]
+}

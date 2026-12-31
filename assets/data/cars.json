@@ -5,7 +5,7 @@
     {
       "id": "car_kivilcim",
       "name": "Kıvılcım 1.2",
-      "brand": "Anadolu",
+      "brandId": "brand_oto_anadolu",
       "segment": "ekonomi",
       "basePriceKurus": 6500000,
       "year": 2024,
@@ -18,7 +18,7 @@
     {
       "id": "car_fiyat",
       "name": "Fiyat 1.4 LPG",
-      "brand": "Anadolu",
+      "brandId": "brand_oto_anadolu",
       "segment": "ekonomi",
       "basePriceKurus": 7200000,
       "year": 2023,
@@ -31,7 +31,7 @@
     {
       "id": "car_minik",
       "name": "Minik Şehir 1.0",
-      "brand": "Marmara",
+      "brandId": "brand_oto_marmara",
       "segment": "ekonomi",
       "basePriceKurus": 8000000,
       "year": 2024,
@@ -44,7 +44,7 @@
     {
       "id": "car_ruzgar",
       "name": "Rüzgar Sedan 1.6",
-      "brand": "Marmara",
+      "brandId": "brand_oto_marmara",
       "segment": "sedan",
       "basePriceKurus": 11000000,
       "year": 2024,
@@ -57,7 +57,7 @@
     {
       "id": "car_konfor",
       "name": "Konfor 1.5 Dizel",
-      "brand": "Anadolu",
+      "brandId": "brand_oto_anadolu",
       "segment": "sedan",
       "basePriceKurus": 12500000,
       "year": 2024,
@@ -70,7 +70,7 @@
     {
       "id": "car_asil",
       "name": "Asil 1.8",
-      "brand": "Beyazıt",
+      "brandId": "brand_oto_beyazit",
       "segment": "sedan",
       "basePriceKurus": 14000000,
       "year": 2023,
@@ -83,7 +83,7 @@
     {
       "id": "car_yonetici",
       "name": "Yönetici 2.0 TDI",
-      "brand": "Beyazıt",
+      "brandId": "brand_oto_beyazit",
       "segment": "sedan",
       "basePriceKurus": 15500000,
       "year": 2024,
@@ -96,7 +96,7 @@
     {
       "id": "car_dag",
       "name": "Dağ Yolu 4x4",
-      "brand": "Anadolu",
+      "brandId": "brand_oto_anadolu",
       "segment": "suv",
       "basePriceKurus": 17500000,
       "year": 2024,
@@ -109,7 +109,7 @@
     {
       "id": "car_kasif",
       "name": "Kaşif SUV 1.6",
-      "brand": "Marmara",
+      "brandId": "brand_oto_marmara",
       "segment": "suv",
       "basePriceKurus": 19500000,
       "year": 2024,
@@ -122,7 +122,7 @@
     {
       "id": "car_zirve",
       "name": "Zirve 4x4 Premium",
-      "brand": "Beyazıt",
+      "brandId": "brand_oto_beyazit",
       "segment": "suv",
       "basePriceKurus": 22000000,
       "year": 2024,
@@ -135,7 +135,7 @@
     {
       "id": "car_kamyon",
       "name": "Yük Dostu Panelvan",
-      "brand": "Anadolu",
+      "brandId": "brand_oto_anadolu",
       "segment": "ticari",
       "basePriceKurus": 9500000,
       "year": 2023,
@@ -148,7 +148,7 @@
     {
       "id": "car_kasa",
       "name": "Kasa Pickup 2.5",
-      "brand": "Marmara",
+      "brandId": "brand_oto_marmara",
       "segment": "ticari",
       "basePriceKurus": 10500000,
       "year": 2024,
@@ -161,7 +161,7 @@
     {
       "id": "car_elektrik",
       "name": "Volt E 1.0",
-      "brand": "Beyazıt",
+      "brandId": "brand_oto_beyazit",
       "segment": "elektrik",
       "basePriceKurus": 15000000,
       "year": 2024,
@@ -174,7 +174,7 @@
     {
       "id": "car_akim",
       "name": "Akım E-SUV",
-      "brand": "Beyazıt",
+      "brandId": "brand_oto_beyazit",
       "segment": "elektrik",
       "basePriceKurus": 16500000,
       "year": 2024,
@@ -187,7 +187,7 @@
     {
       "id": "car_klasik",
       "name": "Klasik 1974 Coupe",
-      "brand": "Anadolu",
+      "brandId": "brand_oto_anadolu",
       "segment": "klasik",
       "basePriceKurus": 23000000,
       "year": 1974,
@@ -200,7 +200,7 @@
     {
       "id": "car_efsane",
       "name": "Efsane 1968 Roadster",
-      "brand": "Marmara",
+      "brandId": "brand_oto_marmara",
       "segment": "klasik",
       "basePriceKurus": 26000000,
       "year": 1968,
@@ -213,7 +213,7 @@
     {
       "id": "car_simsek",
       "name": "Şimşek GT 2.0",
-      "brand": "Beyazıt",
+      "brandId": "brand_oto_beyazit",
       "segment": "spor",
       "basePriceKurus": 28000000,
       "year": 2024,
@@ -226,7 +226,7 @@
     {
       "id": "car_roket",
       "name": "Roket RS 2.5",
-      "brand": "Beyazıt",
+      "brandId": "brand_oto_beyazit",
       "segment": "spor",
       "basePriceKurus": 32000000,
       "year": 2024,

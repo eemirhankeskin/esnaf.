@@ -6,6 +6,7 @@ import '../../application/session/providers.dart';
 import '../../core/money.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/engine/market_math.dart';
+import '../shared/brand_badge.dart';
 import '../shared/pixel_illustration.dart';
 import '../shared/soft_widgets.dart';
 
@@ -101,10 +102,12 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
     final refPrice = MarketMath.referencePrice(state, product);
     final low = ps.stockUnits <= ps.minStock;
     final avgCost = ps.averageCostKurus;
+    final brand = content.brandFor(product);
 
     return SoftSheetBody(
       title: product.name,
-      subtitle: '${content.categoryName(product.categoryId)}  ·  Kalite ${product.quality}/100',
+      subtitle: '${brand != null ? '${brand.name} (${brandTierLabel(brand.tier)})  ·  ' : ''}'
+          '${content.categoryName(product.categoryId)}  ·  Kalite ${product.quality}/100',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

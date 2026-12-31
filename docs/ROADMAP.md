@@ -131,7 +131,7 @@ genişletilebilir tutulur (henüz oyunda aktif olmayanlar için taslak sözleşm
 
 ## 8. Mevcut çalışan temel (bu yol haritası yazıldığında)
 
-- Market yönetimi: 26 ürün, 5 kategori, 4 tedarikçi, fiyat/stok/sipariş/personel/raporlar.
+- Market yönetimi: 30 ürün (marka varyantları dahil), 5 kategori, 4 tedarikçi, fiyat/stok/sipariş/personel/raporlar.
 - Ekonomi ve bankacılık: üç banka, POS, kredi/mevduat, 0–1900 kredi notu, ilişki seviyeleri.
 - **Sıfır sermaye başlangıcı:** oyun 0 TL ile başlar; `startupLoanLimitKurus` tabanıyla
   kuruluş kredisi çekilir, kredi bankanın vadesiz hesabına yatar ve ilk siparişler buradan ödenir.

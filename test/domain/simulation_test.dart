@@ -17,7 +17,7 @@ void main() {
 
   group('İçerik ve yeni oyun', () {
     test('katalog, teklifler ve segmentler eksiksiz yüklenir', () {
-      expect(content.products.length, 26);
+      expect(content.products.length, 30);
       expect(content.segments.length, 3);
       expect(content.categories.length, 5);
       expect(content.offers.length, greaterThan(50));

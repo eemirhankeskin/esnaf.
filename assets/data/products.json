@@ -1,7 +1,9 @@
 {
   "products": [
     {"id":"p_ekmek","name":"Ekmek 250 g","categoryId":"cat_gida","quality":52,"baseWholesaleKurus":800,"baseRetailKurus":1250,"appealBps":115,"defaultMinStock":20,"caseSize":20,"seasonProfile":"stable","imageAsset":"gida/product_ekmek.png"},
-    {"id":"p_sut","name":"Süt 1 L","categoryId":"cat_gida","quality":68,"baseWholesaleKurus":2500,"baseRetailKurus":3400,"appealBps":100,"defaultMinStock":15,"caseSize":12,"seasonProfile":"stable","imageAsset":"gida/product_sut.png"},
+    {"id":"p_sut","name":"Süt 1 L","brandId":"brand_sut_a","categoryId":"cat_gida","quality":68,"baseWholesaleKurus":2500,"baseRetailKurus":3400,"appealBps":100,"defaultMinStock":15,"caseSize":12,"seasonProfile":"stable","imageAsset":"gida/product_sut.png"},
+    {"id":"p_sut_eko","name":"Süt 1 L","brandId":"brand_sut_b","categoryId":"cat_gida","quality":52,"baseWholesaleKurus":1900,"baseRetailKurus":2700,"appealBps":86,"defaultMinStock":15,"caseSize":12,"seasonProfile":"stable","imageAsset":"gida/product_sut.png"},
+    {"id":"p_sut_prem","name":"Süt 1 L","brandId":"brand_sut_c","categoryId":"cat_gida","quality":84,"baseWholesaleKurus":3400,"baseRetailKurus":4700,"appealBps":104,"defaultMinStock":12,"caseSize":12,"seasonProfile":"stable","imageAsset":"gida/product_sut.png"},
     {"id":"p_yumurta","name":"Yumurta 10'lu","categoryId":"cat_gida","quality":72,"baseWholesaleKurus":6800,"baseRetailKurus":8900,"appealBps":85,"defaultMinStock":10,"caseSize":10,"seasonProfile":"stable","imageAsset":"gida/product_yumurta.png"},
     {"id":"p_peynir","name":"Beyaz Peynir 400 g","categoryId":"cat_gida","quality":70,"baseWholesaleKurus":9500,"baseRetailKurus":12900,"appealBps":70,"defaultMinStock":8,"caseSize":12,"seasonProfile":"stable","imageAsset":"gida/product_peynir.png"},
     {"id":"p_zeytin","name":"Zeytin 250 g","categoryId":"cat_gida","quality":66,"baseWholesaleKurus":8000,"baseRetailKurus":10900,"appealBps":55,"defaultMinStock":8,"caseSize":12,"seasonProfile":"stable"},
@@ -22,7 +24,9 @@
 
     {"id":"p_cikolata","name":"Çikolata 80 g","categoryId":"cat_atistirmalik","quality":75,"baseWholesaleKurus":2400,"baseRetailKurus":3600,"appealBps":100,"defaultMinStock":20,"caseSize":24,"seasonProfile":"holiday"},
     {"id":"p_biskuvi","name":"Bisküvi 120 g","categoryId":"cat_atistirmalik","quality":60,"baseWholesaleKurus":1300,"baseRetailKurus":2100,"appealBps":90,"defaultMinStock":20,"caseSize":24,"seasonProfile":"holiday"},
-    {"id":"p_cips","name":"Cips 150 g","categoryId":"cat_atistirmalik","quality":58,"baseWholesaleKurus":2100,"baseRetailKurus":3300,"appealBps":90,"defaultMinStock":18,"caseSize":24,"seasonProfile":"holiday"},
+    {"id":"p_cips","name":"Cips 150 g","brandId":"brand_cips_a","categoryId":"cat_atistirmalik","quality":58,"baseWholesaleKurus":2100,"baseRetailKurus":3300,"appealBps":90,"defaultMinStock":18,"caseSize":24,"seasonProfile":"holiday"},
+    {"id":"p_cips_eko","name":"Cips 150 g","brandId":"brand_cips_b","categoryId":"cat_atistirmalik","quality":45,"baseWholesaleKurus":1550,"baseRetailKurus":2500,"appealBps":82,"defaultMinStock":18,"caseSize":24,"seasonProfile":"holiday"},
+    {"id":"p_cips_prem","name":"Cips 150 g","brandId":"brand_cips_c","categoryId":"cat_atistirmalik","quality":74,"baseWholesaleKurus":2850,"baseRetailKurus":4500,"appealBps":96,"defaultMinStock":15,"caseSize":24,"seasonProfile":"holiday"},
     {"id":"p_kuruyemis","name":"Kuruyemiş 200 g","categoryId":"cat_atistirmalik","quality":74,"baseWholesaleKurus":5200,"baseRetailKurus":7600,"appealBps":70,"defaultMinStock":10,"caseSize":12,"seasonProfile":"holiday"},
     {"id":"p_gofret","name":"Gofret 40 g","categoryId":"cat_atistirmalik","quality":55,"baseWholesaleKurus":800,"baseRetailKurus":1400,"appealBps":85,"defaultMinStock":20,"caseSize":24,"seasonProfile":"holiday"},
 

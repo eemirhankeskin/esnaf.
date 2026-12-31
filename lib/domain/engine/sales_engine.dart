@@ -114,7 +114,11 @@ abstract final class SalesEngine {
         final ref = MarketMath.referencePrice(state, p);
         final priceRatio = ps.priceKurus / ref - 1.0;
         final qualityPart = (p.quality - 55) / 50.0;
-        final brandPart = (state.company.reputation - 50) / 50.0;
+        final brand = p.brandId == null ? null : content.brandsById[p.brandId];
+        final reputationPart = (state.company.reputation - 50) / 50.0;
+        final brandPart = brand == null
+            ? reputationPart
+            : 0.7 * ((brand.strength - 50) / 50.0) + 0.3 * reputationPart;
         final utility = -priceSens * priceRatio +
             (seg.qualitySensitivityBps / 10000.0) * qualityPart +
             (seg.brandSensitivityBps / 10000.0) * brandPart +

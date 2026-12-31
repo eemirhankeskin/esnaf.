@@ -29,6 +29,7 @@ import '../../domain/content/content_models.dart';
 import '../../domain/engine/daily_simulation.dart';
 import '../../domain/engine/new_game_factory.dart';
 import '../../domain/entities/game_state.dart';
+import '../../domain/entities/operations.dart';
 import '../../domain/map/map_travel.dart';
 import '../../domain/phone/phone_ops.dart';
 import '../../domain/repositories/game_repositories.dart';
@@ -107,6 +108,7 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
     try {
       final content = await ref.read(gameContentProvider.future);
       final loaded = await ref.read(gameRepositoryProvider).loadSlot(slotId);
+      _reconcileContent(content, loaded.state);
       final session = GameSession(
         slotId: loaded.slotId,
         name: loaded.name,
@@ -129,6 +131,21 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
       return CommandResult(false, 'Kayıt yüklenemedi: $e');
     } finally {
       _busy = false;
+    }
+  }
+
+  /// Eski kayıtlarda sonradan eklenen (ör. yeni marka varyantı) ürünler için
+  /// varsayılan ürün durumu oluşturur; böylece eski kayıtlar yeni içerikle açılır.
+  void _reconcileContent(GameContent content, GameState state) {
+    for (final p in content.products) {
+      state.products.putIfAbsent(
+        p.id,
+        () => ProductState(
+          productId: p.id,
+          priceKurus: p.baseRetailKurus,
+          minStock: p.defaultMinStock,
+        ),
+      );
     }
   }
 

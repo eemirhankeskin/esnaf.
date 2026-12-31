@@ -22,6 +22,7 @@ GameContent loadTestContent() {
     balance: read('balance'),
     categories: read('categories'),
     products: read('products'),
+    brands: read('brands'),
     suppliers: read('suppliers'),
     offerGroups: read('supplier_offers'),
     segments: read('segments'),

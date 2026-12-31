@@ -139,10 +139,30 @@ class CategoryDef {
   final String name;
 }
 
+/// Ürün ve araç markası. `tier` ekonomi/standart/premium; `strength` 0–100
+/// marka bilinirliği/prestijidir; marka duyarlı segmentlerin tercihini etkiler.
+class BrandDef {
+  BrandDef.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        sector = j['sector'] as String? ?? '',
+        tier = j['tier'] as String? ?? 'standart',
+        strength = _i(j, 'strength', 50),
+        colorHex = (j['colorHex'] as String? ?? '2F6FB0').replaceAll('#', '');
+
+  final String id;
+  final String name;
+  final String sector;
+  final String tier;
+  final int strength;
+  final String colorHex;
+}
+
 class ProductDef {
   ProductDef.fromJson(Map<String, dynamic> j)
       : id = j['id'] as String,
         name = j['name'] as String,
+        brandId = j['brandId'] as String?,
         categoryId = j['categoryId'] as String,
         quality = _i(j, 'quality'),
         baseWholesaleKurus = _i(j, 'baseWholesaleKurus'),
@@ -155,6 +175,10 @@ class ProductDef {
 
   final String id;
   final String name;
+
+  /// Ürünün markası (brands.json); markasız ürünlerde null.
+  final String? brandId;
+
   final String categoryId;
   final int quality;
   final int baseWholesaleKurus;
@@ -348,6 +372,7 @@ class CarDef {
   CarDef.fromJson(Map<String, dynamic> j)
       : id = j['id'] as String,
         name = j['name'] as String,
+        brandId = j['brandId'] as String?,
         brand = j['brand'] as String? ?? '',
         segment = j['segment'] as String? ?? 'ekonomi',
         basePriceKurus = _i(j, 'basePriceKurus'),
@@ -360,6 +385,9 @@ class CarDef {
 
   final String id;
   final String name;
+  final String? brandId;
+
+  /// Marka adı; `brandId` verilmişse brands.json'dan çözülür.
   final String brand;
   final String segment;
   final int basePriceKurus;
@@ -378,14 +406,19 @@ class CarsConfig {
   final int galleryWholesaleBps;
   final List<CarDef> cars;
 
-  factory CarsConfig.fromJson(Map<String, dynamic>? j) {
+  factory CarsConfig.fromJson(Map<String, dynamic>? j, {Map<String, BrandDef> brands = const {}}) {
     if (j == null) return CarsConfig(galleryLicenseFeeKurus: 2500000, galleryWholesaleBps: 8500, cars: const []);
     return CarsConfig(
       galleryLicenseFeeKurus: _i(j, 'galleryLicenseFeeKurus', 2500000),
       galleryWholesaleBps: _i(j, 'galleryWholesaleBps', 8500),
-      cars: ((j['cars'] as List?) ?? const [])
-          .map((e) => CarDef.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList(),
+      cars: ((j['cars'] as List?) ?? const []).map((e) {
+        final m = Map<String, dynamic>.from(e as Map);
+        final brandId = m['brandId'] as String?;
+        if (brandId != null && brands[brandId] != null) {
+          m['brand'] = brands[brandId]!.name;
+        }
+        return CarDef.fromJson(m);
+      }).toList(),
     );
   }
 }
@@ -592,6 +625,7 @@ class GameContent {
     required this.balance,
     required this.categories,
     required this.products,
+    List<BrandDef>? brands,
     required this.suppliers,
     required this.offers,
     required this.segments,
@@ -608,9 +642,11 @@ class GameContent {
     List<JobDef>? jobs,
     List<BuildingDef>? buildings,
     List<StockDef>? stocks,
-  })  : stocks = stocks ?? [],
+  })  : brands = brands ?? const [],
+        stocks = stocks ?? [],
         jobs = jobs ?? [],
         buildings = buildings ?? [],
+        brandsById = {for (final b in (brands ?? const <BrandDef>[])) b.id: b},
         stocksBySymbol = {for (final s in (stocks ?? const <StockDef>[])) s.symbol: s},
         carsById = {for (final c in cars.cars) c.id: c},
         jobsById = {for (final j in (jobs ?? const <JobDef>[])) j.id: j},
@@ -630,6 +666,7 @@ class GameContent {
   final BalanceConfig balance;
   final List<CategoryDef> categories;
   final List<ProductDef> products;
+  final List<BrandDef> brands;
   final List<SupplierDef> suppliers;
   final List<SupplierOfferDef> offers;
   final List<SegmentDef> segments;
@@ -650,6 +687,7 @@ class GameContent {
 
   final Map<String, CategoryDef> categoriesById;
   final Map<String, ProductDef> productsById;
+  final Map<String, BrandDef> brandsById;
   final Map<String, SupplierDef> suppliersById;
   final Map<String, SupplierOfferDef> offersById;
   final Map<String, SegmentDef> segmentsById;
@@ -687,7 +725,17 @@ class GameContent {
   PropertyDef property(String id) => propertiesById[id]!;
 
   String categoryName(String id) => categoriesById[id]?.name ?? id;
-  String productName(String id) => productsById[id]?.name ?? id;
+
+  BrandDef? brandFor(ProductDef product) => product.brandId == null ? null : brandsById[product.brandId!];
+  String brandName(String? id) => id == null ? '' : (brandsById[id]?.name ?? '');
+
+  /// Marka adıyla birlikte ürün adı (ör. "Günay Süt 1 L"); markasızsa ürün adı.
+  String productName(String id) {
+    final product = productsById[id];
+    if (product == null) return id;
+    final brand = brandFor(product);
+    return brand == null ? product.name : '${brand.name} ${product.name}';
+  }
   String supplierName(String id) => suppliersById[id]?.name ?? id;
   String segmentName(String id) => segmentsById[id]?.name ?? id;
   String bankName(String id) => banksById[id]?.name ?? id;
@@ -700,9 +748,20 @@ class GameContent {
   void validate() {
     if (products.isEmpty) throw const FormatException('Ürün kataloğu boş.');
     if (segments.isEmpty) throw const FormatException('Müşteri segmenti tanımlı değil.');
+    for (final b in brands) {
+      if (b.id.isEmpty || b.name.trim().isEmpty) {
+        throw FormatException('Marka tanımı geçersiz: ${b.id}');
+      }
+      if (b.strength < 0 || b.strength > 100) {
+        throw FormatException('Marka gücü 0–100 olmalı: ${b.id}');
+      }
+    }
     for (final p in products) {
       if (!categoriesById.containsKey(p.categoryId)) {
         throw FormatException('Ürün kategorisi bulunamadı: ${p.id} -> ${p.categoryId}');
+      }
+      if (p.brandId != null && !brandsById.containsKey(p.brandId)) {
+        throw FormatException('Ürün markası bulunamadı: ${p.id} -> ${p.brandId}');
       }
       if (p.caseSize < 1) {
         throw FormatException('Koli adedi geçersiz: ${p.id}');
@@ -734,6 +793,9 @@ class GameContent {
     }
     if (properties.isEmpty) throw const FormatException('Mülk ilanı tanımlı değil.');
     for (final car in cars.cars) {
+      if (car.brandId != null && !brandsById.containsKey(car.brandId)) {
+        throw FormatException('Araç markası bulunamadı: ${car.id} -> ${car.brandId}');
+      }
       if (car.basePriceKurus <= 0 || car.maintenanceCostKurus < 0) {
         throw FormatException('Araç tanımı geçersiz: ${car.id}');
       }
@@ -770,6 +832,7 @@ class GameContent {
     required Map<String, dynamic> names,
     required Map<String, dynamic> newGame,
     required Map<String, dynamic> npcs,
+    Map<String, dynamic>? brands,
     Map<String, dynamic>? stocks,
     Map<String, dynamic>? cars,
     Map<String, dynamic>? jobs,
@@ -784,6 +847,10 @@ class GameContent {
     final productList = (products['products'] as List)
         .map((e) => ProductDef.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
+    final brandList = ((brands?['brands'] as List?) ?? const [])
+        .map((e) => BrandDef.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    final brandMap = {for (final b in brandList) b.id: b};
     final supplierList = (suppliers['suppliers'] as List).map((e) {
       final m = Map<String, dynamic>.from(e as Map);
       return SupplierDef(
@@ -859,6 +926,7 @@ class GameContent {
       balance: balanceConfig,
       categories: categoryList,
       products: productList,
+      brands: brandList,
       suppliers: supplierList,
       offers: expandedOffers,
       segments: segmentList,
@@ -871,7 +939,7 @@ class GameContent {
       names: nameList,
       newGame: newGameConfig,
       npcs: npcList,
-      cars: CarsConfig.fromJson(cars),
+      cars: CarsConfig.fromJson(cars, brands: brandMap),
       jobs: jobList,
       buildings: buildingList,
       stocks: stockList,
