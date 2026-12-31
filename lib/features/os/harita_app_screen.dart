@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -97,8 +98,74 @@ class _MapBuilding {
 
   String get id => 'osm_$osmId';
   String get kindLabel => osmBuildingKindLabel(kind);
-  String get displayName => name.isNotEmpty ? name : '$kindLabel #${index + 1}';
+  String get displayName => name.isNotEmpty ? name : _generatedBuildingName(this);
   int get priceKurus => OsmBuildingMath.priceKurus(areaM2: areaM2, kind: kind);
+}
+
+const List<String> _buildingNamePrefixes = [
+  'Manolya', 'Zeytin', 'Güneş', 'Çınar', 'Palmiye', 'Deniz', 'Yıldız', 'Bahar',
+  'Lale', 'İnci', 'Marmara', 'Boğaz', 'Moda', 'Sahil', 'Park', 'Yeşil',
+  'Mavi', 'Altın', 'Gümüş', 'Karanfil', 'Papatya', 'Menekşe', 'Yasemin', 'Çamlıca',
+  'Fener', 'Dalga', 'Rüzgâr', 'Bulut', 'Güven', 'Umut', 'Kavak', 'Ihlamur',
+  'Sardunya', 'Leylak', 'Gelincik', 'Nergis', 'Sümbül', 'Şeftali', 'Kiraz', 'Mandalina',
+  'Defne', 'Servi', 'Akasya', 'Begonvil',
+];
+
+String _generatedBuildingName(_MapBuilding b) {
+  final h = ((b.osmId.abs() * 2654435761) + b.index * 7919) & 0x7fffffff;
+  final prefix = _buildingNamePrefixes[h % _buildingNamePrefixes.length];
+  String suffix;
+  switch (b.kind) {
+    case 'house':
+    case 'detached':
+      suffix = 'Evi';
+    case 'apartments':
+    case 'residential':
+    case 'dormitory':
+    case 'yes':
+      suffix = const ['Apartmanı', 'Sitesi', 'Konakları', 'Rezidansı'][h ~/ 7 % 4];
+    case 'commercial':
+    case 'office':
+      suffix = const ['İş Merkezi', 'Plaza', 'Ticaret Merkezi'][h ~/ 7 % 3];
+    case 'retail':
+    case 'shop':
+    case 'mall':
+      suffix = 'Mağazası';
+    case 'hotel':
+      suffix = 'Oteli';
+    case 'industrial':
+    case 'service':
+      suffix = 'Atölyesi';
+    case 'warehouse':
+      suffix = 'Deposu';
+    case 'school':
+    case 'kindergarten':
+      suffix = 'Okulu';
+    case 'university':
+    case 'college':
+      suffix = 'Yerleşkesi';
+    case 'hospital':
+      suffix = 'Hastanesi';
+    case 'mosque':
+      suffix = 'Camii';
+    case 'church':
+      suffix = 'Kilisesi';
+    case 'train_station':
+    case 'transportation':
+      suffix = 'İstasyonu';
+    case 'construction':
+      suffix = 'Şantiyesi';
+    case 'carport':
+    case 'parking':
+      suffix = 'Otoparkı';
+    default:
+      suffix = 'Binası';
+  }
+  if (b.street.isNotEmpty) {
+    final streetName = b.street.split(' No:').first.trim();
+    if (streetName.isNotEmpty) return '$streetName $prefix $suffix';
+  }
+  return '$prefix $suffix';
 }
 
 String osmBuildingKindLabel(String kind) {
@@ -605,6 +672,61 @@ class _MapPoi {
   final double lat;
 }
 
+class _MapPlace {
+  const _MapPlace({
+    required this.id,
+    required this.name,
+    required this.subtitle,
+    required this.lat,
+    required this.lon,
+    required this.isBuilding,
+    required this.icon,
+    required this.color,
+  });
+
+  final String id;
+  final String name;
+  final String subtitle;
+  final double lat;
+  final double lon;
+  final bool isBuilding;
+  final IconData icon;
+  final Color color;
+}
+
+IconData _poiIcon(String category) {
+  switch (category) {
+    case 'metro':
+      return Icons.directions_transit_rounded;
+    case 'bus':
+      return Icons.directions_bus_rounded;
+    case 'ferry':
+      return Icons.directions_boat_rounded;
+    case 'park':
+      return Icons.park_rounded;
+    case 'bank':
+      return Icons.account_balance_rounded;
+    case 'food':
+      return Icons.restaurant_rounded;
+    case 'market':
+      return Icons.storefront_rounded;
+    case 'pharmacy':
+      return Icons.local_pharmacy_rounded;
+    case 'fuel':
+      return Icons.local_gas_station_rounded;
+    case 'shop':
+      return Icons.shopping_bag_rounded;
+    case 'taxi':
+      return Icons.local_taxi_rounded;
+    case 'industry':
+      return Icons.factory_rounded;
+    case 'avm':
+      return Icons.shopping_cart_rounded;
+    default:
+      return Icons.place_rounded;
+  }
+}
+
 class _PlaceTarget {
   const _PlaceTarget({
     required this.id,
@@ -796,9 +918,18 @@ class HaritaAppScreen extends ConsumerStatefulWidget {
   ConsumerState<HaritaAppScreen> createState() => _HaritaAppScreenState();
 }
 
-class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTickerProviderStateMixin {
+class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerProviderStateMixin {
   final TransformationController _transform = TransformationController();
   final ValueNotifier<int> _mapRepaint = ValueNotifier<int>(0);
+  final ValueNotifier<int> _travelRepaint = ValueNotifier<int>(0);
+  late final Ticker _travelTicker;
+  Duration _lastTravelElapsed = Duration.zero;
+  double _travelRemainingSeconds = 0;
+  String? _travelAnimKey;
+  MapRouteState? _travelRoute;
+  RoutePath? _travelPath;
+  bool _travelViewApplied = false;
+  MapOpenTarget? _pendingMapTarget;
   AnimationController? _zoomAnim;
   Matrix4Tween? _zoomTween;
   Matrix4? _zoomTarget;
@@ -834,9 +965,14 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
   double _maxScale = 292.5;
   static const _zoomStep = 2.0;
 
+  /// Haritanın açılış, konum ve yolculuk yakınlaştırması.
+  static const double _travelZoom = 20.0;
+
   @override
   void initState() {
     super.initState();
+    _travelTicker = createTicker(_onTravelTick);
+    _pendingMapTarget = OsRouter.takePendingMapTarget();
     _transform.addListener(_onTransformChanged);
     ref.listenManual<AsyncValue<GameSession?>>(gameSessionProvider, (prev, next) {
       final session = next.valueOrNull;
@@ -860,9 +996,11 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
 
   @override
   void dispose() {
+    _travelTicker.dispose();
     _transform.removeListener(_onTransformChanged);
     _zoomAnim?.dispose();
     _mapRepaint.dispose();
+    _travelRepaint.dispose();
     _transform.dispose();
     super.dispose();
   }
@@ -986,10 +1124,17 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
         _bounds = source.bounds;
         _pois = pois;
       });
-      // İlk açılışta harita oyuncunun bulunduğu yere odaklanır.
+      // İlk açılışta harita 20× ile oyuncuya (veya bekleyen harita hedefine) odaklanır.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        _focusOnPlayer(animate: false);
+        final pending = _pendingMapTarget;
+        if (pending != null) {
+          _pendingMapTarget = null;
+          _setRoute(_PlaceTarget(id: pending.id, name: pending.name, lat: pending.lat, lon: pending.lon, isBuilding: pending.isBuilding));
+          _focusOnPoint(pending.lat, pending.lon, scale: _travelZoom, animate: false);
+        } else {
+          _focusOnPlayer(animate: false);
+        }
       });
       // Rota grafiği haritadan sonra arka planda yüklenir.
       try {
@@ -1047,33 +1192,85 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
     _transitAlight ??= alight == null ? null : '${alight.name} (${_transitLineLabel(alight)})';
   }
 
-  /// Oyuncunun bulunduğu yere odaklar; ilk açılışta yakın çevreyi gösterir.
+  /// Oyuncunun bulunduğu yere odaklar. İlk açılış 20×; konum butonu mevcut
+  /// zoom'u (en az 20×) ve dönüşü korur.
   void _focusOnPlayer({bool animate = true}) {
     final bounds = _bounds;
     if (bounds == null || _mapSize == Size.zero) return;
     final session = ref.read(gameSessionProvider).valueOrNull ?? widget.session;
     final wm = session.state.worldMap;
-    final proj = _MapProjection(bounds, _mapSize);
-    final p = proj.project(wm.lon, wm.lat);
-    // İlk açılışta yakın çevre (1.8×); konum butonu mevcut zoom ve dönüşü korur.
     final current = _zoomTarget ?? _transform.value;
     final currentScale = current.getMaxScaleOnAxis();
-    final scale = animate ? (currentScale < 1.8 ? 1.8 : currentScale.clamp(1.8, _maxScale)) : 1.8;
+    final scale = animate
+        ? (currentScale < _travelZoom ? _travelZoom : currentScale.clamp(_travelZoom, _maxScale))
+        : _travelZoom;
+    _restoreActiveRoute();
+    _focusOnPoint(wm.lat, wm.lon, scale: scale, animate: animate);
+  }
+
+  /// Verilen koordinatı ekranın merkezine odaklar.
+  void _focusOnPoint(double lat, double lon, {double? scale, bool animate = true}) {
+    final bounds = _bounds;
+    if (bounds == null || _mapSize == Size.zero) return;
+    final proj = _MapProjection(bounds, _mapSize);
+    final p = proj.project(lon, lat);
+    final current = _zoomTarget ?? _transform.value;
+    final currentScale = current.getMaxScaleOnAxis();
+    final nextScale = (scale ?? currentScale).clamp(_minScale, _maxScale);
     final rotation = animate ? _matrixRotation(current) : 0.0;
     final center = Offset(_mapSize.width / 2, _mapSize.height / 2);
     final m = _clampMatrix(_similarityMatrix(
-      scale: scale,
+      scale: nextScale,
       rotation: rotation,
       scenePoint: p,
       screenPoint: center,
     ));
-    _restoreActiveRoute();
     if (animate) {
       _animateTo(m);
     } else {
       _transform.value = m;
       _forceMapRepaint();
     }
+  }
+
+  /// Yolculuk başladığında haritayı oyuncuya 20× yakınlaştırır.
+  void _focusOnTravel({bool animate = true}) {
+    final bounds = _bounds;
+    if (bounds == null || _mapSize == Size.zero) return;
+    final session = ref.read(gameSessionProvider).valueOrNull ?? widget.session;
+    final route = session.state.worldMap.activeRoute;
+    final lat = route?.fromLat ?? session.state.worldMap.lat;
+    final lon = route?.fromLon ?? session.state.worldMap.lon;
+    _focusOnPoint(lat, lon, scale: _travelZoom, animate: animate);
+  }
+
+  /// Yolculuk boyunca harita oyuncuyu 20× ile takip eder ve rota üzerindeki
+  /// konumu akıcı biçimde ilerletir.
+  void _onTravelTick(Duration elapsed) {
+    final route = _travelRoute;
+    if (route == null) return;
+    final dt = (elapsed - _lastTravelElapsed).inMicroseconds / 1e6;
+    _lastTravelElapsed = elapsed;
+    if (dt <= 0) return;
+    _travelRemainingSeconds = math.max(0.0, _travelRemainingSeconds - dt * 60.0);
+    final path = _travelPath;
+    final bounds = _bounds;
+    if (path != null && bounds != null && _mapSize != Size.zero && !(_zoomAnim?.isAnimating ?? false)) {
+      final totalSeconds = route.durationMinutes * 60;
+      final progress = totalSeconds > 0 ? (1 - _travelRemainingSeconds / totalSeconds).clamp(0.0, 1.0) : 1.0;
+      final pos = _pointAlongRoute(route, path, progress);
+      final proj = _MapProjection(bounds, _mapSize);
+      final scene = proj.project(pos.$2, pos.$1);
+      final center = Offset(_mapSize.width / 2, _mapSize.height / 2);
+      final m = _clampMatrix(_similarityMatrix(
+        scale: _travelZoom,
+        rotation: _matrixRotation(_transform.value),
+        scenePoint: scene,
+        screenPoint: center,
+      ));
+      _transform.value = m;
+    }
+    _travelRepaint.value++;
   }
 
   void _resetView() {
@@ -1286,6 +1483,72 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
   void _selectBuildingRoute(BuildingDef b) => _setRoute(
         _PlaceTarget(id: b.id, name: b.name, lat: b.lat, lon: b.lon, isBuilding: true),
       );
+
+  /// Sol menü için gidilebilecek yerler: mağaza, iş yeri, Sahibinden
+  /// konumları ve oyuncuya en yakın POI'ler; mesafeye göre sıralı.
+  List<_MapPlace> _placesFor(GameSession session) {
+    final state = session.state;
+    final content = session.content;
+    final wm = state.worldMap;
+    double dist(double lat, double lon) => MapTravelMath.distanceKm(wm.lat, wm.lon, lat, lon);
+    final places = <_MapPlace>[
+      _MapPlace(
+        id: 'store',
+        name: state.store.name.isEmpty ? 'Mağazam' : state.store.name,
+        subtitle: 'Mağazam · ${dist(_storeLat, _storeLon).toStringAsFixed(1)} km',
+        lat: _storeLat,
+        lon: _storeLon,
+        isBuilding: true,
+        icon: Icons.storefront_rounded,
+        color: const Color(0xFF2F6FED),
+      ),
+    ];
+    final jobId = state.career.employedJobId;
+    if (jobId != null) {
+      final job = content.jobsById[jobId];
+      if (job != null) {
+        places.add(_MapPlace(
+          id: 'workplace_${job.id}',
+          name: job.workplaceName,
+          subtitle: 'İş yerim · ${dist(job.workplaceLat, job.workplaceLon).toStringAsFixed(1)} km',
+          lat: job.workplaceLat,
+          lon: job.workplaceLon,
+          isBuilding: false,
+          icon: Icons.work_rounded,
+          color: const Color(0xFF0F766E),
+        ));
+      }
+    }
+    for (final property in content.properties) {
+      final location = content.locationsById[property.locationId];
+      if (location == null) continue;
+      places.add(_MapPlace(
+        id: 'property_${property.id}',
+        name: property.name,
+        subtitle: '${property.isForSale ? 'Satılık' : 'Kiralık'} · ${dist(location.lat, location.lon).toStringAsFixed(1)} km',
+        lat: location.lat,
+        lon: location.lon,
+        isBuilding: false,
+        icon: Icons.home_work_rounded,
+        color: const Color(0xFFB08600),
+      ));
+    }
+    final sortedPois = [..._pois]..sort((a, b) => dist(a.lat, a.lon).compareTo(dist(b.lat, b.lon)));
+    for (final poi in sortedPois.take(30)) {
+      places.add(_MapPlace(
+        id: poi.id,
+        name: poi.name,
+        subtitle: '${_poiLabel(poi.category)} · ${dist(poi.lat, poi.lon).toStringAsFixed(1)} km',
+        lat: poi.lat,
+        lon: poi.lon,
+        isBuilding: false,
+        icon: _poiIcon(poi.category),
+        color: _poiColor(poi.category),
+      ));
+    }
+    places.sort((a, b) => dist(a.lat, a.lon).compareTo(dist(b.lat, b.lon)));
+    return places;
+  }
 
   _MapBuilding? _hitOsmBuilding(Offset scene, double scale) {
     final geometry = _geometry;
@@ -2129,17 +2392,37 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
     final actionSpeed = time.timeMode == 'normal' ? 1 : 60;
     final activeRoute = wm.activeRoute;
     final activePath = activeRoute != null ? _activePathFor(activeRoute) : null;
-    var displayLat = wm.lat;
-    var displayLon = wm.lon;
-    if (activeRoute != null && activePath != null && time.activeActionId?.startsWith('travel:') == true) {
-      final totalSeconds = activeRoute.durationMinutes * 60;
-      if (totalSeconds > 0) {
-        final progress = 1 - time.actionRemainingGameSeconds / totalSeconds;
-        final pos = _pointAlongRoute(activeRoute, activePath, progress);
-        displayLat = pos.$1;
-        displayLon = pos.$2;
+    final traveling = activeRoute != null && activePath != null && time.activeActionId?.startsWith('travel:') == true;
+    final travelKey = traveling ? '${activeRoute.targetId}:${activeRoute.startGameMinutes}' : null;
+    if (traveling) {
+      if (_travelAnimKey != travelKey) {
+        _travelAnimKey = travelKey;
+        _travelRoute = activeRoute;
+        _travelPath = activePath;
+        _travelRemainingSeconds = time.actionRemainingGameSeconds.toDouble();
+        _lastTravelElapsed = Duration.zero;
+        _travelTicker.stop();
+        _travelTicker.start();
+        if (!_travelViewApplied) {
+          _travelViewApplied = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _focusOnTravel(animate: true);
+          });
+        }
+      } else {
+        _travelRoute = activeRoute;
+        _travelPath = activePath;
+        final actual = time.actionRemainingGameSeconds.toDouble();
+        if ((_travelRemainingSeconds - actual).abs() > 120) _travelRemainingSeconds = actual;
       }
+    } else {
+      if (_travelTicker.isActive) _travelTicker.stop();
+      _travelAnimKey = null;
+      _travelRoute = null;
+      _travelPath = null;
+      _travelViewApplied = false;
     }
+    final places = _placesFor(session);
     final painterTarget = _routeTarget ??
         (activeRoute != null
             ? _PlaceTarget(
@@ -2209,26 +2492,42 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
                         Positioned.fill(
                           child: IgnorePointer(
                             child: AnimatedBuilder(
-                              animation: _transform,
-                              builder: (context, _) => CustomPaint(
-                                painter: _MapOverlayPainter(
-                                  projection: proj,
-                                  matrix: _transform.value,
-                                  selected: _selected,
-                                  selectedOsm: _selectedOsm,
-                                  selectedPoi: _selectedPoi,
-                                  routeTarget: painterTarget,
-                                  route: painterRoute,
-                                  storeLat: _storeLat,
-                                  storeLon: _storeLon,
-                                  playerLat: displayLat,
-                                  playerLon: displayLon,
-                                  ownedIds: session.state.worldMap.ownedBuildingIds.toSet(),
-                                  geometry: geometry,
-                                  buildings: source.buildings,
-                                  maxScale: _maxScale,
-                                ),
-                              ),
+                              animation: Listenable.merge([_transform, _travelRepaint]),
+                              builder: (context, _) {
+                                var playerLat = wm.lat;
+                                var playerLon = wm.lon;
+                                if (traveling) {
+                                  final totalSeconds = activeRoute.durationMinutes * 60;
+                                  if (totalSeconds > 0) {
+                                    final remaining = _travelAnimKey != null
+                                        ? _travelRemainingSeconds
+                                        : time.actionRemainingGameSeconds.toDouble();
+                                    final progress = (1 - remaining / totalSeconds).clamp(0.0, 1.0);
+                                    final pos = _pointAlongRoute(activeRoute, activePath, progress);
+                                    playerLat = pos.$1;
+                                    playerLon = pos.$2;
+                                  }
+                                }
+                                return CustomPaint(
+                                  painter: _MapOverlayPainter(
+                                    projection: proj,
+                                    matrix: _transform.value,
+                                    selected: _selected,
+                                    selectedOsm: _selectedOsm,
+                                    selectedPoi: _selectedPoi,
+                                    routeTarget: painterTarget,
+                                    route: painterRoute,
+                                    storeLat: _storeLat,
+                                    storeLon: _storeLon,
+                                    playerLat: playerLat,
+                                    playerLon: playerLon,
+                                    ownedIds: session.state.worldMap.ownedBuildingIds.toSet(),
+                                    geometry: geometry,
+                                    buildings: source.buildings,
+                                    maxScale: _maxScale,
+                                  ),
+                                );
+                              },
                             ),
                           ),
                         ),
@@ -2243,6 +2542,22 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
             left: 10,
             top: 10,
             child: _MapBadge(),
+          ),
+          Positioned(
+            left: 8,
+            top: 54,
+            child: _MapPlacesMenu(
+              places: places,
+              onSelected: (place) {
+                _setRoute(_PlaceTarget(
+                  id: place.id,
+                  name: place.name,
+                  lat: place.lat,
+                  lon: place.lon,
+                  isBuilding: place.isBuilding,
+                ));
+              },
+            ),
           ),
           Positioned(
             right: 10,
@@ -2473,6 +2788,100 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
   }
 }
 
+/// Haritanın solunda, kenara yakın ama yapışık olmayan gidilebilecek yerler
+/// menüsü: mağaza, iş yeri, Sahibinden konumları ve yakın POI'ler.
+class _MapPlacesMenu extends StatelessWidget {
+  const _MapPlacesMenu({required this.places, required this.onSelected});
+
+  final List<_MapPlace> places;
+  final ValueChanged<_MapPlace> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('map_places_menu'),
+      width: 156,
+      height: 232,
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 14, offset: Offset(0, 6))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(10, 8, 8, 7),
+            decoration: const BoxDecoration(color: Color(0xFFF1F7F5)),
+            child: const Row(
+              children: [
+                Icon(Icons.format_list_bulleted_rounded, size: 15, color: Color(0xFF1C8F7A)),
+                SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    'Gidilecek Yerler',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF1F2A21)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView.separated(
+              padding: EdgeInsets.zero,
+              itemCount: places.length,
+              separatorBuilder: (_, _) => const Divider(height: 1, indent: 34, color: Color(0xFFE6EDEA)),
+              itemBuilder: (context, index) {
+                final place = places[index];
+                return InkWell(
+                  key: Key('map_place_${place.id}'),
+                  onTap: () => onSelected(place),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(color: place.color.withValues(alpha: 0.14), shape: BoxShape.circle),
+                          child: Icon(place.icon, size: 13, color: place.color),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                place.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF1F2A21)),
+                              ),
+                              Text(
+                                place.subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: Color(0xFF6E7B6E)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _MapBadge extends StatelessWidget {
   const _MapBadge();
 
@@ -2564,7 +2973,17 @@ class _InfoRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(label, style: const TextStyle(fontSize: 11.5, color: Color(0xFF6E7B6E)))),
-          Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF1F2A21))),
+          const SizedBox(width: 8),
+          Flexible(
+            flex: 2,
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF1F2A21)),
+            ),
+          ),
         ],
       ),
     );

@@ -2,7 +2,7 @@
   "properties": [
     {
       "id": "prop_merkez",
-      "name": "Merkez Mahallesi Dükkânı",
+      "name": "Nar Market Merkez",
       "type": "dukkan",
       "locationId": "loc_merkez",
       "description": "Mevcut dükkânın. Yaya trafiği yüksek, kira dengeli; satın alarak kiradan kurtulabilirsin.",
@@ -15,7 +15,7 @@
     },
     {
       "id": "prop_cadde",
-      "name": "Cumhuriyet Caddesi Dükkânı",
+      "name": "Rüzgâr Kahve & Fırın",
       "type": "dukkan",
       "locationId": "loc_cadde",
       "description": "Yoğun yaya ve araç trafiği. Yüksek kira, yüksek ciro ve daha geniş depo.",
@@ -28,7 +28,7 @@
     },
     {
       "id": "prop_semt",
-      "name": "Sakin Sokak Dükkânı",
+      "name": "Sakin Sokak Şarküteri",
       "type": "dukkan",
       "locationId": "loc_semt",
       "description": "Düşük kira ve düşük depozito; daha az müşteri, daha küçük depo.",
@@ -41,7 +41,7 @@
     },
     {
       "id": "prop_avm",
-      "name": "Şehir AVM Mağazası",
+      "name": "Şehir AVM Kahve Durağı",
       "type": "dukkan",
       "locationId": "loc_avm",
       "description": "Çok yüksek müşteri trafiği; yüksek kira ve 3 aylık depozito ister.",

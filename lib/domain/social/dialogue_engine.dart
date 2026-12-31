@@ -21,6 +21,7 @@ class DialogueOption {
     this.satisfactionDelta = 0,
     this.cooldownDays = 0,
     this.memory,
+    this.location,
   });
 
   final String id;
@@ -38,6 +39,9 @@ class DialogueOption {
   final int satisfactionDelta;
   final int cooldownDays;
   final String? memory;
+
+  /// NPC bu yanıtla birlikte konum gönderiyorsa `{targetId, label, lat, lon}`.
+  final Map<String, dynamic>? location;
 }
 
 /// Deterministik, çevrimdışı kural tabanlı diyalog motoru.
@@ -201,7 +205,41 @@ abstract final class DialogueEngine {
         cooldownDays: 3,
         memory: 'Moral desteği istedi.',
       ),
+      DialogueOption(
+        id: 'konum',
+        label: 'Konum paylaş',
+        playerText: 'Neredesin? Konumunu atar mısın?',
+        replyText: isFamily
+            ? 'Tabii evladım, buradayım; konumumu gönderiyorum.'
+            : 'Tabii, buradayım; buluşmak istersen konumumu paylaşıyorum.',
+        relationshipDelta: 1,
+        trustDelta: 1,
+        cooldownDays: 1,
+        memory: 'Konumunu paylaştı.',
+        location: _meetLocationFor(def),
+      ),
     ];
+  }
+
+  static Map<String, dynamic> _meetLocationFor(NpcDef def) {
+    const spots = [
+      {'label': 'Moda Sahili', 'lat': 40.9785, 'lon': 29.0250},
+      {'label': 'Kadıköy Çarşı', 'lat': 40.9905, 'lon': 29.0275},
+      {'label': 'Kadıköy İskelesi', 'lat': 40.9912, 'lon': 29.0230},
+      {'label': 'Özgürlük Parkı', 'lat': 40.9835, 'lon': 29.0335},
+      {'label': 'Bahariye Caddesi', 'lat': 40.9875, 'lon': 29.0290},
+    ];
+    var sum = 0;
+    for (final c in def.id.codeUnits) {
+      sum = (sum + c) & 0x7fffffff;
+    }
+    final spot = spots[sum % spots.length];
+    return {
+      'targetId': 'meet_${def.id}',
+      'label': spot['label'],
+      'lat': spot['lat'],
+      'lon': spot['lon'],
+    };
   }
 
   static List<DialogueOption> _bankOptions(GameState state, GameContent content, NpcDef def, int day) {

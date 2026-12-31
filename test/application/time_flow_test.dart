@@ -266,4 +266,23 @@ void main() {
     expect(onTime.time.minuteOfDay, job.workStartMinute);
     expect(onTime.career.lateCount, 0);
   });
+
+  test('controller: 60× saat hızında yolculuk 3600× olmaz, 1 oyun dakikası/sn akar', () async {
+    final repo = MemoryGameRepository(legacyHome: false);
+    final container = makeContainer(repo);
+    addTearDown(container.dispose);
+    final controller = container.read(gameSessionProvider.notifier);
+    await controller.newGame(1, seed: 42);
+    container.read(timeSpeedProvider.notifier).state = 60;
+    expect((await controller.startTravel(targetId: 'b_kadikoy_02', mode: 'walk')).ok, isTrue);
+    final startState = container.read(gameSessionProvider).value!.state;
+    final remaining = startState.time.actionRemainingGameSeconds;
+    final startMinute = startState.time.absoluteGameMinutes;
+    expect(remaining, greaterThan(60));
+    controller.tickTime(const Duration(seconds: 1));
+    final after = container.read(gameSessionProvider).value!.state;
+    expect(after.time.isAction, isTrue, reason: '60× saat hızı yolculuğu tek tickte bitirmemeli');
+    expect(after.time.actionRemainingGameSeconds, remaining - 60);
+    expect(after.time.absoluteGameMinutes, startMinute + 1);
+  });
 }

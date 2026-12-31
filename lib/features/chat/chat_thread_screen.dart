@@ -120,6 +120,19 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     if (result.ok) _scrollToEnd();
   }
 
+  void _openMapLocation(ChatMessage message) {
+    final data = message.actionData ?? const <String, dynamic>{};
+    final lat = (data['lat'] as num?)?.toDouble();
+    final lon = (data['lon'] as num?)?.toDouble();
+    if (lat == null || lon == null) return;
+    OsRouter.openMap(MapOpenTarget(
+      id: (data['targetId'] as String?) ?? 'location_${message.id}',
+      name: (data['label'] as String?) ?? 'Konum',
+      lat: lat,
+      lon: lon,
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(gameSessionProvider).valueOrNull;
@@ -260,6 +273,30 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                   _MessageBubble(message: messages[i], mineColor: const Color(0xFFD9FDD3)),
                   if (messages[i].hasAction) ...[
                     const SizedBox(height: 6),
+                    if (messages[i].actionKind == 'location')
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: GestureDetector(
+                          key: Key('chat_go_${messages[i].id}'),
+                          onTap: () => _openMapLocation(messages[i]),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(color: waGreen, borderRadius: BorderRadius.circular(10)),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.location_on_rounded, size: 15, color: Colors.white),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Git · ${messages[i].actionData?['label'] ?? 'Konum'}',
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    else
                     Align(
                       alignment: messages[i].fromPlayer ? Alignment.centerRight : Alignment.centerLeft,
                       child: messages[i].actionDone

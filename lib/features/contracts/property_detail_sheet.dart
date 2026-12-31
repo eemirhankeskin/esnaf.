@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../domain/content/content_models.dart';
 import '../../domain/realestate/property_market.dart';
 import '../chat/chat_thread_screen.dart';
+import '../os/os_router.dart';
 import '../shared/soft_widgets.dart';
 import 'lease_sheet.dart';
 import 'purchase_sheet.dart';
@@ -268,6 +269,24 @@ class _PropertyDetailSheet extends ConsumerWidget {
             dense: true,
             variant: SoftButtonVariant.secondary,
             onPressed: () => ref.read(gameSessionProvider.notifier).toggleFavoriteProperty(property.id),
+            expand: true,
+          ),
+          const SizedBox(height: 8),
+          SoftButton(
+            key: Key('detail_map_${property.id}'),
+            label: 'Haritada Gör · ${location.name}',
+            icon: Icons.map_rounded,
+            dense: true,
+            variant: SoftButtonVariant.secondary,
+            onPressed: () {
+              Navigator.of(context).pop();
+              OsRouter.openMap(MapOpenTarget(
+                id: 'property_${property.id}',
+                name: property.name,
+                lat: location.lat,
+                lon: location.lon,
+              ));
+            },
             expand: true,
           ),
         ],

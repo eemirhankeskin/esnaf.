@@ -149,3 +149,10 @@ genişletilebilir tutulur (henüz oyunda aktif olmayanlar için taslak sözleşm
 - Arayüz: **telefon kabuğu (Aşama 1)** — ana ekran, uygulama ızgarası ve dock; WhatsApp, Mail,
   Bankacılık, Pazar, Şirketim, Çalışanlar, Sahibinden, e-Devlet, Yaşam, Ayarlar uygulamaları tek
   kayıttan yönetilir; pixel-art asset sistemi ve `esnaf.` markası.
+
+## Gelecek faz notları: NPC pilotu, iç mekânlar ve gerçekçi sohbet
+
+- **İçeri girilebilir binalar ve hizmetler:** Haritadaki binaların kodları kalıcı kimlik olarak korunacak; isimleri gerçekçi ve anlamlı olacak (apartman/site, iş merkezi, dükkân, cami, okul vb.). İleride binalara girilip hizmet alınabilecek, içerideki kişilerle tanışılabilecek.
+- **NPC pilotu (~40.000 özün):** Ad, soyad, meslek, maaş, mal varlığı ve ilişki ağı olan deterministik NPC'ler. Oyuncu oyuna kimseyi tanımadan başlar; işe gidip iş arkadaşlarıyla tanışır, zamanla ilişki kurar ve mesajlaşabilir.
+- **Gerçekçi sohbet:** Bir sonraki fazda kural tabanlı diyalog yerine gerçekçi/bağlamlı sohbet katmanı; mekanik sonuçlar (para, itibar, ilişki, üretim) yine tipli ve deterministik kurallardan gelecek. Yerel LLM adaptörü eklendiğinde yalnızca metin üretimi değişecek.
+- **Kimlik kuralı:** Bina/ilan kimlikleri (`b_*`, `prop_*`, `osm_*`) sabit kalır; yalnızca görünen adlar ve açıklamalar yenilenir.

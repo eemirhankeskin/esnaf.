@@ -88,7 +88,7 @@ void main() {
     await tester.tap(find.byKey(const Key('map_reset')));
     await tester.pumpAndSettle();
 
-    // Harita verisinden örnek binanın ekran konumunu hesapla (11 No'lu ASHİ).
+    // Harita verisinden örnek binanın ekran konumunu hesapla (Kılıç Apartmanı).
     final rawBytes = File('assets/map/kadikoy_map.json.gz').readAsBytesSync();
     final map = jsonDecode(utf8.decode(gzip.decode(rawBytes))) as Map<String, dynamic>;
     final bounds = (map['bounds'] as List).cast<num>();
@@ -103,19 +103,19 @@ void main() {
     final scale = math.min(rect.width / xSpan, rect.height / ySpan);
     final ox = (rect.width - xSpan * scale) / 2;
     final oy = (rect.height - ySpan * scale) / 2;
-    const targetLon = 29.023744;
-    const targetLat = 41.000137;
+    const targetLon = 29.09101;
+    const targetLat = 40.960058;
     final tapPoint = rect.topLeft +
         Offset(ox + (targetLon - minLon) * cosLat * scale, oy + (maxLat - targetLat) * scale);
     await tester.tapAt(tapPoint);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('map_osm_building_sheet')), findsOneWidget);
-    expect(find.textContaining('Acil Sağlık'), findsOneWidget);
+    expect(find.textContaining('Kılıç Apartmanı'), findsOneWidget);
     final cashBefore = repo.slots[1]!.state.finance.accounts[Accounts.cash]!;
     await tester.tap(find.byKey(const Key('osm_buy_button')));
     await tester.pumpAndSettle();
     final state = repo.slots[1]!.state;
-    expect(state.worldMap.owns('osm_874170009'), isTrue);
+    expect(state.worldMap.owns('osm_456748380'), isTrue);
     expect(state.finance.accounts[Accounts.cash], lessThan(cashBefore));
     await tester.tapAt(tapPoint);
     await tester.pumpAndSettle();
@@ -1311,6 +1311,95 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('WhattApp konum mesajındaki Git düğmesi haritada hedefi açar', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await newGame(tester);
+    await tester.tap(find.byKey(const Key('app_icon_whatsapp')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('chat_row_npc_anne')));
+    await tester.pumpAndSettle();
+    final konum = find.byKey(const Key('chat_option_konum'));
+    await tester.ensureVisible(konum);
+    await tester.pumpAndSettle();
+    await tester.tap(konum);
+    await tester.pumpAndSettle();
+    final message = repo.slots[1]!.state.social.messages.last;
+    expect(message.actionKind, 'location');
+    final label = message.actionData!['label'] as String;
+    final go = find.byKey(Key('chat_go_${message.id}'));
+    expect(go, findsOneWidget);
+    await tester.tap(go);
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2000)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('harita_map')), findsOneWidget);
+    expect(find.byKey(const Key('map_route_card')), findsOneWidget);
+    expect(find.textContaining(label), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Sahibinden ilan detayındaki Haritada Gör haritayı konuma odaklar', (tester) async {
+    final repo = MemoryGameRepository();
+    await pumpApp(tester, repo);
+    await newGame(tester);
+    await tester.tap(find.byKey(const Key('app_icon_classifieds')));
+    await tester.pumpAndSettle();
+    final card = find.byKey(const ValueKey('property_card_prop_merkez'));
+    await tester.scrollUntilVisible(card, 180, scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    final mapButton = find.byKey(const Key('detail_map_prop_merkez'));
+    await tester.ensureVisible(mapButton);
+    await tester.pumpAndSettle();
+    await tester.tap(mapButton);
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2000)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('harita_map')), findsOneWidget);
+    expect(find.byKey(const Key('map_route_card')), findsOneWidget);
+    expect(find.textContaining('Nar Market Merkez'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Mail detayındaki Haritada Gör ilgili konumu haritada açar', (tester) async {
+    final content = loadTestContent();
+    final initial = NewGameFactory.create(content: content, seed: 42, individualStart: true, legacyAllApps: true);
+    initial.inbox.add(InboxMessage(
+      id: 'msg_test_map',
+      day: 1,
+      category: 'genel',
+      severity: 'info',
+      title: 'Kira sözleşmesi hatırlatması',
+      body: 'Mevcut dükkânının konumunu haritada görebilirsin.',
+      target: 'contracts',
+    ));
+    final repo = MemoryGameRepository(legacyHome: false);
+    await repo.createSlot(slotId: 1, name: 'Mail', initialState: initial);
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Devam Et').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('dock_app_mail')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('mail_item_msg_test_map')));
+    await tester.pumpAndSettle();
+    final mapButton = find.byKey(const Key('mail_detail_map'));
+    await tester.ensureVisible(mapButton);
+    await tester.pumpAndSettle();
+    await tester.tap(mapButton);
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2000)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('harita_map')), findsOneWidget);
+    expect(find.byKey(const Key('map_route_card')), findsOneWidget);
+    expect(find.textContaining('Nar Market Merkez'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Harita uygulaması gerçek İstanbul haritasını, satılık binaları ve OSM atfını gösterir', (tester) async {
     final repo = MemoryGameRepository(legacyHome: false);
     await pumpApp(tester, repo);
@@ -1335,6 +1424,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const Key('harita_map')), findsOneWidget);
+    expect(find.byKey(const Key('map_places_menu')), findsOneWidget);
     expect(find.textContaining('İstanbul'), findsWidgets);
     expect(find.textContaining('OpenStreetMap'), findsOneWidget);
     expect(find.textContaining('Kadıköy'), findsWidgets);

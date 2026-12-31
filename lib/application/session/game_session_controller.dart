@@ -195,10 +195,14 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
     if (current == null || _busy) return;
     final gameState = current.state;
     final multiplier = ref.read(timeSpeedProvider);
+    // Yolculuk eylemi her zaman 60× (1 gerçek saniye = 1 oyun dakikası) akar;
+    // 60× saat hızıyla çarpılıp 3600×'e fırlamaz. Böylece "3 dk" yazan yol
+    // gerçekte ~3 saniyede, haritada akıcı biçimde tamamlanır.
+    final traveling = gameState.time.isAction && (gameState.time.activeActionId?.startsWith('travel:') ?? false);
     final gameSeconds = TimeCommands.gameSecondsFor(
       realDelta,
       timeMode: gameState.time.timeMode,
-      speedMultiplier: multiplier,
+      speedMultiplier: traveling ? 1 : multiplier,
     );
     if (gameSeconds <= 0) return;
     final fromAbs = gameState.time.absoluteGameMinutes;

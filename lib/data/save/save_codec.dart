@@ -260,7 +260,7 @@ abstract final class SaveCodec {
           'id': contractId,
           'kind': 'kira',
           'propertyId': store['propertyId'],
-          'propertyName': 'Merkez Mahallesi Dükkânı',
+          'propertyName': 'Nar Market Merkez',
           'title': 'Devralınan Kira Sözleşmesi',
           'landlordName': 'Mülk Sahibi',
           'startDay': 1,

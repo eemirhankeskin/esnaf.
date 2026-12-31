@@ -1,8 +1,40 @@
 {
   "locations": [
-    {"id":"loc_merkez","name":"Merkez Mahallesi","description":"Yaya trafiği yüksek, kira dengeli.","baseTraffic":240,"rentMultiplierBps":10000},
-    {"id":"loc_cadde","name":"Cumhuriyet Caddesi","description":"Yoğun yaya ve araç trafiği; yüksek kira, yüksek ciro.","baseTraffic":330,"rentMultiplierBps":16000},
-    {"id":"loc_semt","name":"Sakin Sokak","description":"Düşük kira, daha az müşteri.","baseTraffic":170,"rentMultiplierBps":6500},
-    {"id":"loc_avm","name":"Şehir AVM","description":"Çok yüksek trafik; yüksek kira ve depozito.","baseTraffic":420,"rentMultiplierBps":25000}
+    {
+      "id": "loc_merkez",
+      "name": "Merkez Mahallesi",
+      "description": "Yaya trafiği yüksek, kira dengeli.",
+      "baseTraffic": 240,
+      "rentMultiplierBps": 10000,
+      "lat": 40.9905,
+      "lon": 29.032
+    },
+    {
+      "id": "loc_cadde",
+      "name": "Cumhuriyet Caddesi",
+      "description": "Yoğun yaya ve araç trafiği; yüksek kira, yüksek ciro.",
+      "baseTraffic": 330,
+      "rentMultiplierBps": 16000,
+      "lat": 40.9865,
+      "lon": 29.043
+    },
+    {
+      "id": "loc_semt",
+      "name": "Sakin Sokak",
+      "description": "Düşük kira, daha az müşteri.",
+      "baseTraffic": 170,
+      "rentMultiplierBps": 6500,
+      "lat": 40.994,
+      "lon": 29.024
+    },
+    {
+      "id": "loc_avm",
+      "name": "Şehir AVM",
+      "description": "Çok yüksek trafik; yüksek kira ve depozito.",
+      "baseTraffic": 420,
+      "rentMultiplierBps": 25000,
+      "lat": 40.9985,
+      "lon": 29.036
+    }
   ]
 }

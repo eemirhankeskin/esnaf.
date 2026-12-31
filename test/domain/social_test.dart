@@ -167,4 +167,17 @@ void main() {
     expect(anne.trust, 79);
     expect(SocialOps.categoryLabel('aile'), 'Aile');
   });
+
+  test('konum paylaş seçeneği harita hedefli konum mesajı üretir', () {
+    final start = newTestGame(content);
+    final def = content.npc('npc_anne');
+    final out = SocialCommands.sendChatMessage(base: start, content: content, npcId: def.id, optionId: 'konum').state;
+    final loc = out.social.messages.last;
+    expect(loc.fromPlayer, isFalse);
+    expect(loc.actionKind, 'location');
+    expect(loc.actionData, isNotNull);
+    expect(loc.actionData!['label'], isA<String>());
+    expect((loc.actionData!['lat'] as num).toDouble(), inInclusiveRange(40.94, 41.02));
+    expect((loc.actionData!['lon'] as num).toDouble(), inInclusiveRange(29.0, 29.12));
+  });
 }

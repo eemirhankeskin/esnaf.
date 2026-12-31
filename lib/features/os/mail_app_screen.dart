@@ -192,6 +192,29 @@ class _MailDetailSheet extends ConsumerWidget {
       );
     }
     final payment = mailPaymentFor(message: message, state: session.state, content: session.content);
+    MapOpenTarget? mapTarget;
+    if (message.target == 'contracts') {
+      final property = session.content.propertiesById[session.state.store.propertyId];
+      if (property != null) {
+        final location = session.content.location(property.locationId);
+        mapTarget = MapOpenTarget(
+          id: 'property_${property.id}',
+          name: property.name,
+          lat: location.lat,
+          lon: location.lon,
+        );
+      }
+    } else if (message.target == 'network' && session.state.career.employedJobId != null) {
+      final job = session.content.jobsById[session.state.career.employedJobId];
+      if (job != null) {
+        mapTarget = MapOpenTarget(
+          id: 'workplace_${job.id}',
+          name: job.workplaceName,
+          lat: job.workplaceLat,
+          lon: job.workplaceLon,
+        );
+      }
+    }
     return SoftSheetBody(
       title: message.title,
       subtitle: '${MailAppScreen._labelFor(message.category)} · ${session.clock.shortDateForDayNumber(message.day == 0 ? 1 : message.day)}',
@@ -219,6 +242,21 @@ class _MailDetailSheet extends ConsumerWidget {
               label: 'Öde',
               icon: Icons.payments_outlined,
               onPressed: () => showMailBankPicker(context, payment: payment),
+              expand: true,
+            ),
+          ],
+          if (mapTarget != null) ...[
+            const SizedBox(height: 8),
+            SoftButton(
+              key: const Key('mail_detail_map'),
+              label: 'Haritada Gör · ${mapTarget.name}',
+              icon: Icons.map_rounded,
+              variant: SoftButtonVariant.secondary,
+              dense: true,
+              onPressed: () {
+                Navigator.of(context).pop();
+                OsRouter.openMap(mapTarget!);
+              },
               expand: true,
             ),
           ],

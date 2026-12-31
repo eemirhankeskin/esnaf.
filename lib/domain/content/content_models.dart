@@ -262,12 +262,18 @@ class LocationDef {
         name = j['name'] as String,
         description = j['description'] as String,
         baseTraffic = _i(j, 'baseTraffic'),
-        rentMultiplierBps = _i(j, 'rentMultiplierBps');
+        rentMultiplierBps = _i(j, 'rentMultiplierBps'),
+        lat = (j['lat'] as num?)?.toDouble() ?? 40.99,
+        lon = (j['lon'] as num?)?.toDouble() ?? 29.03;
   final String id;
   final String name;
   final String description;
   final int baseTraffic;
   final int rentMultiplierBps;
+
+  /// Haritada gösterilecek konum koordinatı.
+  final double lat;
+  final double lon;
 }
 
 class PropertyDef {

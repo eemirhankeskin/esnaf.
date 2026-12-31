@@ -483,7 +483,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(leaseButton);
     await tester.pumpAndSettle();
-    expect(find.textContaining('Kira Sözleşmesi · Sakin Sokak Dükkânı'), findsOneWidget);
+    expect(find.textContaining('Kira Sözleşmesi · Sakin Sokak Şarküteri'), findsOneWidget);
 
     final signButton = find.byKey(const Key('lease_sign_button'));
     await tester.ensureVisible(signButton);
@@ -673,13 +673,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Favoriler'));
     await tester.pumpAndSettle();
-    expect(find.text('Sakin Sokak Dükkânı'), findsOneWidget);
-    expect(find.text('Cumhuriyet Caddesi Dükkânı'), findsNothing);
+    expect(find.text('Sakin Sokak Şarküteri'), findsOneWidget);
+    expect(find.text('Rüzgâr Kahve & Fırın'), findsNothing);
 
     // İlan detayına gir ve mülk sahibiyle pazarlık sohbetini aç.
-    await tester.ensureVisible(find.text('Sakin Sokak Dükkânı'));
+    await tester.ensureVisible(find.text('Sakin Sokak Şarküteri'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sakin Sokak Dükkânı'));
+    await tester.tap(find.text('Sakin Sokak Şarküteri'));
     await tester.pumpAndSettle();
     expect(find.text('Nuri Bey ile Pazarlık Et'), findsOneWidget);
     final chatButton = find.byKey(const Key('detail_chat_landlord_prop_semt'));
@@ -715,9 +715,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Satılık'));
     await tester.pumpAndSettle();
-    expect(find.text('Merkez Mahallesi Dükkânı'), findsWidgets);
-    expect(find.text('Sakin Sokak Dükkânı'), findsNothing);
-    expect(find.text('Cumhuriyet Caddesi Dükkânı'), findsNothing);
+    expect(find.text('Nar Market Merkez'), findsWidgets);
+    expect(find.text('Sakin Sokak Şarküteri'), findsNothing);
+    expect(find.text('Rüzgâr Kahve & Fırın'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

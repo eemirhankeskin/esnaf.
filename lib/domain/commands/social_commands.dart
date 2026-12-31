@@ -40,6 +40,21 @@ abstract final class SocialCommands {
       state,
       ChatMessage(id: state.allocateId('chat'), npcId: npcId, fromPlayer: false, text: option.replyText, day: day),
     );
+    final location = option.location;
+    if (location != null) {
+      SocialOps.appendMessage(
+        state,
+        ChatMessage(
+          id: state.allocateId('chat'),
+          npcId: npcId,
+          fromPlayer: false,
+          text: 'Konum paylaştı: ${location['label']}',
+          day: day,
+          actionKind: 'location',
+          actionData: Map<String, dynamic>.from(location),
+        ),
+      );
+    }
 
     npc.trust = (npc.trust + option.trustDelta).clamp(0, 100);
     npc.relationship = (npc.relationship + option.relationshipDelta).clamp(0, 100);

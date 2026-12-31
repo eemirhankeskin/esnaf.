@@ -2,7 +2,7 @@
  "buildings": [
   {
    "id": "b_kadikoy_01",
-   "name": "Kadıköy Ev #1",
+   "name": "Caddebostan Sahil Evi",
    "districtId": "kadikoy",
    "districtName": "Kadıköy",
    "kind": "ev",
@@ -15,7 +15,7 @@
   },
   {
    "id": "b_kadikoy_02",
-   "name": "Kadıköy Ev #2",
+   "name": "Caddebostan Deniz Sitesi",
    "districtId": "kadikoy",
    "districtName": "Kadıköy",
    "kind": "ev",
@@ -28,7 +28,7 @@
   },
   {
    "id": "b_kadikoy_03",
-   "name": "Kadıköy Dükkân #3",
+   "name": "Kozyatağı Çarşı Fırını",
    "districtId": "kadikoy",
    "districtName": "Kadıköy",
    "kind": "dukkan",
@@ -41,7 +41,7 @@
   },
   {
    "id": "b_kadikoy_04",
-   "name": "Kadıköy Ofis #4",
+   "name": "Ayışığı İş Merkezi",
    "districtId": "kadikoy",
    "districtName": "Kadıköy",
    "kind": "ofis",
@@ -54,7 +54,7 @@
   },
   {
    "id": "b_kadikoy_05",
-   "name": "Kadıköy Daire #5",
+   "name": "Kozyatağı Panorama Rezidans",
    "districtId": "kadikoy",
    "districtName": "Kadıköy",
    "kind": "daire",
@@ -67,7 +67,7 @@
   },
   {
    "id": "b_kadikoy_06",
-   "name": "Kadıköy Dükkân #6",
+   "name": "Çınar Cafe & Pastane",
    "districtId": "kadikoy",
    "districtName": "Kadıköy",
    "kind": "dukkan",
@@ -80,7 +80,7 @@
   },
   {
    "id": "b_kadikoy_07",
-   "name": "Kadıköy Ev #7",
+   "name": "Erenköy Köşkü",
    "districtId": "kadikoy",
    "districtName": "Kadıköy",
    "kind": "ev",
@@ -93,7 +93,7 @@
   },
   {
    "id": "b_kadikoy_08",
-   "name": "Kadıköy Ofis #8",
+   "name": "Kozyatağı Ticaret Merkezi",
    "districtId": "kadikoy",
    "districtName": "Kadıköy",
    "kind": "ofis",
@@ -106,7 +106,7 @@
   },
   {
    "id": "b_kadikoy_09",
-   "name": "Kadıköy Dükkân #9",
+   "name": "Meydan Kitabevi",
    "districtId": "kadikoy",
    "districtName": "Kadıköy",
    "kind": "dukkan",
@@ -119,7 +119,7 @@
   },
   {
    "id": "b_kadikoy_10",
-   "name": "Kadıköy Ev #10",
+   "name": "Kayışdağı Bahçe Evi",
    "districtId": "kadikoy",
    "districtName": "Kadıköy",
    "kind": "ev",
@@ -132,7 +132,7 @@
   },
   {
    "id": "b_kadikoy_11",
-   "name": "Kadıköy Dükkân #11",
+   "name": "Yeşil Bahçe Çiçekçisi",
    "districtId": "kadikoy",
    "districtName": "Kadıköy",
    "kind": "dukkan",
@@ -145,7 +145,7 @@
   },
   {
    "id": "b_kadikoy_12",
-   "name": "Kadıköy Depo #12",
+   "name": "Doğu Lojistik Deposu",
    "districtId": "kadikoy",
    "districtName": "Kadıköy",
    "kind": "depo",
@@ -158,7 +158,7 @@
   },
   {
    "id": "b_uskudar_01",
-   "name": "Üsküdar Ev #1",
+   "name": "Kuzguncuk Boğaz Evi",
    "districtId": "uskudar",
    "districtName": "Üsküdar",
    "kind": "ev",
@@ -171,7 +171,7 @@
   },
   {
    "id": "b_uskudar_02",
-   "name": "Üsküdar Ev #2",
+   "name": "Beylerbeyi Yalı Evi",
    "districtId": "uskudar",
    "districtName": "Üsküdar",
    "kind": "ev",
@@ -184,7 +184,7 @@
   },
   {
    "id": "b_uskudar_03",
-   "name": "Üsküdar Dükkân #3",
+   "name": "Üsküdar Balıkçısı",
    "districtId": "uskudar",
    "districtName": "Üsküdar",
    "kind": "dukkan",
@@ -197,7 +197,7 @@
   },
   {
    "id": "b_uskudar_04",
-   "name": "Üsküdar Ofis #4",
+   "name": "Beylerbeyi İş Merkezi",
    "districtId": "uskudar",
    "districtName": "Üsküdar",
    "kind": "ofis",
@@ -210,7 +210,7 @@
   },
   {
    "id": "b_uskudar_05",
-   "name": "Üsküdar Daire #5",
+   "name": "Salacak Manzara Dairesi",
    "districtId": "uskudar",
    "districtName": "Üsküdar",
    "kind": "daire",
@@ -223,7 +223,7 @@
   },
   {
    "id": "b_uskudar_06",
-   "name": "Üsküdar Dükkân #6",
+   "name": "Çengelköy Köy Kahvaltısı",
    "districtId": "uskudar",
    "districtName": "Üsküdar",
    "kind": "dukkan",
@@ -236,7 +236,7 @@
   },
   {
    "id": "b_uskudar_07",
-   "name": "Üsküdar Ev #7",
+   "name": "Kandilli Sırtı Evi",
    "districtId": "uskudar",
    "districtName": "Üsküdar",
    "kind": "ev",
@@ -249,7 +249,7 @@
   },
   {
    "id": "b_uskudar_08",
-   "name": "Üsküdar Ofis #8",
+   "name": "Kandilli Ofis Plaza",
    "districtId": "uskudar",
    "districtName": "Üsküdar",
    "kind": "ofis",
@@ -262,7 +262,7 @@
   },
   {
    "id": "b_uskudar_09",
-   "name": "Üsküdar Dükkân #9",
+   "name": "Kuzguncuk Sahaf & Kahve",
    "districtId": "uskudar",
    "districtName": "Üsküdar",
    "kind": "dukkan",
@@ -275,7 +275,7 @@
   },
   {
    "id": "b_uskudar_10",
-   "name": "Üsküdar Ev #10",
+   "name": "Vaniköy Bahçe Evi",
    "districtId": "uskudar",
    "districtName": "Üsküdar",
    "kind": "ev",
@@ -288,7 +288,7 @@
   },
   {
    "id": "b_uskudar_11",
-   "name": "Üsküdar Dükkân #11",
+   "name": "Vaniköy Organik Market",
    "districtId": "uskudar",
    "districtName": "Üsküdar",
    "kind": "dukkan",
@@ -301,7 +301,7 @@
   },
   {
    "id": "b_uskudar_12",
-   "name": "Üsküdar Depo #12",
+   "name": "Çengelköy Dağıtım Deposu",
    "districtId": "uskudar",
    "districtName": "Üsküdar",
    "kind": "depo",
@@ -314,7 +314,7 @@
   },
   {
    "id": "b_besiktas_01",
-   "name": "Beşiktaş Ev #1",
+   "name": "Beşiktaş Çarşı Evi",
    "districtId": "besiktas",
    "districtName": "Beşiktaş",
    "kind": "ev",
@@ -327,7 +327,7 @@
   },
   {
    "id": "b_besiktas_02",
-   "name": "Beşiktaş Ev #2",
+   "name": "Yıldız Parkı Evi",
    "districtId": "besiktas",
    "districtName": "Beşiktaş",
    "kind": "ev",
@@ -340,7 +340,7 @@
   },
   {
    "id": "b_besiktas_03",
-   "name": "Beşiktaş Dükkân #3",
+   "name": "Ortaköy Fırını",
    "districtId": "besiktas",
    "districtName": "Beşiktaş",
    "kind": "dukkan",
@@ -353,7 +353,7 @@
   },
   {
    "id": "b_besiktas_04",
-   "name": "Beşiktaş Ofis #4",
+   "name": "Levent İş Kulesi",
    "districtId": "besiktas",
    "districtName": "Beşiktaş",
    "kind": "ofis",
@@ -366,7 +366,7 @@
   },
   {
    "id": "b_besiktas_05",
-   "name": "Beşiktaş Daire #5",
+   "name": "Yıldız Teras Dairesi",
    "districtId": "besiktas",
    "districtName": "Beşiktaş",
    "kind": "daire",
@@ -379,7 +379,7 @@
   },
   {
    "id": "b_besiktas_06",
-   "name": "Beşiktaş Dükkân #6",
+   "name": "Ortaköy Kahve Durağı",
    "districtId": "besiktas",
    "districtName": "Beşiktaş",
    "kind": "dukkan",
@@ -392,7 +392,7 @@
   },
   {
    "id": "b_besiktas_07",
-   "name": "Beşiktaş Ev #7",
+   "name": "Etiler Bahçe Evi",
    "districtId": "besiktas",
    "districtName": "Beşiktaş",
    "kind": "ev",
@@ -405,7 +405,7 @@
   },
   {
    "id": "b_besiktas_08",
-   "name": "Beşiktaş Ofis #8",
+   "name": "Etiler Plaza",
    "districtId": "besiktas",
    "districtName": "Beşiktaş",
    "kind": "ofis",
@@ -418,7 +418,7 @@
   },
   {
    "id": "b_besiktas_09",
-   "name": "Beşiktaş Dükkân #9",
+   "name": "Bebek Kitap & Kahve",
    "districtId": "besiktas",
    "districtName": "Beşiktaş",
    "kind": "dukkan",
@@ -431,7 +431,7 @@
   },
   {
    "id": "b_besiktas_10",
-   "name": "Beşiktaş Ev #10",
+   "name": "Sarıyer Sahil Evi",
    "districtId": "besiktas",
    "districtName": "Beşiktaş",
    "kind": "ev",
@@ -444,7 +444,7 @@
   },
   {
    "id": "b_besiktas_11",
-   "name": "Beşiktaş Dükkân #11",
+   "name": "Etiler Gurme Market",
    "districtId": "besiktas",
    "districtName": "Beşiktaş",
    "kind": "dukkan",
@@ -457,7 +457,7 @@
   },
   {
    "id": "b_besiktas_12",
-   "name": "Beşiktaş Depo #12",
+   "name": "Levent Lojistik Deposu",
    "districtId": "besiktas",
    "districtName": "Beşiktaş",
    "kind": "depo",
@@ -470,7 +470,7 @@
   },
   {
    "id": "b_sisli_01",
-   "name": "Şişli Ev #1",
+   "name": "Mecidiyeköy Şehir Evi",
    "districtId": "sisli",
    "districtName": "Şişli",
    "kind": "ev",
@@ -483,7 +483,7 @@
   },
   {
    "id": "b_sisli_02",
-   "name": "Şişli Ev #2",
+   "name": "Şişli Osmanbey Evi",
    "districtId": "sisli",
    "districtName": "Şişli",
    "kind": "ev",
@@ -496,7 +496,7 @@
   },
   {
    "id": "b_sisli_03",
-   "name": "Şişli Dükkân #3",
+   "name": "Osmanbey Pastanesi",
    "districtId": "sisli",
    "districtName": "Şişli",
    "kind": "dukkan",
@@ -509,7 +509,7 @@
   },
   {
    "id": "b_sisli_04",
-   "name": "Şişli Ofis #4",
+   "name": "Şişli Ticaret Merkezi",
    "districtId": "sisli",
    "districtName": "Şişli",
    "kind": "ofis",
@@ -522,7 +522,7 @@
   },
   {
    "id": "b_sisli_05",
-   "name": "Şişli Daire #5",
+   "name": "Fulya Vadi Rezidans",
    "districtId": "sisli",
    "districtName": "Şişli",
    "kind": "daire",
@@ -535,7 +535,7 @@
   },
   {
    "id": "b_sisli_06",
-   "name": "Şişli Dükkân #6",
+   "name": "Fulya Gurmeleri",
    "districtId": "sisli",
    "districtName": "Şişli",
    "kind": "dukkan",
@@ -548,7 +548,7 @@
   },
   {
    "id": "b_sisli_07",
-   "name": "Şişli Ev #7",
+   "name": "Nişantaşı Çıkmazı Evi",
    "districtId": "sisli",
    "districtName": "Şişli",
    "kind": "ev",
@@ -561,7 +561,7 @@
   },
   {
    "id": "b_sisli_08",
-   "name": "Şişli Ofis #8",
+   "name": "Fulya İş Merkezi",
    "districtId": "sisli",
    "districtName": "Şişli",
    "kind": "ofis",
@@ -574,7 +574,7 @@
   },
   {
    "id": "b_sisli_09",
-   "name": "Şişli Dükkân #9",
+   "name": "Kurtuluş Fırını",
    "districtId": "sisli",
    "districtName": "Şişli",
    "kind": "dukkan",
@@ -587,7 +587,7 @@
   },
   {
    "id": "b_sisli_10",
-   "name": "Şişli Ev #10",
+   "name": "Kurtuluş Bahçeli Evi",
    "districtId": "sisli",
    "districtName": "Şişli",
    "kind": "ev",
@@ -600,7 +600,7 @@
   },
   {
    "id": "b_sisli_11",
-   "name": "Şişli Dükkân #11",
+   "name": "Fulya Organik Pazarı",
    "districtId": "sisli",
    "districtName": "Şişli",
    "kind": "dukkan",
@@ -613,7 +613,7 @@
   },
   {
    "id": "b_sisli_12",
-   "name": "Şişli Depo #12",
+   "name": "Taksim Dağıtım Deposu",
    "districtId": "sisli",
    "districtName": "Şişli",
    "kind": "depo",
@@ -626,7 +626,7 @@
   },
   {
    "id": "b_fatih_01",
-   "name": "Fatih Ev #1",
+   "name": "Tarihi Yarımada Evi",
    "districtId": "fatih",
    "districtName": "Fatih",
    "kind": "ev",
@@ -639,7 +639,7 @@
   },
   {
    "id": "b_fatih_02",
-   "name": "Fatih Ev #2",
+   "name": "Tahtakale Konak Evi",
    "districtId": "fatih",
    "districtName": "Fatih",
    "kind": "ev",
@@ -652,7 +652,7 @@
   },
   {
    "id": "b_fatih_03",
-   "name": "Fatih Dükkân #3",
+   "name": "Eminönü Baharatçısı",
    "districtId": "fatih",
    "districtName": "Fatih",
    "kind": "dukkan",
@@ -665,7 +665,7 @@
   },
   {
    "id": "b_fatih_04",
-   "name": "Fatih Ofis #4",
+   "name": "Unkapanı İş Hanı",
    "districtId": "fatih",
    "districtName": "Fatih",
    "kind": "ofis",
@@ -678,7 +678,7 @@
   },
   {
    "id": "b_fatih_05",
-   "name": "Fatih Daire #5",
+   "name": "Yenikapı Sahil Dairesi",
    "districtId": "fatih",
    "districtName": "Fatih",
    "kind": "daire",
@@ -691,7 +691,7 @@
   },
   {
    "id": "b_fatih_06",
-   "name": "Fatih Dükkân #6",
+   "name": "Süleymaniye Kahvecisi",
    "districtId": "fatih",
    "districtName": "Fatih",
    "kind": "dukkan",
@@ -704,7 +704,7 @@
   },
   {
    "id": "b_fatih_07",
-   "name": "Fatih Ev #7",
+   "name": "Kumkapı Balıkçı Evi",
    "districtId": "fatih",
    "districtName": "Fatih",
    "kind": "ev",
@@ -717,7 +717,7 @@
   },
   {
    "id": "b_fatih_08",
-   "name": "Fatih Ofis #8",
+   "name": "Ayvansaray Plaza",
    "districtId": "fatih",
    "districtName": "Fatih",
    "kind": "ofis",
@@ -730,7 +730,7 @@
   },
   {
    "id": "b_fatih_09",
-   "name": "Fatih Dükkân #9",
+   "name": "Samatya Fırını",
    "districtId": "fatih",
    "districtName": "Fatih",
    "kind": "dukkan",
@@ -743,7 +743,7 @@
   },
   {
    "id": "b_fatih_10",
-   "name": "Fatih Ev #10",
+   "name": "Samatya Bahçe Evi",
    "districtId": "fatih",
    "districtName": "Fatih",
    "kind": "ev",
@@ -756,7 +756,7 @@
   },
   {
    "id": "b_fatih_11",
-   "name": "Fatih Dükkân #11",
+   "name": "Yedikule Antikacısı",
    "districtId": "fatih",
    "districtName": "Fatih",
    "kind": "dukkan",
@@ -769,7 +769,7 @@
   },
   {
    "id": "b_fatih_12",
-   "name": "Fatih Depo #12",
+   "name": "Samatya Lojistik Deposu",
    "districtId": "fatih",
    "districtName": "Fatih",
    "kind": "depo",
@@ -782,7 +782,7 @@
   },
   {
    "id": "b_atasehir_01",
-   "name": "Ataşehir Ev #1",
+   "name": "Ataşehir Site Evi",
    "districtId": "atasehir",
    "districtName": "Ataşehir",
    "kind": "ev",
@@ -795,7 +795,7 @@
   },
   {
    "id": "b_atasehir_02",
-   "name": "Ataşehir Ev #2",
+   "name": "Batı Ataşehir Bahçe Evi",
    "districtId": "atasehir",
    "districtName": "Ataşehir",
    "kind": "ev",
@@ -808,7 +808,7 @@
   },
   {
    "id": "b_atasehir_03",
-   "name": "Ataşehir Dükkân #3",
+   "name": "Ataşehir Fırın & Pastane",
    "districtId": "atasehir",
    "districtName": "Ataşehir",
    "kind": "dukkan",
@@ -821,7 +821,7 @@
   },
   {
    "id": "b_atasehir_04",
-   "name": "Ataşehir Ofis #4",
+   "name": "Ataşehir Finans Plaza",
    "districtId": "atasehir",
    "districtName": "Ataşehir",
    "kind": "ofis",
@@ -834,7 +834,7 @@
   },
   {
    "id": "b_atasehir_05",
-   "name": "Ataşehir Daire #5",
+   "name": "İçerenköy Park Rezidans",
    "districtId": "atasehir",
    "districtName": "Ataşehir",
    "kind": "daire",
@@ -847,7 +847,7 @@
   },
   {
    "id": "b_atasehir_06",
-   "name": "Ataşehir Dükkân #6",
+   "name": "İçerenköy Kahvaltı Salonu",
    "districtId": "atasehir",
    "districtName": "Ataşehir",
    "kind": "dukkan",
@@ -860,7 +860,7 @@
   },
   {
    "id": "b_atasehir_07",
-   "name": "Ataşehir Ev #7",
+   "name": "Bostancı Sırtı Evi",
    "districtId": "atasehir",
    "districtName": "Ataşehir",
    "kind": "ev",
@@ -873,7 +873,7 @@
   },
   {
    "id": "b_atasehir_08",
-   "name": "Ataşehir Ofis #8",
+   "name": "Ataşehir Kuzey Plaza",
    "districtId": "atasehir",
    "districtName": "Ataşehir",
    "kind": "ofis",
@@ -886,7 +886,7 @@
   },
   {
    "id": "b_atasehir_09",
-   "name": "Ataşehir Dükkân #9",
+   "name": "Ferhatpaşa Marketi",
    "districtId": "atasehir",
    "districtName": "Ataşehir",
    "kind": "dukkan",
@@ -899,7 +899,7 @@
   },
   {
    "id": "b_atasehir_10",
-   "name": "Ataşehir Ev #10",
+   "name": "İçerenköy Bağ Evi",
    "districtId": "atasehir",
    "districtName": "Ataşehir",
    "kind": "ev",
@@ -912,7 +912,7 @@
   },
   {
    "id": "b_atasehir_11",
-   "name": "Ataşehir Dükkân #11",
+   "name": "Bostancı Sanayi Kahvecisi",
    "districtId": "atasehir",
    "districtName": "Ataşehir",
    "kind": "dukkan",
@@ -925,7 +925,7 @@
   },
   {
    "id": "b_atasehir_12",
-   "name": "Ataşehir Depo #12",
+   "name": "Bostancı Kargo Deposu",
    "districtId": "atasehir",
    "districtName": "Ataşehir",
    "kind": "depo",
