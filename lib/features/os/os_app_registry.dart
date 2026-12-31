@@ -51,7 +51,7 @@ const osCatalogApps = <OsAppDef>[
   OsAppDef(id: 'borsa', title: 'Borsa', icon: Icons.show_chart_rounded, foreground: Color(0xFF1C1C1E), background: Color(0xFFEDEFF3), system: true, category: 'Finans', description: 'Hisse senetleri, portföy, temettü ve piyasa.'),
   OsAppDef(id: 'saglik', title: 'Sağlık', icon: Icons.favorite_rounded, foreground: Color(0xFFD64569), background: Color(0xFFFFE5EC), system: true, category: 'Sistem', description: 'Sağlık ve yaşam takibi — yakında geliştirilecek.'),
   // İndirilebilir uygulamalar
-  OsAppDef(id: 'network', title: 'NetWork.', icon: Icons.work_rounded, foreground: Color(0xFF0A66C2), background: Color(0xFFE1EEFA), category: 'İş & Kariyer', description: 'Profil oluştur, iş ilanlarına başvur, çalış ve kariyerinde yüksel.'),
+  OsAppDef(id: 'network', title: 'NetWork.', icon: Icons.work_rounded, foreground: Color(0xFF0A66C2), background: Color(0xFFE1EEFA), category: 'İş & Kariyer', description: 'Profil oluştur, iş ilanlarını keşfet ve başvur.'),
   OsAppDef(id: 'whatsapp', title: 'WhattApp', icon: Icons.chat_bubble_rounded, foreground: Color(0xFF159A57), background: Color(0xFFDDF6E8), badge: OsBadgeKind.whatsapp, category: 'Sosyal', description: 'Aile, arkadaş, banka ve tedarikçilerle mesajlaş.'),
   OsAppDef(id: 'classifieds', title: 'Sahibi.com', icon: Icons.sell_rounded, foreground: Color(0xFF4A3800), background: Color(0xFFFFD84D), category: 'Yaşam', description: 'Dükkân, kiralık/satılık ilanları ve teklifler.'),
   OsAppDef(id: 'bank_tarim', title: 'Tarım Bankası', icon: Icons.account_balance_rounded, foreground: Color(0xFFD64545), background: Color(0xFFFBE5E7), badge: OsBadgeKind.bank, category: 'Finans', description: 'Geleneksel bankacılık, kredi, mevduat ve kartlar.'),
@@ -65,6 +65,7 @@ const osCatalogApps = <OsAppDef>[
   OsAppDef(id: 'life', title: 'Yaşam', icon: Icons.favorite_rounded, foreground: Color(0xFFD14D8E), background: Color(0xFFFBE4F1), category: 'Yaşam', description: 'Enerji, moral, zaman blokları ve yakınların.'),
   OsAppDef(id: 'edevlet', title: 'e-Devlet', icon: Icons.verified_user_rounded, foreground: Color(0xFF2B5F9E), background: Color(0xFFE3EDF9), category: 'Sistem', description: 'Şirket kaydı, tapu ve resmi bilgiler.'),
   OsAppDef(id: 'harita', title: 'Harita', icon: Icons.map_rounded, foreground: Color(0xFF1C8F7A), background: Color(0xFFDFF5EF), category: 'Yaşam', description: 'Gerçek yollu çevrimdışı Kadıköy haritası; tüm binalar seçilebilir ve satın alınabilir.'),
+  OsAppDef(id: 'isim', title: 'İşim', icon: Icons.work_history_rounded, foreground: Color(0xFF0F766E), background: Color(0xFFDDF5F0), category: 'İş & Kariyer', description: 'Çalıştığın işin maaşı, çalışma saatleri, izin ve talepleri.'),
 ];
 
 List<OsAppDef> get osAllApps => [...osDockApps, ...osCatalogApps];

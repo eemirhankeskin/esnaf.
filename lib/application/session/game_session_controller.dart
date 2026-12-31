@@ -6,6 +6,7 @@ import '../../core/game_exception.dart';
 import '../../domain/commands/bank_commands.dart';
 import '../../domain/commands/banking_commands.dart';
 import '../../domain/commands/card_commands.dart';
+import '../../domain/career/career_attendance.dart';
 import '../../domain/commands/business_commands.dart';
 import '../../domain/commands/career_commands.dart';
 import '../../domain/commands/command_outcome.dart';
@@ -200,6 +201,10 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
       speedMultiplier: multiplier,
     );
     if (gameSeconds <= 0) return;
+    final fromAbs = gameState.time.absoluteGameMinutes;
+    final beforeLat = gameState.worldMap.lat;
+    final beforeLon = gameState.worldMap.lon;
+    var travelFinishedInTick = false;
     var effectiveSeconds = gameSeconds;
     var actionFinished = false;
     String? finishedActionId;
@@ -235,6 +240,7 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
             wm.discover(route.targetId);
           }
           gameState.worldMap.activeRoute = null;
+          travelFinishedInTick = true;
         }
         actionFinished = true;
       } else {
@@ -245,6 +251,18 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
     final minutes = _clockCarrySeconds ~/ 60;
     _clockCarrySeconds %= 60;
     if (minutes > 0) gameState.time.advanceMinutes(minutes);
+    final toAbs = gameState.time.absoluteGameMinutes;
+    if (toAbs > fromAbs) {
+      CareerAttendance.processAdvance(
+        state: gameState,
+        content: current.content,
+        fromAbsoluteMinute: fromAbs,
+        toAbsoluteMinute: toAbs,
+        beforeLat: travelFinishedInTick ? beforeLat : null,
+        beforeLon: travelFinishedInTick ? beforeLon : null,
+        beforeUntilAbsoluteMinute: travelFinishedInTick ? toAbs : null,
+      );
+    }
     final needsRollover = gameState.time.dayIndex > gameState.day;
     final next = current.copyWith(state: gameState);
     _session = next;
@@ -702,6 +720,14 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
         (s, c, _) => CareerCommands.setSalaryBank(base: s, content: c, bankId: bankId),
       );
 
+  Future<CommandResult> requestRaise() => _mutate(
+        (s, c, _) => CareerCommands.requestRaise(base: s, content: c),
+      );
+
+  Future<CommandResult> setWeeklyLeaveDay(int day) => _mutate(
+        (s, c, _) => CareerCommands.setWeeklyLeaveDay(base: s, content: c, day: day),
+      );
+
   Future<CommandResult> workShift() => _mutate(
         (s, c, _) => CareerCommands.startWorkShift(base: s, content: c),
       );
@@ -930,6 +956,16 @@ class GameSessionController extends AsyncNotifier<GameSession?> {
     state = AsyncData(current.copyWith(busy: true));
     try {
       final outcome = fn(current.state, current.content, null);
+      final fromAbs = current.state.time.absoluteGameMinutes;
+      final toAbs = outcome.state.time.absoluteGameMinutes;
+      if (toAbs > fromAbs) {
+        CareerAttendance.processAdvance(
+          state: outcome.state,
+          content: current.content,
+          fromAbsoluteMinute: fromAbs,
+          toAbsoluteMinute: toAbs,
+        );
+      }
       await ref.read(gameRepositoryProvider).commitSlot(
             slotId: current.slotId,
             name: current.name,

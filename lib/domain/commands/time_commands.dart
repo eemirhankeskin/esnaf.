@@ -3,6 +3,7 @@ import '../content/content_models.dart';
 import '../entities/game_state.dart';
 import '../entities/game_time.dart';
 import 'command_outcome.dart';
+import 'map_commands.dart';
 
 /// Sürekli zaman hızı ve uyku eylemi yardımcıları. Deterministik ve yalnızca
 /// verilen gerçek süreye göre oyun saniyesi hesaplar; duvar saati kullanmaz.
@@ -41,6 +42,12 @@ abstract final class TimeCommands {
     var durationMinutes = wakeMinute > now ? wakeMinute - now : 24 * 60 - now + wakeMinute;
     if (durationMinutes <= 0) durationMinutes = 24 * 60;
     final state = nextRevisionState(base);
+    // Uyku evde geçer: sabah evden (dükkân/başlangıç konumu) uyanılır.
+    state.worldMap.lat = MapCommands.storeLat;
+    state.worldMap.lon = MapCommands.storeLon;
+    state.worldMap.currentBuildingId = 'store';
+    state.worldMap.currentPoiId = null;
+    state.worldMap.activeRoute = null;
     state.time.beginAction(
       id: 'sleep',
       label: 'Uyuyorsun',
@@ -50,7 +57,7 @@ abstract final class TimeCommands {
     return CommandOutcome(
       state: state,
       journal: const [],
-      message: 'Uyumaya başladın; 07:00’da uyanacaksın.',
+      message: 'Eve dönüp uyumaya başladın; 07:00’da uyanacaksın.',
     );
   }
 

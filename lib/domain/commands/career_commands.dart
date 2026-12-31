@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import '../../core/game_exception.dart';
+import '../../core/game_clock.dart';
 import '../../core/money.dart';
+import '../career/career_attendance.dart';
 import '../career/career_rules.dart';
 import '../content/content_models.dart';
 import '../entities/career.dart';
@@ -106,6 +108,9 @@ abstract final class CareerCommands {
     }
     state.career.employedJobId = job.id;
     state.career.employedSinceDay = day;
+    state.career.salaryRaiseBps = 0;
+    state.career.lastRaiseRequestDay = -1;
+    state.career.lastLateDay = -1;
     state.career.history.add(
       WorkHistoryEntry(
         id: state.allocateId('work'),
@@ -167,25 +172,72 @@ abstract final class CareerCommands {
     );
   }
 
-  static void _validateWorkShift(GameState base, GameContent content) {
+  static void _validateWorkShift(
+    GameState base,
+    GameContent content, {
+    bool checkSchedule = true,
+    bool checkWorkplace = true,
+  }) {
+    final reason = CareerAttendance.shiftBlockReason(
+      base,
+      content,
+      checkSchedule: checkSchedule,
+      checkWorkplace: checkWorkplace,
+    );
+    if (reason != null) throw GameException(reason);
+  }
+
+  /// Zam talebi gönderir. En az 5 vardiya çalışmış ve son talepten 30 gün
+  /// geçmişse maaş %10 artar; aksi halde gerekçeli reddedilir. Sonuç her iki
+  /// durumda da kaydedilir (bekleme süresi başlar).
+  static CommandOutcome requestRaise({
+    required GameState base,
+    required GameContent content,
+  }) {
     final jobId = base.career.employedJobId;
-    if (jobId == null) throw const GameException('Önce NetWork. üzerinden bir işe başvurup teklifi kabul etmelisin.');
+    if (jobId == null) throw const GameException('Şu an çalıştığın bir iş yok.');
     final job = content.jobsById[jobId];
     if (job == null) throw const GameException('Çalıştığın iş ilanı bulunamadı.');
-    final player = base.social.player;
-    if (player.timeSlotsLeft < job.dailyBlocks) {
-      throw GameException('Bu vardiya için yeterli zaman bloğun yok (gereken ${job.dailyBlocks} blok).');
+    if (base.career.salaryRaiseBps >= CareerAttendance.raiseMaxBps) {
+      throw const GameException('Maaşın zaten ulaşılabilecek en yüksek seviyede.');
     }
-    if (player.energy < job.energyCost) {
-      throw GameException('Bu vardiya için enerjin yetersiz (gereken ${job.energyCost}).');
+    final cooldown = CareerAttendance.raiseCooldownRemaining(base);
+    if (cooldown > 0) {
+      throw GameException('Yeni bir zam talebi için $cooldown gün beklemelisin.');
     }
-    final bankId = base.career.salaryBankId;
-    final bank = bankId == null ? null : content.banksById[bankId];
-    if (bankId == null || bank == null || !base.banking.hasAccount(bankId)) {
-      throw const GameException(
-        'Maaşını alabilmek için önce bir bankada vadesiz hesap açıp NetWork. profilinden maaş hesabını seçmelisin.',
-      );
+    final state = nextRevisionState(base);
+    final day = state.currentDayNumber;
+    state.career.lastRaiseRequestDay = day;
+    state.career.raiseRequests += 1;
+    String message;
+    if (state.career.shiftsWorked < CareerAttendance.raiseMinShifts) {
+      message = 'Zam talebin reddedildi: en az ${CareerAttendance.raiseMinShifts} vardiya çalışmalısın '
+          '(şu an ${state.career.shiftsWorked}).';
+    } else {
+      state.career.salaryRaiseBps = (state.career.salaryRaiseBps + CareerAttendance.raiseStepBps).clamp(0, CareerAttendance.raiseMaxBps);
+      final pct = CareerAttendance.raiseStepBps ~/ 100;
+      message = 'Zam talebin kabul edildi: maaşın %$pct arttı '
+          '(${formatMoney(job.monthlySalaryWithRaiseBps(state.career.salaryRaiseBps), whole: true)} / ay).';
     }
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(state: state, journal: const [], message: message);
+  }
+
+  /// Haftalık izin gününü ayarlar (1 = Pazartesi ... 7 = Pazar).
+  static CommandOutcome setWeeklyLeaveDay({
+    required GameState base,
+    required GameContent content,
+    required int day,
+  }) {
+    if (day < 1 || day > 7) throw const GameException('Haftalık izin günü geçersiz.');
+    final state = nextRevisionState(base);
+    state.career.weeklyLeaveDay = day;
+    LedgerMath.assertBalanced(state);
+    return CommandOutcome(
+      state: state,
+      journal: const [],
+      message: 'Haftalık izin günü ${GameClock.weekdayNames[day - 1]} olarak ayarlandı.',
+    );
   }
 
   /// Vardiyayı 60× eylem olarak başlatır (blok/enerji rezerve edilmez, süre
@@ -217,7 +269,7 @@ abstract final class CareerCommands {
     required GameState base,
     required GameContent content,
   }) {
-    return _workShiftOutcome(base: base, content: content, advanceClock: false);
+    return _workShiftOutcome(base: base, content: content, advanceClock: false, checkSchedule: false, checkWorkplace: false);
   }
 
   static CommandOutcome workShift({
@@ -231,14 +283,16 @@ abstract final class CareerCommands {
     required GameState base,
     required GameContent content,
     required bool advanceClock,
+    bool checkSchedule = true,
+    bool checkWorkplace = true,
   }) {
-    _validateWorkShift(base, content);
+    _validateWorkShift(base, content, checkSchedule: checkSchedule, checkWorkplace: checkWorkplace);
     final job = content.jobsById[base.career.employedJobId]!;
     final bankId = base.career.salaryBankId!;
     final bank = content.banksById[bankId]!;
     final state = nextRevisionState(base);
     final day = state.currentDayNumber;
-    final wage = job.dailyWageKurus;
+    final wage = job.dailyWageWithRaiseBps(base.career.salaryRaiseBps);
     final ledger = LedgerWriter(
       state,
       txDay: day,

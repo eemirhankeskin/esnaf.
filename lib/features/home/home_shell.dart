@@ -30,6 +30,7 @@ import '../os/harita_app_screen.dart';
 import '../os/health_app_screen.dart';
 import '../os/kamera_app_screen.dart';
 import '../os/mail_app_screen.dart';
+import '../os/my_job_screen.dart';
 import '../os/network_app_screen.dart';
 import '../os/notes_app_screen.dart';
 import '../modules/reports_screen.dart';
@@ -439,6 +440,14 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
           backgroundColor: const Color(0xFFF2F5F9),
           onOpenNotifications: _openNotifications,
           body: NetworkAppScreen(session: s),
+        );
+      case 'isim':
+        return PhoneAppFrame(
+          title: 'İşim',
+          headerColor: const Color(0xFF0F766E),
+          backgroundColor: const Color(0xFFF1F8F6),
+          onOpenNotifications: _openNotifications,
+          body: MyJobScreen(session: s),
         );
       case 'harita':
         return PhoneAppFrame(

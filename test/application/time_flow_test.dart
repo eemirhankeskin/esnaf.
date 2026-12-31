@@ -4,6 +4,7 @@ import 'package:is_simulasyonu/application/session/providers.dart';
 import 'package:is_simulasyonu/domain/entities/game_time.dart';
 
 import '../support/fakes.dart';
+import '../test_helpers.dart';
 
 void main() {
   ProviderContainer makeContainer(MemoryGameRepository repo) => ProviderContainer(overrides: [
@@ -200,5 +201,69 @@ void main() {
     final second = await controller.startTravel(targetId: 'store', mode: 'walk');
     expect(second.ok, isFalse);
     expect(second.message, contains('sürüyor'));
+  });
+
+  test('controller: mesai başlangıcında işte olmayan azar işitir; zamanında varan işitmez', () async {
+    final content = loadTestContent();
+    final job = content.job('job_market_cashier');
+
+    // Geç kalkış: 08:57'de evden çıkıp 5 dakikalık yolu 09:02'de bitirir.
+    final repo = MemoryGameRepository(legacyHome: false);
+    final container = makeContainer(repo);
+    addTearDown(container.dispose);
+    final controller = container.read(gameSessionProvider.notifier);
+    await controller.newGame(1, seed: 42);
+    final state = container.read(gameSessionProvider).value!.state;
+    state.career.employedJobId = job.id;
+    state.time.absoluteGameMinutes = 8 * 60 + 57;
+    final weekday = state.clock.dateForUpcoming(0).weekday;
+    state.career.weeklyLeaveDay = weekday == 7 ? 1 : 7;
+    final started = await controller.startTravelToPoint(
+      targetId: 'workplace_${job.id}',
+      targetName: job.workplaceName,
+      lat: job.workplaceLat,
+      lon: job.workplaceLon,
+      mode: 'walk',
+    );
+    expect(started.ok, isTrue);
+    for (var i = 0; i < 5; i++) {
+      controller.tickTime(const Duration(seconds: 1));
+    }
+    final late = container.read(gameSessionProvider).value!.state;
+    expect(late.worldMap.lat, job.workplaceLat);
+    expect(late.worldMap.lon, job.workplaceLon);
+    expect(late.career.lateCount, 1);
+    expect(late.career.lastLateDay, 0);
+    expect(late.inbox.any((m) => m.title == 'Azar işittin'), isTrue);
+    expect(late.phone.notifications.any((n) => n.appId == 'isim' && n.title == 'İşe geç kaldın'), isTrue);
+
+    // Zamanında kalkış: 08:53'te çıkıp 08:58'de iş yerinde; 09:00'da azar yok.
+    final repo2 = MemoryGameRepository(legacyHome: false);
+    final container2 = makeContainer(repo2);
+    addTearDown(container2.dispose);
+    final controller2 = container2.read(gameSessionProvider.notifier);
+    await controller2.newGame(1, seed: 42);
+    final state2 = container2.read(gameSessionProvider).value!.state;
+    state2.career.employedJobId = job.id;
+    state2.time.absoluteGameMinutes = 8 * 60 + 53;
+    final weekday2 = state2.clock.dateForUpcoming(0).weekday;
+    state2.career.weeklyLeaveDay = weekday2 == 7 ? 1 : 7;
+    expect((await controller2.startTravelToPoint(
+      targetId: 'workplace_${job.id}',
+      targetName: job.workplaceName,
+      lat: job.workplaceLat,
+      lon: job.workplaceLon,
+      mode: 'walk',
+    )).ok, isTrue);
+    for (var i = 0; i < 5; i++) {
+      controller2.tickTime(const Duration(seconds: 1));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 15));
+    container2.read(timeSpeedProvider.notifier).state = 60;
+    controller2.tickTime(const Duration(seconds: 1));
+    controller2.tickTime(const Duration(seconds: 1));
+    final onTime = container2.read(gameSessionProvider).value!.state;
+    expect(onTime.time.minuteOfDay, job.workStartMinute);
+    expect(onTime.career.lateCount, 0);
   });
 }

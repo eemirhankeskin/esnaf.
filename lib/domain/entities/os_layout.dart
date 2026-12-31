@@ -74,6 +74,7 @@ class OsLayoutState {
     'life',
     'edevlet',
     'harita',
+    'isim',
   ];
 
   static const allApps = [...systemApps, ...nonSystemApps];

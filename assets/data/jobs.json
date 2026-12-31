@@ -13,7 +13,12 @@
       "skillKey": "iletisim",
       "skillName": "İletişim",
       "minSkill": 0,
-      "description": "Kasa işlemleri, müşteri karşılama ve raf düzeni. Giriş seviyesi, hemen başlayabilirsin."
+      "description": "Kasa işlemleri, müşteri karşılama ve raf düzeni. Giriş seviyesi, hemen başlayabilirsin.",
+      "workplaceName": "Mahalle Marketi · Kadıköy Çarşı",
+      "workplaceLat": 40.9908,
+      "workplaceLon": 29.0345,
+      "workStartMinute": 540,
+      "workEndMinute": 1080
     },
     {
       "id": "job_courier",
@@ -28,7 +33,12 @@
       "skillKey": "lojistik",
       "skillName": "Lojistik",
       "minSkill": 0,
-      "description": "Şehir içi paket teslimatı. Enerji isteyen ama kapısı herkese açık bir iş."
+      "description": "Şehir içi paket teslimatı. Enerji isteyen ama kapısı herkese açık bir iş.",
+      "workplaceName": "Hızlı Getir Lojistik · Kadıköy",
+      "workplaceLat": 40.98,
+      "workplaceLon": 29.04,
+      "workStartMinute": 600,
+      "workEndMinute": 1140
     },
     {
       "id": "job_call_center",
@@ -43,7 +53,12 @@
       "skillKey": "iletisim",
       "skillName": "İletişim",
       "minSkill": 5,
-      "description": "Müşteri çağrılarını yanıtla, kayıt aç. İletişim becerini geliştirir."
+      "description": "Müşteri çağrılarını yanıtla, kayıt aç. İletişim becerini geliştirir.",
+      "workplaceName": "NetHat İletişim · Kozyatağı Ofis",
+      "workplaceLat": 40.999,
+      "workplaceLon": 29.05,
+      "workStartMinute": 540,
+      "workEndMinute": 1080
     },
     {
       "id": "job_warehouse",
@@ -58,7 +73,12 @@
       "skillKey": "lojistik",
       "skillName": "Lojistik",
       "minSkill": 15,
-      "description": "Mal kabul, sayım ve sevkiyat düzeni. Lojistik deneyimi kazandırır."
+      "description": "Mal kabul, sayım ve sevkiyat düzeni. Lojistik deneyimi kazandırır.",
+      "workplaceName": "Anadolu Toptan · Kadıköy Depo",
+      "workplaceLat": 40.978,
+      "workplaceLon": 29.02,
+      "workStartMinute": 480,
+      "workEndMinute": 1020
     },
     {
       "id": "job_driver",
@@ -73,7 +93,12 @@
       "skillKey": "surus",
       "skillName": "Sürüş",
       "minSkill": 15,
-      "description": "Dağıtım güzergâhında araç kullan. Sürüş becerini artırır."
+      "description": "Dağıtım güzergâhında araç kullan. Sürüş becerini artırır.",
+      "workplaceName": "Marmara Dağıtım · Kadıköy Garaj",
+      "workplaceLat": 40.999,
+      "workplaceLon": 29.018,
+      "workStartMinute": 480,
+      "workEndMinute": 1020
     },
     {
       "id": "job_sales_consultant",
@@ -88,7 +113,12 @@
       "skillKey": "satis",
       "skillName": "Satış",
       "minSkill": 20,
-      "description": "Müşterilere ürün danışmanlığı yap, satış hedeflerini yakala."
+      "description": "Müşterilere ürün danışmanlığı yap, satış hedeflerini yakala.",
+      "workplaceName": "Beyazıt Mağazaları · Moda Şube",
+      "workplaceLat": 40.988,
+      "workplaceLon": 29.015,
+      "workStartMinute": 600,
+      "workEndMinute": 1140
     },
     {
       "id": "job_accounting_assistant",
@@ -103,7 +133,12 @@
       "skillKey": "muhasebe",
       "skillName": "Muhasebe",
       "minSkill": 25,
-      "description": "Fatura, defter ve banka kayıtlarına yardımcı ol. Muhasebe becerisi kazandırır."
+      "description": "Fatura, defter ve banka kayıtlarına yardımcı ol. Muhasebe becerisi kazandırır.",
+      "workplaceName": "Denge Mali Müşavirlik · Kadıköy",
+      "workplaceLat": 40.98,
+      "workplaceLon": 29.06,
+      "workStartMinute": 540,
+      "workEndMinute": 1080
     },
     {
       "id": "job_graphic_designer",
@@ -118,7 +153,12 @@
       "skillKey": "tasarim",
       "skillName": "Tasarım",
       "minSkill": 35,
-      "description": "Marka görselleri ve sosyal medya tasarımları hazırla."
+      "description": "Marka görselleri ve sosyal medya tasarımları hazırla.",
+      "workplaceName": "Piksel Ajans · Kadıköy",
+      "workplaceLat": 41.0,
+      "workplaceLon": 29.04,
+      "workStartMinute": 600,
+      "workEndMinute": 1140
     },
     {
       "id": "job_store_manager",
@@ -133,7 +173,12 @@
       "skillKey": "yonetim",
       "skillName": "Yönetim",
       "minSkill": 40,
-      "description": "Vardiya planı, ekip yönetimi ve mağaza performansından sorumlu ol."
+      "description": "Vardiya planı, ekip yönetimi ve mağaza performansından sorumlu ol.",
+      "workplaceName": "Merkez Mağazacılık · Kadıköy",
+      "workplaceLat": 40.985,
+      "workplaceLon": 29.045,
+      "workStartMinute": 540,
+      "workEndMinute": 1080
     },
     {
       "id": "job_software_developer",
@@ -148,7 +193,12 @@
       "skillKey": "yazilim",
       "skillName": "Yazılım",
       "minSkill": 45,
-      "description": "Uygulama geliştirme ve hata düzeltme. Yüksek maaşlı, gelişime açık bir kariyer."
+      "description": "Uygulama geliştirme ve hata düzeltme. Yüksek maaşlı, gelişime açık bir kariyer.",
+      "workplaceName": "KodLimani Teknoloji · Kadıköy",
+      "workplaceLat": 40.975,
+      "workplaceLon": 29.04,
+      "workStartMinute": 540,
+      "workEndMinute": 1080
     }
   ]
 }

@@ -7,7 +7,7 @@ import '../../domain/repositories/game_repositories.dart';
 
 /// Kayıt başlıklarını kodlar, kontrol toplamını doğrular ve sürüm migrasyonlarını yönetir.
 abstract final class SaveCodec {
-  static const int currentFormatVersion = 21;
+  static const int currentFormatVersion = 22;
 
   static const Map<String, String> _legacyBankIds = {
     'bank_guven': 'bank_tarim',
@@ -36,6 +36,7 @@ abstract final class SaveCodec {
         19: _migrateV18ToV19,
         20: _migrateV19ToV20,
         21: _migrateV20ToV21,
+        22: _migrateV21ToV22,
       };
 
   static Map<int, Map<String, dynamic> Function(Map<String, dynamic>)> _migrations = _builtInMigrations();
@@ -570,6 +571,20 @@ abstract final class SaveCodec {
       map['activeRoute'] = r;
     }
     state['worldMap'] = map;
+    return {...head, 'state': state};
+  }
+
+  static Map<String, dynamic> _migrateV21ToV22(Map<String, dynamic> head) {
+    final state = Map<String, dynamic>.from(head['state'] as Map);
+    state['stateVersion'] = 22;
+    final career = Map<String, dynamic>.from((state['career'] as Map?) ?? const {});
+    career.putIfAbsent('salaryRaiseBps', () => 0);
+    career.putIfAbsent('lastRaiseRequestDay', () => -1);
+    career.putIfAbsent('raiseRequests', () => 0);
+    career.putIfAbsent('weeklyLeaveDay', () => 7);
+    career.putIfAbsent('lateCount', () => 0);
+    career.putIfAbsent('lastLateDay', () => -1);
+    state['career'] = career;
     return {...head, 'state': state};
   }
 

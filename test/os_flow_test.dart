@@ -55,11 +55,8 @@ void main() {
         await tester.pumpAndSettle();
       }
     }
-    for (var i = 0; i < 4 && find.text('3600×').evaluate().isEmpty; i++) {
-      await tester.tap(find.byKey(const Key('time_speed_button')));
-      await tester.pump();
-    }
-    expect(find.text('3600×'), findsOneWidget);
+    final container = ProviderScope.containerOf(tester.element(find.byType(IsletmeApp)));
+    container.read(timeSpeedProvider.notifier).state = 3600;
     for (var i = 0; i < 25; i++) {
       await tester.pump(const Duration(seconds: 1));
       await tester.pump();
@@ -1210,28 +1207,96 @@ void main() {
     await tester.tap(find.byKey(Key('network_accept_$appId')));
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.career.employedJobId, 'job_market_cashier');
-
-    // Maaş hesabını seç ve vardiya çalış.
+    // NetWork. artık yalnızca iş bulma; detaylar İşim uygulamasında.
     await tester.tap(find.byKey(const Key('network_tab_0')));
     await tester.pumpAndSettle();
-    final bankChip = find.byKey(const Key('network_salary_bank_bank_tarim'));
-    await tester.scrollUntilVisible(bankChip, -180, scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.byKey(const Key('network_open_myjob')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('myjob_screen')), findsOneWidget);
+    expect(find.byKey(const Key('myjob_current_job')), findsOneWidget);
+    expect(find.text('Market Kasiyeri'), findsWidgets);
+    expect(tester.widget<Text>(find.byKey(const Key('myjob_work_hours'))).data, '09:00–18:00');
+    final bankChip = find.byKey(const Key('myjob_salary_bank_bank_tarim'));
+    await tester.scrollUntilVisible(bankChip, 180, scrollable: find.descendant(of: find.byKey(const Key('myjob_list')), matching: find.byType(Scrollable)));
     await tester.pumpAndSettle();
     await tester.tap(bankChip);
     await tester.pumpAndSettle();
-    final work = find.byKey(const Key('network_work_shift'));
-    await tester.scrollUntilVisible(work, -180, scrollable: find.byType(Scrollable).last);
+    expect(repo.slots[1]!.state.career.salaryBankId, 'bank_tarim');
+    final leaveChip = find.byKey(const Key('myjob_leave_3'));
+    await tester.scrollUntilVisible(leaveChip, 180, scrollable: find.descendant(of: find.byKey(const Key('myjob_list')), matching: find.byType(Scrollable)));
     await tester.pumpAndSettle();
+    await tester.tap(leaveChip);
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.career.weeklyLeaveDay, 3);
+    final work = find.byKey(const Key('myjob_work_shift'));
+    await tester.scrollUntilVisible(work, -180, scrollable: find.descendant(of: find.byKey(const Key('myjob_list')), matching: find.byType(Scrollable)));
+    await tester.pumpAndSettle();
+    // Gece yarısı olduğu için iş saatleri dışında vardiya başlatılamaz.
+    expect(tester.widget<ButtonStyleButton>(work).onPressed, isNull);
+    expect(find.byKey(const Key('myjob_shift_reason')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('İşim: maaş hesabı, izin tercihi, zam talebi ve vardiya çalışılır', (tester) async {
+    final content = loadTestContent();
+    final job = content.job('job_market_cashier');
+    final initial = NewGameFactory.create(content: content, seed: 42, individualStart: true, legacyAllApps: true);
+    initial.career.employedJobId = job.id;
+    initial.career.employedSinceDay = 1;
+    initial.career.salaryBankId = 'bank_tarim';
+    initial.career.shiftsWorked = 5;
+    initial.career.weeklyLeaveDay = 1;
+    initial.banking.demandBalances['bank_tarim'] = 0;
+    initial.worldMap.lat = job.workplaceLat;
+    initial.worldMap.lon = job.workplaceLon;
+    initial.time.absoluteGameMinutes = job.workStartMinute;
+    final repo = MemoryGameRepository(legacyHome: false);
+    await repo.createSlot(slotId: 1, name: 'İşim', initialState: initial);
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Devam Et').first);
+    await tester.pumpAndSettle();
+    final isimIcon = find.byKey(const Key('app_icon_isim'));
+    if (isimIcon.evaluate().isEmpty) {
+      await tester.drag(find.byType(PageView).first, const Offset(-320, 0));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(const Key('app_icon_isim')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('myjob_screen')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('myjob_work_hours'))).data, '09:00–18:00');
+    expect(tester.widget<Text>(find.byKey(const Key('myjob_commute_info'))).data, 'İş yerindesin');
+
+    // Haftalık izin günü tercihi.
+    final leaveChip = find.byKey(const Key('myjob_leave_2'));
+    await tester.scrollUntilVisible(leaveChip, 180, scrollable: find.descendant(of: find.byKey(const Key('myjob_list')), matching: find.byType(Scrollable)));
+    await tester.pumpAndSettle();
+    await tester.tap(leaveChip);
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.career.weeklyLeaveDay, 2);
+
+    // Zam talebi (5 vardiya çalışmış).
+    final raiseButton = find.byKey(const Key('myjob_request_raise'));
+    await tester.scrollUntilVisible(raiseButton, 180, scrollable: find.descendant(of: find.byKey(const Key('myjob_list')), matching: find.byType(Scrollable)));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ButtonStyleButton>(raiseButton).onPressed, isNotNull);
+    await tester.tap(raiseButton);
+    await tester.pumpAndSettle();
+    expect(repo.slots[1]!.state.career.salaryRaiseBps, 1000);
+
+    // Vardiya çalış.
+    final work = find.byKey(const Key('myjob_work_shift'));
+    await tester.scrollUntilVisible(work, -180, scrollable: find.descendant(of: find.byKey(const Key('myjob_list')), matching: find.byType(Scrollable)));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ButtonStyleButton>(work).onPressed, isNotNull);
     await tester.tap(work);
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.time.activeActionId, 'work_shift');
-    // 60× eylem: 1 blok = 3 oyun saati = 180 gerçek saniye.
     await tester.pump(const Duration(seconds: 185));
     await tester.pumpAndSettle();
     final state = repo.slots[1]!.state;
     expect(state.time.activeActionId, isNull);
-    expect(state.career.shiftsWorked, 1);
-    expect(state.banking.demandOf('bank_tarim'), content.job('job_market_cashier').dailyWageKurus);
+    expect(state.career.shiftsWorked, 6);
+    expect(state.banking.demandOf('bank_tarim'), job.dailyWageWithRaiseBps(1000));
     expect(state.social.player.timeSlotsLeft, 3);
     expect(tester.takeException(), isNull);
   });

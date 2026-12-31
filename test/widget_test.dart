@@ -67,11 +67,8 @@ void main() {
         await tester.pumpAndSettle();
       }
     }
-    for (var i = 0; i < 4 && find.text('3600×').evaluate().isEmpty; i++) {
-      await tester.tap(find.byKey(const Key('time_speed_button')));
-      await tester.pump();
-    }
-    expect(find.text('3600×'), findsOneWidget);
+    final container = ProviderScope.containerOf(tester.element(find.byType(IsletmeApp)));
+    container.read(timeSpeedProvider.notifier).state = 3600;
     for (var i = 0; i < 25; i++) {
       await tester.pump(const Duration(seconds: 1));
       await tester.pump();
@@ -122,6 +119,13 @@ void main() {
     expect(find.byKey(const Key('dock_app_safari')), findsOneWidget);
     expect(find.byKey(const Key('time_widget')), findsOneWidget);
     expect(find.byKey(const Key('time_speed_button')), findsOneWidget);
+    // Zaman widget'ında yalnızca 1× ve 60× seçenekleri vardır.
+    await tester.tap(find.byKey(const Key('time_speed_button')));
+    await tester.pump();
+    expect(find.text('60×'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('time_speed_button')));
+    await tester.pump();
+    expect(find.text('1×'), findsOneWidget);
     expect(find.byKey(const Key('home_page_dot_1')), findsOneWidget);
     expect(repo.slots.length, 1);
 

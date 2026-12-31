@@ -2,9 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:is_simulasyonu/core/game_exception.dart';
 import 'package:is_simulasyonu/domain/commands/banking_commands.dart';
 import 'package:is_simulasyonu/domain/commands/career_commands.dart';
+import 'package:is_simulasyonu/domain/career/career_attendance.dart';
 import 'package:is_simulasyonu/domain/content/content_models.dart';
 import 'package:is_simulasyonu/domain/engine/new_game_factory.dart';
 import 'package:is_simulasyonu/domain/entities/finance.dart';
+import 'package:is_simulasyonu/domain/entities/game_state.dart';
 import 'package:is_simulasyonu/domain/finance/ledger.dart';
 
 import '../test_helpers.dart';
@@ -52,8 +54,13 @@ void main() {
 
     final withBank = BankingCommands.openDemandAccount(base: accepted, content: content, bankId: 'bank_emek').state;
     final withSalary = CareerCommands.setSalaryBank(base: withBank, content: content, bankId: 'bank_emek').state;
-    final worked = CareerCommands.workShift(base: withSalary, content: content).state;
-    final wage = content.job('job_market_cashier').dailyWageKurus;
+    final jobDef = content.job('job_market_cashier');
+    final ready = withSalary.deepCopy();
+    ready.worldMap.lat = jobDef.workplaceLat;
+    ready.worldMap.lon = jobDef.workplaceLon;
+    ready.time.absoluteGameMinutes = jobDef.workStartMinute;
+    final worked = CareerCommands.workShift(base: ready, content: content).state;
+    final wage = jobDef.dailyWageKurus;
     expect(worked.banking.demandOf('bank_emek'), wage);
     expect(worked.finance.balance(Accounts.salaryIncome), -wage);
     expect(worked.career.shiftsWorked, 1);
@@ -83,4 +90,166 @@ void main() {
       throwsA(isA<GameException>()),
     );
   });
+
+  test('iş saatleri dışında ve iş yeri dışında vardiya başlatılamaz', () {
+    final accepted = _employedCashier(content);
+    final job = content.job('job_market_cashier');
+    final withBank = BankingCommands.openDemandAccount(base: accepted, content: content, bankId: 'bank_emek').state;
+    final withSalary = CareerCommands.setSalaryBank(base: withBank, content: content, bankId: 'bank_emek').state;
+
+    // Evdeyken (iş yeri dışında) çalışılamaz.
+    final atHome = withSalary.deepCopy();
+    atHome.time.absoluteGameMinutes = job.workStartMinute;
+    expect(
+      () => CareerCommands.workShift(base: atHome, content: content),
+      throwsA(predicate((e) => e is GameException && e.message.contains('iş yerine'))),
+    );
+
+    final atWork = withSalary.deepCopy();
+    atWork.worldMap.lat = job.workplaceLat;
+    atWork.worldMap.lon = job.workplaceLon;
+
+    // Mesai başlamadan çalışılamaz.
+    atWork.time.absoluteGameMinutes = job.workStartMinute - 30;
+    expect(
+      () => CareerCommands.workShift(base: atWork, content: content),
+      throwsA(predicate((e) => e is GameException && e.message.contains('İş saatleri'))),
+    );
+
+    // Vardiya iş bitiş saatine sığmıyorsa çalışılamaz.
+    atWork.time.absoluteGameMinutes = job.workEndMinute - 60;
+    expect(
+      () => CareerCommands.workShift(base: atWork, content: content),
+      throwsA(predicate((e) => e is GameException && e.message.contains('sığmıyor'))),
+    );
+
+    // Mesai içinde ve iş yerinde çalışılabilir.
+    atWork.time.absoluteGameMinutes = job.workStartMinute;
+    final worked = CareerCommands.workShift(base: atWork, content: content).state;
+    expect(worked.career.shiftsWorked, 1);
+    expect(worked.time.minuteOfDay, job.workStartMinute + job.shiftMinutes);
+  });
+
+  test('işe zamanında gelmeyen azar işitir; haftalık izin gününde azar yok', () {
+    final state = _employedCashier(content).deepCopy();
+    final job = content.job('job_market_cashier');
+    state.worldMap.lat = 40.99;
+    state.worldMap.lon = 29.03; // ev
+    final firstDay = state.time.dayIndex;
+    final firstWeekday = state.clock.dateForUpcoming(firstDay).weekday;
+    state.career.weeklyLeaveDay = firstWeekday == 7 ? 1 : 7;
+    state.career.lastLateDay = -1;
+    final moraleBefore = state.social.player.morale;
+
+    CareerAttendance.processAdvance(
+      state: state,
+      content: content,
+      fromAbsoluteMinute: firstDay * 1440 + job.workStartMinute - 1,
+      toAbsoluteMinute: firstDay * 1440 + job.workStartMinute,
+    );
+    expect(state.career.lateCount, 1);
+    expect(state.career.lastLateDay, firstDay);
+    expect(state.social.player.morale, moraleBefore - 4);
+    expect(state.inbox.any((m) => m.title == 'Azar işittin'), isTrue);
+    expect(state.phone.notifications.any((n) => n.appId == 'isim' && n.title == 'İşe geç kaldın'), isTrue);
+
+    // Aynı gün ikinci kez azar işitilmez.
+    CareerAttendance.processAdvance(
+      state: state,
+      content: content,
+      fromAbsoluteMinute: firstDay * 1440 + job.workStartMinute,
+      toAbsoluteMinute: firstDay * 1440 + job.workStartMinute + 30,
+    );
+    expect(state.career.lateCount, 1);
+
+    // Ertesi gün iş yerinde olunca azar yok.
+    final day2 = firstDay + 1;
+    state.worldMap.lat = job.workplaceLat;
+    state.worldMap.lon = job.workplaceLon;
+    final wd2 = state.clock.dateForUpcoming(day2).weekday;
+    if (state.career.weeklyLeaveDay == wd2) state.career.weeklyLeaveDay = wd2 == 7 ? 1 : 7;
+    CareerAttendance.processAdvance(
+      state: state,
+      content: content,
+      fromAbsoluteMinute: day2 * 1440 + job.workStartMinute - 1,
+      toAbsoluteMinute: day2 * 1440 + job.workStartMinute,
+    );
+    expect(state.career.lateCount, 1);
+
+    // Haftalık izin gününde evde olunsa bile azar yok.
+    final day3 = firstDay + 2;
+    state.worldMap.lat = 40.99;
+    state.worldMap.lon = 29.03;
+    state.career.weeklyLeaveDay = state.clock.dateForUpcoming(day3).weekday;
+    CareerAttendance.processAdvance(
+      state: state,
+      content: content,
+      fromAbsoluteMinute: day3 * 1440 + job.workStartMinute - 1,
+      toAbsoluteMinute: day3 * 1440 + job.workStartMinute,
+    );
+    expect(state.career.lateCount, 1);
+
+    // Geç varış: yolculuk tamamlanınca iş yerine varılsa bile başlangıç saatinde
+    // evde olunduysa azar işitilir.
+    final day4 = firstDay + 3;
+    state.career.lastLateDay = -1;
+    state.worldMap.lat = job.workplaceLat;
+    state.worldMap.lon = job.workplaceLon;
+    if (state.career.weeklyLeaveDay == state.clock.dateForUpcoming(day4).weekday) {
+      state.career.weeklyLeaveDay = state.clock.dateForUpcoming(day4).weekday == 7 ? 1 : 7;
+    }
+    CareerAttendance.processAdvance(
+      state: state,
+      content: content,
+      fromAbsoluteMinute: day4 * 1440 + job.workStartMinute - 10,
+      toAbsoluteMinute: day4 * 1440 + job.workStartMinute + 10,
+      beforeLat: 40.99,
+      beforeLon: 29.03,
+      beforeUntilAbsoluteMinute: day4 * 1440 + job.workStartMinute + 10,
+    );
+    expect(state.career.lateCount, 2);
+  });
+
+  test('zam talebi beş vardiyadan sonra kabul edilir, cooldown uygulanır; izin günü seçilir', () {
+    final base = _employedCashier(content).deepCopy();
+    final notEnough = CareerCommands.requestRaise(base: base, content: content).state;
+    expect(notEnough.career.salaryRaiseBps, 0);
+    expect(notEnough.career.lastRaiseRequestDay, base.currentDayNumber);
+    expect(
+      () => CareerCommands.requestRaise(base: notEnough, content: content),
+      throwsA(isA<GameException>()),
+    );
+
+    final veteran = _employedCashier(content).deepCopy();
+    veteran.career.shiftsWorked = 5;
+    final raised = CareerCommands.requestRaise(base: veteran, content: content).state;
+    expect(raised.career.salaryRaiseBps, 1000);
+    expect(raised.career.raiseRequests, 1);
+    final job = content.job('job_market_cashier');
+    expect(raised.career.totalEarnedKurus, 0);
+    expect(job.dailyWageWithRaiseBps(raised.career.salaryRaiseBps), (job.monthlySalaryKurus * 11000 ~/ 10000) ~/ 30);
+    expect(
+      () => CareerCommands.requestRaise(base: raised, content: content),
+      throwsA(isA<GameException>()),
+    );
+
+    final leaveSet = CareerCommands.setWeeklyLeaveDay(base: veteran, content: content, day: 3).state;
+    expect(leaveSet.career.weeklyLeaveDay, 3);
+    expect(
+      () => CareerCommands.setWeeklyLeaveDay(base: veteran, content: content, day: 8),
+      throwsA(isA<GameException>()),
+    );
+  });
+}
+
+GameState _employedCashier(GameContent content) {
+  var state = NewGameFactory.create(content: content, seed: 42, individualStart: true);
+  final applied = CareerCommands.applyJob(base: state, content: content, jobId: 'job_market_cashier').state;
+  final decided = runDays(content, applied, 1).state;
+  state = CareerCommands.acceptJob(
+    base: decided,
+    content: content,
+    applicationId: decided.career.applications.single.id,
+  ).state;
+  return state;
 }

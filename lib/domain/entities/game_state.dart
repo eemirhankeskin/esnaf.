@@ -48,7 +48,7 @@ class GameState {
     required this.eventCooldowns,
   });
 
-  static const int stateVersion = 21;
+  static const int stateVersion = 22;
   static const int contentVersion = 1;
 
   int revision;

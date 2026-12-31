@@ -8,6 +8,7 @@ import '../../domain/career/career_rules.dart';
 import '../../domain/content/content_models.dart';
 import '../../domain/entities/career.dart';
 import '../shared/soft_widgets.dart';
+import 'os_router.dart';
 
 const _netBlue = Color(0xFF0A66C2);
 const _netDark = Color(0xFF172337);
@@ -90,10 +91,6 @@ class _NetworkAppScreenState extends ConsumerState<NetworkAppScreen> {
     final content = session.content;
     final state = session.state;
     final career = state.career;
-    final openedBanks = content.banks.where((b) => state.banking.hasAccount(b.id)).toList();
-    final salaryOk = career.salaryBankId != null &&
-        content.banksById.containsKey(career.salaryBankId) &&
-        state.banking.hasAccount(career.salaryBankId!);
 
     return ColoredBox(
       color: _netBg,
@@ -164,7 +161,7 @@ class _NetworkAppScreenState extends ConsumerState<NetworkAppScreen> {
             child: switch (_tab) {
               1 => _applicationsTab(session, content, career),
               2 => _profileTab(session, content, career),
-              _ => _jobsTab(session, content, career, openedBanks, salaryOk),
+              _ => _jobsTab(session, content, career),
             },
           ),
         ],
@@ -172,81 +169,11 @@ class _NetworkAppScreenState extends ConsumerState<NetworkAppScreen> {
     );
   }
 
-  Widget _salaryAccountCard(GameSession session, GameContent content, CareerState career, List<BankDef> openedBanks, bool salaryOk) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: BoxDecoration(
-        color: salaryOk ? Colors.white : const Color(0xFFFFF4E5),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: salaryOk ? const Color(0xFFDCE6F2) : const Color(0xFFF2C48A)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.account_balance_wallet_rounded, size: 18, color: salaryOk ? _netBlue : const Color(0xFFB26B00)),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  salaryOk ? 'Maaş hesabı: ${content.bankName(career.salaryBankId!)}' : 'Maaş hesabı seçilmedi',
-                  key: const Key('network_salary_status'),
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: salaryOk ? _netDark : const Color(0xFF8A5200)),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            salaryOk
-                ? 'Vardiya ücretin bu bankanın vadesiz hesabına yatırılır.'
-                : 'Maaşını alabilmek için önce AppMarket’ten bir banka uygulaması indirip vadesiz hesap açmalısın. Hesabı sen açtıktan sonra buradan seçebilirsin.',
-            style: TextStyle(fontSize: 10.5, height: 1.35, color: salaryOk ? const Color(0xFF5B6B7F) : const Color(0xFF8A5200)),
-          ),
-          if (openedBanks.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 6),
-              child: Text('Henüz vadesiz hesabın yok. AppMarket → banka uygulaması → hesap aç.', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFFB26B00))),
-            )
-          else ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final bank in openedBanks)
-                  GestureDetector(
-                    key: Key('network_salary_bank_${bank.id}'),
-                    onTap: () => _run(() => ref.read(gameSessionProvider.notifier).setSalaryBank(bank.id)),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: career.salaryBankId == bank.id ? _netBlue : Colors.white,
-                        borderRadius: BorderRadius.circular(99),
-                        border: Border.all(color: career.salaryBankId == bank.id ? _netBlue : const Color(0xFFCBD8E8)),
-                      ),
-                      child: Text(
-                        '${bank.name} · ${formatMoney(session.state.banking.demandOf(bank.id), whole: true)}',
-                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: career.salaryBankId == bank.id ? Colors.white : _netDark),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _jobsTab(GameSession session, GameContent content, CareerState career, List<BankDef> openedBanks, bool salaryOk) {
+  Widget _jobsTab(GameSession session, GameContent content, CareerState career) {
     final job = career.employedJobId == null ? null : content.jobsById[career.employedJobId];
-    final player = session.state.social.player;
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 26),
       children: [
-        _salaryAccountCard(session, content, career, openedBanks, salaryOk),
         if (job != null) ...[
           Container(
             key: const Key('network_current_job'),
@@ -259,39 +186,15 @@ class _NetworkAppScreenState extends ConsumerState<NetworkAppScreen> {
                 const SizedBox(height: 4),
                 Text(job.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Colors.white)),
                 Text('${job.employer} · ${job.sector}', style: const TextStyle(fontSize: 11, color: Color(0xFFB8C7DA))),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(child: _NetStat(label: 'Günlük ücret', value: formatMoney(job.dailyWageKurus, whole: true))),
-                    Expanded(child: _NetStat(label: 'Vardiya', value: '${job.dailyBlocks} blok · ${job.energyCost} enerji')),
-                    Expanded(child: _NetStat(label: 'Kalan blok', value: '${player.timeSlotsLeft}')),
-                  ],
-                ),
+                const SizedBox(height: 6),
+                const Text('Maaş, çalışma saatleri, izin ve zam talepleri İşim uygulamasında.', style: TextStyle(fontSize: 11, color: Color(0xFFB8C7DA), height: 1.35)),
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        key: const Key('network_work_shift'),
-                        onPressed: session.busy || session.state.time.isAction
-                            ? null
-                            : () => _run(() => ref.read(gameSessionProvider.notifier).workShift()),
-                        icon: const Icon(Icons.work_history_rounded, size: 17),
-                        label: Text(
-                          session.state.time.activeActionId == 'work_shift' ? 'Vardiya sürüyor…' : 'Vardiya Çalış',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-                        ),
-                        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2BB24C), foregroundColor: Colors.white, minimumSize: const Size(0, 38)),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton(
-                      key: const Key('network_quit_job'),
-                      onPressed: session.busy ? null : () => _run(() => ref.read(gameSessionProvider.notifier).quitJob()),
-                      style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFFB4B4), side: const BorderSide(color: Color(0x66FFB4B4)), minimumSize: const Size(0, 38)),
-                      child: const Text('Ayrıl', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-                    ),
-                  ],
+                FilledButton.icon(
+                  key: const Key('network_open_myjob'),
+                  onPressed: () => OsRouter.openApp('isim'),
+                  icon: const Icon(Icons.work_history_rounded, size: 17),
+                  label: const Text('İşim’i Aç', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0F766E), foregroundColor: Colors.white, minimumSize: const Size(0, 38)),
                 ),
               ],
             ),

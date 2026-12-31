@@ -1,5 +1,5 @@
-/// Zaman hızlandırma seçenekleri (normal akış 1×; test/denge için üst hızlar).
-const List<int> timeSpeedOptions = [1, 60, 600, 3600];
+/// Zaman widget'ındaki hız seçenekleri: yalnızca 1× ve 60×.
+const List<int> timeSpeedOptions = [1, 60];
 
 int nextTimeSpeed(int current) {
   final index = timeSpeedOptions.indexOf(current);

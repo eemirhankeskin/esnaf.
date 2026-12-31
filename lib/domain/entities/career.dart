@@ -94,6 +94,12 @@ class CareerState {
     this.salaryBankId,
     this.shiftsWorked = 0,
     this.totalEarnedKurus = 0,
+    this.salaryRaiseBps = 0,
+    this.lastRaiseRequestDay = -1,
+    this.raiseRequests = 0,
+    this.weeklyLeaveDay = 7,
+    this.lateCount = 0,
+    this.lastLateDay = -1,
     List<JobApplication>? applications,
     List<WorkHistoryEntry>? history,
   })  : skills = skills ?? {},
@@ -118,6 +124,20 @@ class CareerState {
   int shiftsWorked;
   int totalEarnedKurus;
 
+  /// Zam talepleriyle eklenen maaş artışı (baz puan; 1000 = %10).
+  int salaryRaiseBps;
+
+  /// Son zam talebinin yapıldığı oyun günü (1 tabanlı; -1 = hiç yapılmadı).
+  int lastRaiseRequestDay;
+  int raiseRequests;
+
+  /// Haftalık izin günü (1 = Pazartesi ... 7 = Pazar).
+  int weeklyLeaveDay;
+
+  /// İşe geç kalma nedeniyle azar işitme sayısı ve son azarın oyun günü.
+  int lateCount;
+  int lastLateDay;
+
   List<JobApplication> applications;
   List<WorkHistoryEntry> history;
 
@@ -136,6 +156,12 @@ class CareerState {
         'salaryBankId': salaryBankId,
         'shiftsWorked': shiftsWorked,
         'totalEarnedKurus': totalEarnedKurus,
+        'salaryRaiseBps': salaryRaiseBps,
+        'lastRaiseRequestDay': lastRaiseRequestDay,
+        'raiseRequests': raiseRequests,
+        'weeklyLeaveDay': weeklyLeaveDay,
+        'lateCount': lateCount,
+        'lastLateDay': lastLateDay,
         'applications': applications.map((e) => e.toJson()).toList(),
         'history': history.map((e) => e.toJson()).toList(),
       };
@@ -154,6 +180,12 @@ class CareerState {
       salaryBankId: j['salaryBankId'] as String?,
       shiftsWorked: _ci(j, 'shiftsWorked'),
       totalEarnedKurus: _ci(j, 'totalEarnedKurus'),
+      salaryRaiseBps: _ci(j, 'salaryRaiseBps'),
+      lastRaiseRequestDay: _ci(j, 'lastRaiseRequestDay', -1),
+      raiseRequests: _ci(j, 'raiseRequests'),
+      weeklyLeaveDay: _ci(j, 'weeklyLeaveDay', 7),
+      lateCount: _ci(j, 'lateCount'),
+      lastLateDay: _ci(j, 'lastLateDay', -1),
       applications: ((j['applications'] as List?) ?? const [])
           .map((e) => JobApplication.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),

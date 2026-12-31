@@ -438,7 +438,12 @@ class JobDef {
         skillKey = j['skillKey'] as String? ?? 'genel',
         skillName = j['skillName'] as String? ?? 'Genel',
         minSkill = _i(j, 'minSkill'),
-        description = j['description'] as String? ?? '';
+        description = j['description'] as String? ?? '',
+        workplaceName = j['workplaceName'] as String? ?? (j['employer'] as String? ?? ''),
+        workplaceLat = (j['workplaceLat'] as num?)?.toDouble() ?? 40.99,
+        workplaceLon = (j['workplaceLon'] as num?)?.toDouble() ?? 29.03,
+        workStartMinute = _i(j, 'workStartMinute', 9 * 60),
+        workEndMinute = _i(j, 'workEndMinute', 18 * 60);
 
   final String id;
   final String title;
@@ -454,7 +459,25 @@ class JobDef {
   final int minSkill;
   final String description;
 
+  /// İş yeri adı ve harita koordinatı (evden/işe ulaşım süresi için).
+  final String workplaceName;
+  final double workplaceLat;
+  final double workplaceLon;
+
+  /// Çalışma saatleri (gün içi dakika; 09:00 = 540).
+  final int workStartMinute;
+  final int workEndMinute;
+
   int get dailyWageKurus => monthlySalaryKurus ~/ 30;
+
+  /// Günlük vardiya süresi (dakika): her zaman bloğu 3 saattir.
+  int get shiftMinutes => dailyBlocks * 180;
+
+  /// Zam oranı (baz puan) uygulanmış aylık maaş.
+  int monthlySalaryWithRaiseBps(int raiseBps) => (monthlySalaryKurus * (10000 + raiseBps)) ~/ 10000;
+
+  /// Zam oranı uygulanmış günlük ücret.
+  int dailyWageWithRaiseBps(int raiseBps) => monthlySalaryWithRaiseBps(raiseBps) ~/ 30;
 }
 
 /// Haritada satılık/kiralık oyun binası (OSM bina koordinatından türetilir).
