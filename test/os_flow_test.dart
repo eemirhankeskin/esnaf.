@@ -347,6 +347,15 @@ void main() {
 
     await tester.tap(find.byKey(const Key('dock_app_phone')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('phone_tab_calls')), findsOneWidget);
+    expect(find.byKey(const Key('phone_tab_contacts')), findsOneWidget);
+    expect(
+      tester.getCenter(find.byKey(const Key('phone_tab_calls'))).dx,
+      lessThan(tester.getCenter(find.byKey(const Key('phone_tab_contacts'))).dx),
+    );
+    expect(find.byKey(const Key('phone_calls_empty')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('phone_tab_contacts')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('contact_npc_anne')));
     await tester.pumpAndSettle();
     expect(find.text('Güven'), findsOneWidget);
@@ -370,10 +379,14 @@ void main() {
     expect(state.phone.calls, hasLength(1));
     expect(state.phone.calls.first.npcId, 'npc_anne');
     expect(state.phone.calls.first.durationSeconds, 3);
+    await tester.tap(find.byKey(const Key('phone_tab_calls')));
+    await tester.pumpAndSettle();
     expect(find.text('Son Aramalar · 1'), findsOneWidget);
     expect(find.text('3 sn'), findsWidgets);
 
     // Arama süresi her görüşmede değişkenlik gösterebilir (sayaç gerçek zamanlı).
+    await tester.tap(find.byKey(const Key('phone_tab_contacts')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('contact_npc_anne')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('call_button_npc_anne')));
@@ -891,6 +904,8 @@ void main() {
     await newGame(tester);
 
     await tester.tap(find.byKey(const Key('dock_app_phone')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('phone_tab_contacts')));
     await tester.pumpAndSettle();
     final ayse = find.byKey(const Key('contact_npc_ayse'));
     await tester.ensureVisible(ayse);

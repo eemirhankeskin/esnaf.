@@ -10,56 +10,95 @@ import '../chat/chat_thread_screen.dart';
 import '../shared/soft_widgets.dart';
 import 'call_screen.dart';
 
-/// iOS Telefon benzeri uygulama: kişi listesi ve arama sayfası.
-class PhoneAppScreen extends StatelessWidget {
+/// iOS Telefon benzeri uygulama: altta "Son Aramalar" (sol) ve "Kişiler"
+/// sekmeleri; kişi listesi, arama geçmişi ve arama sayfası.
+class PhoneAppScreen extends StatefulWidget {
   const PhoneAppScreen({super.key, required this.session});
 
   final GameSession session;
 
   @override
+  State<PhoneAppScreen> createState() => _PhoneAppScreenState();
+}
+
+class _PhoneAppScreenState extends State<PhoneAppScreen> {
+  int _tab = 0; // 0: Son Aramalar (sol), 1: Kişiler
+
+  @override
   Widget build(BuildContext context) {
+    final session = widget.session;
+    return Column(
+      children: [
+        Expanded(child: _tab == 0 ? _callsTab(context, session) : _contactsTab(context, session)),
+        _PhoneBottomNav(
+          selectedIndex: _tab,
+          onChanged: (i) => setState(() => _tab = i),
+        ),
+      ],
+    );
+  }
+
+  Widget _guidanceCard() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.8), borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        children: [
+          const Icon(Icons.phone_in_talk_rounded, size: 18, color: Color(0xFF2BB24C)),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              'Aile ve arkadaşlarını arayabilirsin; bir arama 1 zaman bloğu harcar.',
+              style: AppText.small.copyWith(color: AppColors.textSecondary, height: 1.35),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _callsTab(BuildContext context, GameSession session) {
     final content = session.content;
     final state = session.state;
-    final categories = SocialOps.categoryOrder.where((c) => content.npcs.any((n) => n.category == c)).toList();
-    final sorted = [...content.npcs]..sort((a, b) {
-        final ia = SocialOps.categoryOrder.indexOf(a.category);
-        final ib = SocialOps.categoryOrder.indexOf(b.category);
-        return ia == ib ? 0 : ia.compareTo(ib);
-      });
-
+    final calls = state.phone.calls;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
+      key: const Key('phone_calls_list'),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.8), borderRadius: BorderRadius.circular(14)),
-          child: Row(
-            children: [
-              const Icon(Icons.phone_in_talk_rounded, size: 18, color: Color(0xFF2BB24C)),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  'Aile ve arkadaşlarını arayabilirsin; bir arama 1 zaman bloğu harcar.',
-                  style: AppText.small.copyWith(color: AppColors.textSecondary, height: 1.35),
-                ),
-              ),
-            ],
-          ),
-        ),
+        _guidanceCard(),
         const SizedBox(height: 10),
-        if (state.phone.calls.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
-            child: Text('Son Aramalar · ${state.phone.calls.length}', style: AppText.small.copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
-          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
+          child: Text('Son Aramalar · ${calls.length}', style: AppText.small.copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+        ),
+        if (calls.isEmpty)
+          Container(
+            key: const Key('phone_calls_empty'),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 26),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+            child: Column(
+              children: [
+                const Icon(Icons.history_rounded, size: 30, color: AppColors.textMuted),
+                const SizedBox(height: 8),
+                Text('Henüz arama yok', style: AppText.bodyStrong, textAlign: TextAlign.center),
+                const SizedBox(height: 3),
+                Text(
+                  'Kişiler sekmesinden birini arayabilirsin.',
+                  style: AppText.small.copyWith(color: AppColors.textSecondary),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          )
+        else
           Container(
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
             child: Column(
               children: [
-                for (var i = 0; i < state.phone.calls.length && i < 5; i++) ...[
+                for (var i = 0; i < calls.length; i++) ...[
                   if (i > 0) const Divider(height: 1, indent: 62, color: AppColors.divider),
                   Builder(builder: (context) {
-                    final call = state.phone.calls[state.phone.calls.length - 1 - i];
+                    final call = calls[calls.length - 1 - i];
                     final npc = content.npcsById[call.npcId];
                     if (npc == null) return const SizedBox.shrink();
                     return InkWell(
@@ -104,7 +143,25 @@ class PhoneAppScreen extends StatelessWidget {
               ],
             ),
           ),
-        ],
+      ],
+    );
+  }
+
+  Widget _contactsTab(BuildContext context, GameSession session) {
+    final content = session.content;
+    final state = session.state;
+    final categories = SocialOps.categoryOrder.where((c) => content.npcs.any((n) => n.category == c)).toList();
+    final sorted = [...content.npcs]..sort((a, b) {
+        final ia = SocialOps.categoryOrder.indexOf(a.category);
+        final ib = SocialOps.categoryOrder.indexOf(b.category);
+        return ia == ib ? 0 : ia.compareTo(ib);
+      });
+    return ListView(
+      key: const Key('phone_contacts_list'),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: [
+        _guidanceCard(),
+        const SizedBox(height: 10),
         for (final c in categories) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
@@ -151,6 +208,81 @@ class PhoneAppScreen extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Telefon uygulamasının alt navigasyonu: solda Son Aramalar, sağda Kişiler.
+class _PhoneBottomNav extends StatelessWidget {
+  const _PhoneBottomNav({required this.selectedIndex, required this.onChanged});
+
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      (key: const Key('phone_tab_calls'), label: 'Son Aramalar', icon: Icons.history_rounded),
+      (key: const Key('phone_tab_contacts'), label: 'Kişiler', icon: Icons.people_alt_rounded),
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+      decoration: BoxDecoration(
+        color: AppColors.bgTop.withValues(alpha: 0.96),
+        border: const Border(top: BorderSide(color: AppColors.divider)),
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: const [BoxShadow(color: Color(0x12506B8F), blurRadius: 20, offset: Offset(0, 8))],
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < items.length; i++)
+              Expanded(
+                child: GestureDetector(
+                  key: items[i].key,
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(i),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: selectedIndex == i ? const Color(0xFFE3F8E9) : Colors.transparent,
+                      borderRadius: BorderRadius.circular(17),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          items[i].icon,
+                          size: 18,
+                          color: selectedIndex == i ? const Color(0xFF2BB24C) : AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            items[i].label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: selectedIndex == i ? FontWeight.w800 : FontWeight.w600,
+                              color: selectedIndex == i ? const Color(0xFF1F8A3D) : AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
