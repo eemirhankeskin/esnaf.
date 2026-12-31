@@ -175,7 +175,7 @@ class _MyJobScreenState extends ConsumerState<MyJobScreen> {
                   children: [
                     Expanded(child: _Stat(label: 'Aylık maaş', value: formatMoney(monthly, whole: true))),
                     Expanded(child: _Stat(label: 'Günlük ücret', value: formatMoney(daily, whole: true))),
-                    Expanded(child: _Stat(label: 'Vardiya', value: '${job.shiftMinutes ~/ 60} saat')),
+                    Expanded(child: _Stat(label: 'Vardiya', value: job.shiftLabel)),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -250,7 +250,7 @@ class _MyJobScreenState extends ConsumerState<MyJobScreen> {
             icon: Icons.schedule_rounded,
             children: [
               _InfoRow(label: 'Çalışma saatleri', value: '$startLabel–$endLabel', valueKey: const Key('myjob_work_hours')),
-              _InfoRow(label: 'Vardiya süresi', value: '${job.shiftMinutes ~/ 60} saat · ${job.dailyBlocks} blok'),
+              _InfoRow(label: 'Vardiya süresi', value: '${job.shiftLabel} · ${job.dailyBlocks} blok'),
               _InfoRow(label: 'İş yeri', value: job.workplaceName),
               _InfoRow(
                 label: 'Ulaşım',

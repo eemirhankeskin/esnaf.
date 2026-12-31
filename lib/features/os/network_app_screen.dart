@@ -518,6 +518,7 @@ class _JobCard extends StatelessWidget {
             runSpacing: 5,
             children: [
               _Tag('Günlük ${formatMoney(job.dailyWageKurus, whole: true)}'),
+              _Tag('Vardiya ${job.shiftLabel}'),
               _Tag('${job.dailyBlocks} zaman bloğu'),
               _Tag('${job.skillName} ≥ ${job.minSkill}'),
               _Tag('${job.minExperienceDays} gün deneyim'),

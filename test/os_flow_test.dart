@@ -1283,7 +1283,8 @@ void main() {
     await tester.tap(work);
     await tester.pumpAndSettle();
     expect(repo.slots[1]!.state.time.activeActionId, 'work_shift');
-    await tester.pump(const Duration(seconds: 185));
+    // 8 saat 30 dk vardiya: 510 oyun dakikası = 510 gerçek saniye (60× eylem).
+    await tester.pump(const Duration(seconds: 515));
     await tester.pumpAndSettle();
     final state = repo.slots[1]!.state;
     expect(state.time.activeActionId, isNull);

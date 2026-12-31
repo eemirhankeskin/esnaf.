@@ -95,6 +95,8 @@ void main() {
   test('iş saatleri dışında ve iş yeri dışında vardiya başlatılamaz', () {
     final accepted = _employedCashier(content);
     final job = content.job('job_market_cashier');
+    expect(job.shiftMinutes, 510);
+    expect(job.shiftLabel, '8 saat 30 dk');
     final withBank = BankingCommands.openDemandAccount(base: accepted, content: content, bankId: 'bank_emek').state;
     final withSalary = CareerCommands.setSalaryBank(base: withBank, content: content, bankId: 'bank_emek').state;
 
@@ -245,6 +247,8 @@ void main() {
   test('az uyku iş verimini ve vardiya ücretini düşürür', () {
     final accepted = _employedCashier(content);
     final job = content.job('job_market_cashier');
+    expect(job.shiftMinutes, 510);
+    expect(job.shiftLabel, '8 saat 30 dk');
     final withBank = BankingCommands.openDemandAccount(base: accepted, content: content, bankId: 'bank_emek').state;
     final withSalary = CareerCommands.setSalaryBank(base: withBank, content: content, bankId: 'bank_emek').state;
     final ready = withSalary.deepCopy();

@@ -439,6 +439,7 @@ class JobDef {
         level = _i(j, 'level', 1),
         monthlySalaryKurus = _i(j, 'monthlySalaryKurus'),
         dailyBlocks = _i(j, 'dailyBlocks', 1),
+        shiftMinutes = _i(j, 'shiftMinutes', 510),
         energyCost = _i(j, 'energyCost', 8),
         minExperienceDays = _i(j, 'minExperienceDays'),
         skillKey = j['skillKey'] as String? ?? 'genel',
@@ -458,6 +459,9 @@ class JobDef {
   final int level;
   final int monthlySalaryKurus;
   final int dailyBlocks;
+
+  /// Günlük vardiya süresi (dakika); varsayılan 8 saat 30 dakika = 510.
+  final int shiftMinutes;
   final int energyCost;
   final int minExperienceDays;
   final String skillKey;
@@ -476,8 +480,12 @@ class JobDef {
 
   int get dailyWageKurus => monthlySalaryKurus ~/ 30;
 
-  /// Günlük vardiya süresi (dakika): her zaman bloğu 3 saattir.
-  int get shiftMinutes => dailyBlocks * 180;
+  /// Vardiya süresinin okunaklı etiketi (ör. "8 saat 30 dk").
+  String get shiftLabel {
+    final h = shiftMinutes ~/ 60;
+    final m = shiftMinutes % 60;
+    return m == 0 ? '$h saat' : '$h saat $m dk';
+  }
 
   /// Zam oranı (baz puan) uygulanmış aylık maaş.
   int monthlySalaryWithRaiseBps(int raiseBps) => (monthlySalaryKurus * (10000 + raiseBps)) ~/ 10000;
