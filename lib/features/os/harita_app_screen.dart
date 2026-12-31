@@ -313,7 +313,8 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
   static const _storeLon = 29.0300;
   static const _storeLat = 40.9900;
   static const _minScale = 1.0;
-  static const _maxScale = 6.0;
+  static const _maxScale = 12.0;
+  static const _zoomStep = 2.0;
 
   @override
   void initState() {
@@ -1384,9 +1385,9 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with SingleTi
             top: 54,
             child: Column(
               children: [
-                _MapControlButton(key: const Key('map_zoom_in'), icon: Icons.add_rounded, tooltip: 'Yakınlaştır', onTap: () => _zoomBy(1.6)),
+                _MapControlButton(key: const Key('map_zoom_in'), icon: Icons.add_rounded, tooltip: 'Yakınlaştır', onTap: () => _zoomBy(_zoomStep)),
                 const SizedBox(height: 6),
-                _MapControlButton(key: const Key('map_zoom_out'), icon: Icons.remove_rounded, tooltip: 'Uzaklaştır', onTap: () => _zoomBy(1 / 1.6)),
+                _MapControlButton(key: const Key('map_zoom_out'), icon: Icons.remove_rounded, tooltip: 'Uzaklaştır', onTap: () => _zoomBy(1 / _zoomStep)),
                 const SizedBox(height: 6),
                 _MapControlButton(key: const Key('map_locate'), icon: Icons.my_location_rounded, tooltip: 'Konumuma git', onTap: () => _focusOnPlayer()),
                 const SizedBox(height: 6),
