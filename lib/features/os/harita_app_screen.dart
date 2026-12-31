@@ -923,6 +923,11 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
   final TransformationController _transform = TransformationController();
   final ValueNotifier<int> _mapRepaint = ValueNotifier<int>(0);
   final ValueNotifier<int> _travelRepaint = ValueNotifier<int>(0);
+  final ValueNotifier<double> _tiltNotifier = ValueNotifier<double>(0);
+  AnimationController? _tiltAnim;
+  double _tiltFrom = 0;
+  double _tiltTo = 0;
+  bool _follow3D = false;
   late final Ticker _travelTicker;
   Duration _lastTravelElapsed = Duration.zero;
   double _travelRemainingSeconds = 0;
@@ -972,6 +977,9 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
   /// Haritanın açılış, konum ve yolculuk yakınlaştırması.
   static const double _travelZoom = 20.0;
 
+  /// 3B takip görünümündeki en yüksek eğim (dikeyden 52°).
+  static const double _tiltMaxRad = 52 * math.pi / 180;
+
   @override
   void initState() {
     super.initState();
@@ -998,10 +1006,103 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
     _travelTicker.dispose();
     _transform.removeListener(_onTransformChanged);
     _zoomAnim?.dispose();
+    _tiltAnim?.dispose();
+    _tiltNotifier.dispose();
     _mapRepaint.dispose();
     _travelRepaint.dispose();
     _transform.dispose();
     super.dispose();
+  }
+
+  /// 3B takip görünümünün perspektif katmanı: haritayı ekran merkezini sabit
+  /// tutacak biçimde yatay eksende eğer, uzak kısmı küçültüp yakın kısmı
+  /// büyüterek derinlik verir.
+  Matrix4 _viewMatrix(Size size) {
+    final tilt = _tiltNotifier.value;
+    if (tilt.abs() < 0.0001 || size.width <= 0 || size.height <= 0) return Matrix4.identity();
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    final p = 1 / (size.height * 1.15);
+    return Matrix4.identity()
+      ..translateByDouble(cx, cy, 0, 1)
+      ..setEntry(3, 2, p)
+      ..rotateX(-tilt)
+      ..translateByDouble(-cx, -cy, 0, 1);
+  }
+
+  Matrix4 _effectiveMatrix() => _viewMatrix(_mapSize) * _transform.value;
+
+  /// Ekran noktasını eğim öncesi düzlem koordinatına çevirir; böylece
+  /// yakınlaştırma, kaydırma ve dokunma hesapları eğimden bağımsız kalır.
+  Offset _toFlat(Offset screenPoint) {
+    final size = _mapSize;
+    if (size == Size.zero || _tiltNotifier.value.abs() < 0.0001) return screenPoint;
+    final inverse = Matrix4.copy(_viewMatrix(size))..invert();
+    return MatrixUtils.transformPoint(inverse, screenPoint);
+  }
+
+  Offset _sceneFromScreen(Offset screenPoint) {
+    final inverse = Matrix4.copy(_transform.value)..invert();
+    return MatrixUtils.transformPoint(inverse, _toFlat(screenPoint));
+  }
+
+  /// Odak noktasının ekrandaki yeri: 3B takip görünümünde oyuncu alt-orta
+  /// bölgede durur, böylece önündeki yol daha rahat görünür.
+  Offset _focusScreenPoint(Size size) {
+    if (_follow3D) return Offset(size.width / 2, size.height * 0.62);
+    return Offset(size.width / 2, size.height / 2);
+  }
+
+  void _toggleFollow3D() {
+    final next = !_follow3D;
+    setState(() => _follow3D = next);
+    _animateTilt(next ? _tiltMaxRad : 0);
+    if (next) _alignHeadingToRoute();
+  }
+
+  void _animateTilt(double target) {
+    _tiltFrom = _tiltNotifier.value;
+    _tiltTo = target;
+    if ((_tiltFrom - _tiltTo).abs() < 0.0001) {
+      _tiltNotifier.value = target;
+      _forceMapRepaint();
+      return;
+    }
+    final anim = _tiltAnim ??= AnimationController(vsync: this, duration: const Duration(milliseconds: 320));
+    anim
+      ..removeListener(_applyTilt)
+      ..addListener(_applyTilt)
+      ..forward(from: 0);
+  }
+
+  void _applyTilt() {
+    final anim = _tiltAnim;
+    if (anim == null) return;
+    final t = Curves.easeOutCubic.transform(anim.value);
+    _tiltNotifier.value = _tiltFrom + (_tiltTo - _tiltFrom) * t;
+    _forceMapRepaint();
+  }
+
+  /// Takip görünümüne geçerken rota varsa haritayı gidilen yöne çevirir.
+  void _alignHeadingToRoute() {
+    final route = _travelRoute;
+    final path = _travelPath;
+    final bounds = _bounds;
+    if (route == null || path == null || bounds == null || _mapSize == Size.zero) return;
+    final totalSeconds = route.durationMinutes * 60;
+    final progress = totalSeconds > 0 ? (1 - _travelRemainingSeconds / totalSeconds).clamp(0.0, 1.0) : 1.0;
+    final rotation = _followHeadingRotation(route, path, progress);
+    final pos = _pointAlongRoute(route, path, progress);
+    final proj = _MapProjection(bounds, _mapSize);
+    final scene = proj.project(pos.$2, pos.$1);
+    final anchor = _toFlat(_focusScreenPoint(_mapSize));
+    final scale = _transform.value.getMaxScaleOnAxis().clamp(_minScale, _maxScale);
+    _animateTo(_clampMatrix(_similarityMatrix(
+      scale: scale,
+      rotation: rotation,
+      scenePoint: scene,
+      screenPoint: anchor,
+    )));
   }
 
   int _scaleBucket(double scale) => (math.log(scale) / math.log(1.35)).floor();
@@ -1065,13 +1166,14 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
     final current = base.getMaxScaleOnAxis();
     final next = (current * factor).clamp(_minScale, _maxScale);
     final rotation = _matrixRotation(base);
+    final flat = _toFlat(focal);
     final inverse = Matrix4.copy(base)..invert();
-    final scene = MatrixUtils.transformPoint(inverse, focal);
+    final scene = MatrixUtils.transformPoint(inverse, flat);
     return _clampMatrix(_similarityMatrix(
       scale: next,
       rotation: rotation,
       scenePoint: scene,
-      screenPoint: focal,
+      screenPoint: flat,
     ));
   }
 
@@ -1204,11 +1306,22 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
         ? (currentScale < _travelZoom ? _travelZoom : currentScale.clamp(_travelZoom, _maxScale))
         : _travelZoom;
     _restoreActiveRoute();
-    _focusOnPoint(wm.lat, wm.lon, scale: scale, animate: animate);
+    final active = wm.activeRoute;
+    double? rotation;
+    if (_follow3D && active != null && (session.state.time.activeActionId?.startsWith('travel:') ?? false)) {
+      final path = _activePathFor(active);
+      if (path != null) {
+        final totalSeconds = active.durationMinutes * 60;
+        final remaining = session.state.time.actionRemainingGameSeconds.toDouble();
+        final progress = totalSeconds > 0 ? (1 - remaining / totalSeconds).clamp(0.0, 1.0) : 0.0;
+        rotation = _followHeadingRotation(active, path, progress);
+      }
+    }
+    _focusOnPoint(wm.lat, wm.lon, scale: scale, animate: animate, rotation: rotation);
   }
 
-  /// Verilen koordinatı ekranın merkezine odaklar.
-  void _focusOnPoint(double lat, double lon, {double? scale, bool animate = true}) {
+  /// Verilen koordinatı ekranın merkezine (3B takipte alt-ortaya) odaklar.
+  void _focusOnPoint(double lat, double lon, {double? scale, bool animate = true, double? rotation}) {
     final bounds = _bounds;
     if (bounds == null || _mapSize == Size.zero) return;
     final proj = _MapProjection(bounds, _mapSize);
@@ -1216,13 +1329,13 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
     final current = _zoomTarget ?? _transform.value;
     final currentScale = current.getMaxScaleOnAxis();
     final nextScale = (scale ?? currentScale).clamp(_minScale, _maxScale);
-    final rotation = animate ? _matrixRotation(current) : 0.0;
-    final center = Offset(_mapSize.width / 2, _mapSize.height / 2);
+    final rot = rotation ?? (animate ? _matrixRotation(current) : 0.0);
+    final anchor = _toFlat(_focusScreenPoint(_mapSize));
     final m = _clampMatrix(_similarityMatrix(
       scale: nextScale,
-      rotation: rotation,
+      rotation: rot,
       scenePoint: p,
-      screenPoint: center,
+      screenPoint: anchor,
     ));
     if (animate) {
       _animateTo(m);
@@ -1240,7 +1353,47 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
     final route = session.state.worldMap.activeRoute;
     final lat = route?.fromLat ?? session.state.worldMap.lat;
     final lon = route?.fromLon ?? session.state.worldMap.lon;
-    _focusOnPoint(lat, lon, scale: _travelZoom, animate: animate);
+    double? rotation;
+    if (_follow3D && route != null) {
+      final path = _travelPath ?? _activePathFor(route);
+      if (path != null) {
+        final totalSeconds = route.durationMinutes * 60;
+        final progress = totalSeconds > 0 ? (1 - _travelRemainingSeconds / totalSeconds).clamp(0.0, 1.0) : 0.0;
+        rotation = _followHeadingRotation(route, path, progress);
+      }
+    }
+    _focusOnPoint(lat, lon, scale: _travelZoom, animate: animate, rotation: rotation);
+  }
+
+  /// Rotanın [progress] noktasındaki ilerleme yönünü ekranın yukarısına
+  /// getirecek harita dönüşünü hesaplar (3B takip / kuzeyden bağımsız mod).
+  double _followHeadingRotation(MapRouteState route, RoutePath path, double progress) {
+    final bounds = _bounds;
+    if (bounds == null || _mapSize == Size.zero) return _matrixRotation(_transform.value);
+    final proj = _MapProjection(bounds, _mapSize);
+    var a = _pointAlongRoute(route, path, progress);
+    var b = _pointAlongRoute(route, path, math.min(1.0, progress + 0.01));
+    var p1 = proj.project(a.$2, a.$1);
+    var p2 = proj.project(b.$2, b.$1);
+    var dx = p2.dx - p1.dx;
+    var dy = p2.dy - p1.dy;
+    if (dx * dx + dy * dy < 1e-9) {
+      // Rota sonuna yakınken son parçanın yönünü koru.
+      a = _pointAlongRoute(route, path, math.max(0.0, progress - 0.01));
+      b = _pointAlongRoute(route, path, progress);
+      p1 = proj.project(a.$2, a.$1);
+      p2 = proj.project(b.$2, b.$1);
+      dx = p2.dx - p1.dx;
+      dy = p2.dy - p1.dy;
+      if (dx * dx + dy * dy < 1e-9) return _matrixRotation(_transform.value);
+    }
+    return -math.pi / 2 - math.atan2(dy, dx);
+  }
+
+  double _lerpAngle(double from, double to, double t) {
+    var diff = (to - from) % (2 * math.pi);
+    if (diff > math.pi) diff -= 2 * math.pi;
+    return from + diff * t;
   }
 
   /// Yolculuk boyunca harita oyuncuyu 20× ile takip eder ve rota üzerindeki
@@ -1260,12 +1413,18 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
       final pos = _pointAlongRoute(route, path, progress);
       final proj = _MapProjection(bounds, _mapSize);
       final scene = proj.project(pos.$2, pos.$1);
-      final center = Offset(_mapSize.width / 2, _mapSize.height / 2);
+      var rotation = _matrixRotation(_transform.value);
+      if (_follow3D) {
+        final targetRotation = _followHeadingRotation(route, path, progress);
+        final t = (1 - math.exp(-dt * 9)).clamp(0.0, 1.0);
+        rotation = _lerpAngle(rotation, targetRotation, t);
+      }
+      final anchor = _toFlat(_focusScreenPoint(_mapSize));
       final m = _clampMatrix(_similarityMatrix(
         scale: _travelZoom,
-        rotation: _matrixRotation(_transform.value),
+        rotation: rotation,
         scenePoint: scene,
-        screenPoint: center,
+        screenPoint: anchor,
       ));
       _transform.value = m;
     }
@@ -1363,7 +1522,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
     _zoomTarget = null;
     final m = _transform.value;
     final inverse = Matrix4.copy(m)..invert();
-    _gestureStartFocalScene = MatrixUtils.transformPoint(inverse, details.localFocalPoint);
+    _gestureStartFocalScene = MatrixUtils.transformPoint(inverse, _toFlat(details.localFocalPoint));
     _gestureStartScale = m.getMaxScaleOnAxis();
     _gestureStartRotation = _matrixRotation(m);
   }
@@ -1375,7 +1534,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
       scale: scale,
       rotation: rotation,
       scenePoint: _gestureStartFocalScene,
-      screenPoint: details.localFocalPoint,
+      screenPoint: _toFlat(details.localFocalPoint),
     );
     _transform.value = _clampMatrix(m);
   }
@@ -1402,7 +1561,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
     final base = _zoomTarget ?? _transform.value;
     final scale = base.getMaxScaleOnAxis();
     final rotation = _matrixRotation(base) + radians;
-    final center = Offset(size.width / 2, size.height / 2);
+    final center = _toFlat(Offset(size.width / 2, size.height / 2));
     final inverse = Matrix4.copy(base)..invert();
     final scene = MatrixUtils.transformPoint(inverse, center);
     _animateTo(_clampMatrix(_similarityMatrix(
@@ -1628,7 +1787,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
     final bounds = _bounds;
     if (bounds == null || _mapSize == Size.zero) return;
     final session = ref.read(gameSessionProvider).valueOrNull ?? widget.session;
-    final scene = _transform.toScene(details.localPosition);
+    final scene = _sceneFromScreen(details.localPosition);
     final scale = _transform.value.getMaxScaleOnAxis();
     final proj = _MapProjection(bounds, _mapSize);
     final storePos = proj.project(_storeLon, _storeLat);
@@ -2525,9 +2684,9 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
                       children: [
                         Positioned.fill(
                           child: AnimatedBuilder(
-                            animation: _transform,
+                            animation: Listenable.merge([_transform, _tiltNotifier]),
                             builder: (context, child) => Transform(
-                              transform: _transform.value,
+                              transform: _effectiveMatrix(),
                               alignment: Alignment.topLeft,
                               transformHitTests: false,
                               child: child,
@@ -2539,7 +2698,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
                                 child: CustomPaint(
                                   painter: _MapPainter(
                                     geometry: geometry,
-                                    transform: _transform,
+                                    matrixOf: _effectiveMatrix,
                                     repaint: _mapRepaint,
                                   ),
                                 ),
@@ -2552,7 +2711,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
                         Positioned.fill(
                           child: IgnorePointer(
                             child: AnimatedBuilder(
-                              animation: Listenable.merge([_transform, _travelRepaint]),
+                              animation: Listenable.merge([_transform, _travelRepaint, _tiltNotifier]),
                               builder: (context, _) {
                                 var playerLat = wm.lat;
                                 var playerLon = wm.lon;
@@ -2573,7 +2732,7 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
                                 return CustomPaint(
                                   painter: _MapOverlayPainter(
                                     projection: proj,
-                                    matrix: _transform.value,
+                                    matrix: _effectiveMatrix(),
                                     selected: _selected,
                                     selectedOsm: _selectedOsm,
                                     selectedPoi: _selectedPoi,
@@ -2606,6 +2765,42 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
             child: _MapBadge(),
           ),
           Positioned(
+            right: 10,
+            top: 10,
+            child: GestureDetector(
+              key: const Key('map_tilt_chip'),
+              onTap: _toggleFollow3D,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: _follow3D ? const Color(0xFF1C8F7A) : Colors.white.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(99),
+                  boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 8, offset: Offset(0, 3))],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _follow3D ? Icons.navigation_rounded : Icons.view_in_ar_rounded,
+                      size: 14,
+                      color: _follow3D ? Colors.white : const Color(0xFF1F2A21),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      _follow3D ? '3B Takip' : '2B Görünüm',
+                      key: const Key('map_tilt_label'),
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: _follow3D ? Colors.white : const Color(0xFF1F2A21),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
             left: 8,
             top: 54,
             child: _MapPlacesMenu(
@@ -2626,13 +2821,21 @@ class _HaritaAppScreenState extends ConsumerState<HaritaAppScreen> with TickerPr
             top: 54,
             child: Column(
               children: [
+                _MapControlButton(
+                  key: const Key('map_tilt'),
+                  icon: _follow3D ? Icons.navigation_rounded : Icons.view_in_ar_rounded,
+                  tooltip: _follow3D ? '2B görünüme dön' : '3B takip görünümü',
+                  active: _follow3D,
+                  onTap: _toggleFollow3D,
+                ),
+                const SizedBox(height: 6),
                 _MapControlButton(key: const Key('map_zoom_in'), icon: Icons.add_rounded, tooltip: 'Yakınlaştır', onTap: () => _zoomBy(_zoomStep)),
                 const SizedBox(height: 6),
                 _MapControlButton(key: const Key('map_zoom_out'), icon: Icons.remove_rounded, tooltip: 'Uzaklaştır', onTap: () => _zoomBy(1 / _zoomStep)),
                 const SizedBox(height: 6),
                 _MapControlButton(key: const Key('map_rotate'), icon: Icons.rotate_right_rounded, tooltip: 'Haritayı döndür', onTap: () => _rotateBy(math.pi / 4)),
                 const SizedBox(height: 6),
-                _MapControlButton(key: const Key('map_locate'), icon: Icons.my_location_rounded, tooltip: 'Konumuma git', onTap: () => _focusOnPlayer()),
+                _MapControlButton(key: const Key('map_locate'), icon: Icons.my_location_rounded, tooltip: 'Ortala · Konumuma git', onTap: () => _focusOnPlayer()),
                 const SizedBox(height: 6),
                 _MapControlButton(key: const Key('map_reset'), icon: Icons.map_outlined, tooltip: 'Tümünü göster', onTap: _resetView),
               ],
@@ -3023,25 +3226,26 @@ class _MapBadge extends StatelessWidget {
 }
 
 class _MapControlButton extends StatelessWidget {
-  const _MapControlButton({super.key, required this.icon, required this.tooltip, required this.onTap});
+  const _MapControlButton({super.key, required this.icon, required this.tooltip, required this.onTap, this.active = false});
 
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Colors.white,
+        color: active ? const Color(0xFF1C8F7A) : Colors.white,
         shape: const CircleBorder(),
         elevation: 2,
         shadowColor: const Color(0x44000000),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
-          child: SizedBox(width: 38, height: 38, child: Icon(icon, size: 19, color: const Color(0xFF1F2A21))),
+          child: SizedBox(width: 38, height: 38, child: Icon(icon, size: 19, color: active ? Colors.white : const Color(0xFF1F2A21))),
         ),
       ),
     );
@@ -3159,16 +3363,16 @@ double _roadScreenWidth(int cls, double t, {required bool casing}) {
 class _MapPainter extends CustomPainter {
   _MapPainter({
     required this.geometry,
-    required this.transform,
+    required this.matrixOf,
     required Listenable repaint,
   }) : super(repaint: repaint);
 
   final _MapGeometry geometry;
-  final TransformationController transform;
+  final Matrix4 Function() matrixOf;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final matrix = transform.value;
+    final matrix = matrixOf();
     final scale = matrix.getMaxScaleOnAxis();
     final inverse = Matrix4.copy(matrix)..invert();
     final c0 = MatrixUtils.transformPoint(inverse, Offset.zero);
@@ -3258,7 +3462,7 @@ class _MapPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _MapPainter old) => old.geometry != geometry || old.transform != transform;
+  bool shouldRepaint(covariant _MapPainter old) => old.geometry != geometry || old.matrixOf != matrixOf;
 }
 
 /// Haritanın üzerine, yakınlaştırmadan bağımsız sabit ekran boyutunda çizilen

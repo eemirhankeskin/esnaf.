@@ -1211,4 +1211,63 @@ void main() {
     expect(after.time.activeActionId, 'work_shift');
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Harita: 3B takip görünümü seçilebilir; perspektif açılıp kapanır ve kontroller çalışır', (tester) async {
+    final content = loadTestContent();
+    var initial = NewGameFactory.create(content: content, seed: 42, individualStart: true, legacyAllApps: false);
+    initial = OsCommands.installApp(base: initial, content: content, appId: 'harita').state;
+    final repo = MemoryGameRepository(legacyHome: false);
+    await repo.createSlot(slotId: 1, name: 'Harita 3B', initialState: initial);
+    await pumpApp(tester, repo);
+    await tester.tap(find.text('Devam Et').first);
+    await tester.pumpAndSettle();
+
+    final icon = find.byKey(const Key('app_icon_harita'));
+    for (var page = 0; page < 2 && icon.evaluate().isEmpty; page++) {
+      final dot = find.byKey(Key('home_page_dot_$page'));
+      if (dot.evaluate().isNotEmpty) {
+        await tester.tap(dot);
+        await tester.pumpAndSettle();
+      }
+    }
+    await tester.ensureVisible(icon);
+    await tester.pumpAndSettle();
+    await tester.tap(icon);
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2500)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('harita_map')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('map_tilt_label'))).data, '2B Görünüm');
+
+    Finder perspectiveTransforms() => find.descendant(
+          of: find.byKey(const Key('harita_map')),
+          matching: find.byWidgetPredicate((w) => w is Transform && w.transform.entry(3, 2).abs() > 0.0001),
+        );
+    expect(perspectiveTransforms(), findsNothing);
+
+    // 3B takip görünümüne geç: perspektif eğimi uygulanır.
+    await tester.tap(find.byKey(const Key('map_tilt_chip')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.widget<Text>(find.byKey(const Key('map_tilt_label'))).data, '3B Takip');
+    expect(perspectiveTransforms(), findsOneWidget);
+
+    // 3B görünümde kontroller ve dokunma dönüşümleri bozulmaz.
+    await tester.tap(find.byKey(const Key('map_locate')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('map_zoom_in')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('map_rotate')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // Tekrar 2B görünüme dön.
+    await tester.tap(find.byKey(const Key('map_tilt')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.widget<Text>(find.byKey(const Key('map_tilt_label'))).data, '2B Görünüm');
+    expect(perspectiveTransforms(), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }
